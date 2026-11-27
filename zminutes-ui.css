@@ -433,7 +433,7 @@ body .ghost.icon { font-size: 20px; padding: 8px; min-width: 44px; }
   .sb:not(.open) .new-project { justify-content: center; }
   .sb:not(.open) .new-project-label { display: none; }
 }
-.personal-workspace { display:grid; grid-template-columns:280px minmax(0,1fr); gap:20px; align-items:start; }
+.personal-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
 .personal-list,.personal-detail { min-width:0; background:white; border:1px solid #e4dff4; border-radius:18px; padding:20px; }
 .personal-list { display:grid; gap:12px; position:sticky; top:90px; }
 .personal-list input,.personal-list select,.personal-detail input:not([type=checkbox]),.personal-detail textarea { width:100%; box-sizing:border-box; min-height:44px; font:inherit; border:1px solid #ddd6f3; border-radius:10px; padding:10px 12px; }
@@ -526,7 +526,7 @@ body .ghost.icon { font-size: 20px; padding: 8px; min-width: 44px; }
 @media (max-width:700px) { #personalView .personal-tools { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } #personalView .personal-tools::-webkit-scrollbar { display:none; } #personalView .personal-tools > * { flex:0 0 auto; } }
 /* ---- Personal Notes (desktop): one unified window, list and note separated by a divider ---- */
 @media (min-width:701px) {
-  #personalView .personal-workspace { gap:0; grid-template-columns:minmax(260px,300px) minmax(0,1fr); background:#fff; border:1px solid #e4dff4; border-radius:18px; overflow:hidden; box-shadow:0 1px 2px #2b274508; }
+  #personalView .personal-workspace { gap:0; grid-template-columns:minmax(0,1fr); background:#fff; border:1px solid #e4dff4; border-radius:18px; overflow:hidden; box-shadow:0 1px 2px #2b274508; }
   #personalView .personal-list { background:#faf9ff; border:0; border-right:1px solid #e4dff4; border-radius:0; padding:14px 10px 10px 14px; }
   #personalView .personal-detail { background:#fff; border:0; border-radius:0; padding:22px 28px; }
   #personalView #pnList { gap:0; padding-right:4px; }
@@ -535,3 +535,677 @@ body .ghost.icon { font-size: 20px; padding: 8px; min-width: 44px; }
   #personalView .personal-item.selected { background:#e9e4ff; box-shadow:inset 3px 0 0 #7360f2; }
   #personalView .personal-item:last-child { border-bottom:0; }
 }
+
+
+/* ===== Steps 2 & 3 Overhaul: Persistent Audio Bar, Unified Top Toolbar & Semantic Callouts ===== */
+
+/* 1. Persistent Meeting Audio Bar (visible across all meeting tabs) */
+.meeting-audio-bar {
+  margin: 10px 0 4px;
+  padding: 12px 16px !important;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.meeting-audio-bar .notes-side-head {
+  display: none;
+}
+.meeting-audio-bar .audio-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.meeting-audio-bar .record-strip {
+  flex: 0 1 auto;
+  min-width: 240px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.meeting-audio-bar .live-option-row {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+.meeting-audio-bar .live-option-row > .link-btn {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  min-height: 32px;
+}
+.meeting-audio-bar .recording-list:empty {
+  display: none;
+  margin: 0;
+}
+.meeting-audio-bar .recording-list {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 650px) {
+  .meeting-audio-bar {
+    padding: 10px 12px !important;
+  }
+  .meeting-audio-bar .record-strip {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .meeting-audio-bar .live-option-row {
+    justify-content: flex-start;
+  }
+  .meeting-audio-bar .recording-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 2. Clean Notes Workspace & Collapsible Transcript Drawer */
+#notePanel.notes-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 14px;
+}
+#notePanel.notes-workspace.drawer-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+#notePanel.notes-workspace.drawer-collapsed #notesContextDrawer {
+  display: none !important;
+}
+.notes-writing {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.notes-compose {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(40, 35, 57, 0.04);
+  overflow: visible;
+}
+
+/* 3. Unified Sticky Top Toolbar */
+.notes-compose .note-toolbar {
+  position: sticky;
+  top: 72px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 14px 14px 0 0;
+  background: rgba(250, 249, 253, 0.95);
+  backdrop-filter: blur(10px);
+}
+.notes-compose #noteStyleBtn {
+  display: none;
+}
+.notes-compose .note-style-menu {
+  position: static;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.notes-compose .note-toolbar button,
+.notes-compose .note-photo-button {
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #4a445d;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.notes-compose .note-toolbar button:hover,
+.notes-compose .note-photo-button:hover {
+  background: var(--surface-tint);
+  color: var(--brand-ink);
+}
+.notes-compose .note-toolbar button.is-active {
+  background: var(--brand-soft);
+  border-color: var(--field-border);
+  color: var(--brand-ink);
+}
+.toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+  flex: none;
+}
+
+/* Integrated Callout Pills inside Top Toolbar */
+.notes-compose .quick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+}
+.notes-compose .quick-actions .quick {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.notes-compose .quick-actions .quick-decision {
+  background: #f3f0ff;
+  border: 1px solid #dcd3fc;
+  color: #5943c6;
+}
+.notes-compose .quick-actions .quick-decision:hover {
+  background: #e7e0fe;
+}
+.notes-compose .quick-actions .quick-task {
+  background: #eefbf3;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+.notes-compose .quick-actions .quick-task:hover {
+  background: #dcfce7;
+}
+.notes-compose .quick-actions .quick-important {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+.notes-compose .quick-actions .quick-important:hover {
+  background: #fef3c7;
+}
+.notes-compose .drawer-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  border: 1px solid var(--line) !important;
+  background: #fff !important;
+}
+.notes-compose .drawer-toggle-btn.is-active {
+  background: var(--brand-soft) !important;
+  border-color: var(--field-border) !important;
+  color: var(--brand-ink) !important;
+}
+
+/* 4. Distraction-Free Editor Surface & Semantic Callout Blocks */
+.notes-compose .note-editor-shell {
+  border: 0;
+  border-radius: 0 0 14px 14px;
+  min-height: 480px;
+}
+.notes-compose .note-wysiwyg {
+  min-height: 480px;
+  padding: 24px 28px;
+  font-size: 15.5px;
+  line-height: 1.75;
+}
+.notes-compose .note-wysiwyg h2 {
+  margin: 1.1em 0 0.45em;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+body .note-callout {
+  position: relative;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+body .note-callout[data-note-kind="decision"] {
+  border-color: #dcd3fc;
+  border-left-color: #7360f2;
+  background: #f6f4ff;
+}
+body .note-callout[data-note-kind="decision"]::before {
+  content: "◇ DECISION · ";
+  color: #5943c6;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+body .note-callout[data-note-kind="task"] {
+  border-color: #bbf7d0;
+  border-left-color: #16a34a;
+  background: #f2fcf5;
+}
+body .note-callout[data-note-kind="task"]::before {
+  content: "✓ ACTION ITEM · ";
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+body .note-callout[data-note-kind="important"] {
+  border-color: #fde68a;
+  border-left-color: #d97706;
+  background: #fffdf0;
+}
+body .note-callout[data-note-kind="important"]::before {
+  content: "! IMPORTANT · ";
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+/* Updated empty note hint with slash shortcuts */
+#noteEditor .ProseMirror > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Start typing your notes… Tip: type /d for Decision, /a for Action item (synced to Tasks), /i for Important, or /h for Heading.";
+  float: left;
+  height: 0;
+  color: #9a96ad;
+  pointer-events: none;
+}
+
+@media (max-width: 1050px) {
+  #notePanel.notes-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notes-context {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .notes-compose .note-toolbar {
+    top: 64px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .notes-compose .note-wysiwyg {
+    min-height: 320px;
+    padding: 16px 18px;
+  }
+  .notes-compose .drawer-toggle-btn span {
+    display: none;
+  }
+}
+/* ===== Step 4 Notion/Apple Notes Clean Overhaul for Personal Notes ===== */
+#personalView .pn-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #f0ecf9;
+}
+#personalView .pn-top-meta #pnLabels {
+  flex: 1;
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#personalView .pn-top-meta #pnLabels:hover,
+#personalView .pn-top-meta #pnLabels:focus {
+  border-color: #ddd6f3;
+  background: #faf9ff;
+  color: var(--ink);
+}
+#personalView .pn-top-meta #pnSave {
+  font-size: 11.5px;
+  color: #8a849e;
+  white-space: nowrap;
+}
+#personalView .pn-icon-action {
+  min-height: 32px !important;
+  height: 32px;
+  padding: 0 10px !important;
+  font-size: 12.5px !important;
+  background: transparent !important;
+  border: 1px solid #e4dff4 !important;
+  color: #514398 !important;
+}
+#personalView .pn-head {
+  margin: 0 0 12px;
+}
+#personalView .pn-head #pnTitle {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  padding: 4px 0;
+  min-height: 42px;
+  height: auto;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#personalView .pn-head #pnTitle:focus {
+  outline: none !important;
+}
+#personalView .pn-compose .personal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  background: #faf9fd;
+  border-bottom: 1px solid #ece8f8;
+}
+#personalView .pn-compose .personal-tools .pn-audiobar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 4px 2px 8px;
+  border: 0;
+  border-left: 1px solid #e4dff4;
+  border-radius: 0;
+  background: transparent;
+}
+#personalView .pn-compose .personal-tools #pnRecord {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #fbebed;
+  color: #c94758;
+  font-size: 12px;
+  font-weight: 700;
+}
+#personalView .pn-compose .personal-tools #pnRecord.is-recording {
+  background: #d94f61;
+  color: #fff;
+}
+#personalView .pn-compose .personal-tools #pnTimer {
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  color: #6b6780;
+}
+#personalView .pn-compose .personal-tools .pn-auto-cloud {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 11.5px;
+  color: #6b6780;
+  white-space: nowrap;
+}
+/* ===== Unified 2-Column Layout for Personal Notes (Matches Projects/Meetings) ===== */
+#personalView > .panel-intro {
+  margin: 24px 0 16px;
+}
+#personalView:is(.personal-open) > .panel-intro {
+  display: none !important;
+}
+#personalView .personal-workspace {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+/* View 1: Full-width Notes List (when no note is open) */
+#personalView:not(.personal-open) .personal-detail {
+  display: none !important;
+}
+#personalView .personal-list {
+  position: static !important;
+  display: grid !important;
+  gap: 14px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+#personalView.personal-open .personal-list {
+  display: none !important;
+}
+#personalView .pn-top {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#personalView .pn-top #pnSearch {
+  flex: 1 1 260px;
+  background: #fff;
+}
+#personalView .pn-filters {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#personalView .pn-filters #pnFilter {
+  width: 150px;
+  flex: 0 0 auto;
+  background: #fff;
+}
+#personalView .pn-filters #pnLabelFilter {
+  flex: 1 1 200px;
+  max-width: 320px;
+  background: #fff;
+}
+#personalView #pnList {
+  max-height: none !important;
+  overflow: visible !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+#personalView .personal-item {
+  display: grid !important;
+  gap: 5px !important;
+  padding: 14px 18px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #edf1f5 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#personalView .personal-item:last-child {
+  border-bottom: 0 !important;
+}
+#personalView .personal-item:hover {
+  background: var(--surface-subtle) !important;
+}
+#personalView .personal-item.selected {
+  background: var(--surface-tint) !important;
+  box-shadow: inset 3px 0 0 var(--brand) !important;
+}
+
+/* View 2: Full-width Note Editor (when a note is open) */
+#personalView.personal-open .personal-detail {
+  display: block !important;
+  padding: 20px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+#personalView #pnBack {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px !important;
+  min-height: 34px !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  border: 1px solid var(--line) !important;
+  color: var(--brand-ink) !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+}
+#personalView #pnBack:hover {
+  background: var(--surface-tint) !important;
+}
+#personalView .pn-top-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#personalView .pn-top-meta #pnLabels {
+  flex: 1 1 180px;
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 4px 10px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  font-size: 13px !important;
+}
+#personalView .pn-head {
+  margin: 0 0 12px !important;
+}
+#personalView .pn-head #pnTitle {
+  font: 750 clamp(26px, 3vw, 32px)/1.25 var(--font-ui) !important;
+  color: var(--ink) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Override legacy purple pill buttons inside Personal Notes toolbar */
+#personalView .pn-compose {
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: 0 2px 10px rgba(40, 35, 57, 0.04) !important;
+  margin: 10px 0 18px !important;
+}
+#personalView .pn-compose .personal-tools {
+  position: sticky !important;
+  top: 72px !important;
+  z-index: 10 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 14px 14px 0 0 !important;
+  background: rgba(250, 249, 253, 0.95) !important;
+  backdrop-filter: blur(10px);
+}
+#personalView .pn-compose .personal-tools button:not(.primary):not(.personal-item),
+#personalView .pn-compose .personal-tools label.pn-tool-btn {
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 8px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #4a445d !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+#personalView .pn-compose .personal-tools button:not(.primary):not(.personal-item):hover,
+#personalView .pn-compose .personal-tools label.pn-tool-btn:hover {
+  background: var(--surface-tint) !important;
+  color: var(--brand-ink) !important;
+}
+#personalView .pn-compose .personal-tools button:not(.primary):not(.personal-item).is-active {
+  background: var(--brand-soft) !important;
+  border-color: var(--field-border) !important;
+  color: var(--brand-ink) !important;
+}
+#personalView .pn-compose .personal-tools #pnRecord {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  background: #fbebed !important;
+  color: #c94758 !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+#personalView .pn-compose .personal-tools #pnRecord.is-recording {
+  background: #d94f61 !important;
+  color: #fff !important;
+}
+#personalView .pn-compose #pnEditor {
+  border: 0 !important;
+  border-radius: 0 0 14px 14px !important;
+  padding: 24px 28px !important;
+  min-height: 460px !important;
+}
+
+/* ===== Sidebar Order Cleanup & Notion-Style Note Topic Groups ===== */
+.sb .new-project { margin: 4px 8px 6px !important; width: calc(100% - 16px) !important; border: 1px dashed var(--line) !important; background: transparent !important; color: var(--muted) !important; font-weight: 600 !important; min-height: 38px !important; padding: 6px 10px !important; }
+.sb .new-project:hover { border-color: var(--field-border) !important; background: var(--surface-tint) !important; color: var(--brand-ink) !important; }
+.sb-notes-groups { display: grid !important; gap: 2px; margin: 2px 0 8px 18px; padding-left: 8px; border-left: 2px solid var(--line); }
+.sb-notes-groups.hidden { display: none !important; }
+.sb-notes-groups .sb-group-item { min-height: 34px !important; padding: 0 10px !important; font-size: 13px !important; }
+.sb-notes-groups .sb-group-add { color: var(--brand-ink) !important; opacity: 0.85; }
+#personalView .pn-header-actions { display: flex; gap: 8px; align-items: center; }
+#personalView .pn-group-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+#personalView .pn-group-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 34px !important; padding: 4px 12px !important; border-radius: 999px !important; border: 1px solid var(--line) !important; background: #fff !important; color: var(--muted) !important; font-size: 13px !important; font-weight: 600 !important; }
+#personalView .pn-group-tab span { padding: 1px 7px; border-radius: 999px; background: var(--surface-subtle); font-size: 11px; color: var(--muted); }
+#personalView .pn-group-tab.active { background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important; }
+#personalView .pn-group-tab.active span { background: rgba(255,255,255,0.22); color: #fff; }
+#personalView #pnList:has(.pn-group-section) { background: transparent !important; border: 0 !important; gap: 14px !important; }
+#personalView .pn-group-section { border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+#personalView .pn-group-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: var(--surface-subtle); border-bottom: 1px solid var(--line); }
+#personalView .pn-group-section.collapsed .pn-group-header { border-bottom: 0; }
+#personalView .pn-group-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px !important; min-height: 32px !important; background: transparent !important; border: 0 !important; color: var(--ink) !important; font-size: 14px !important; }
+#personalView .pn-group-chev { width: 14px; color: var(--muted); }
+#personalView .pn-group-add-note { min-height: 30px !important; padding: 4px 10px !important; font-size: 12.5px !important; background: transparent !important; }
+#personalView .pn-group-empty, #personalView .pn-empty-list { margin: 0; padding: 16px 18px; color: var(--muted); font-size: 13px; }
+#personalView .pn-group-badge { background: var(--brand-soft) !important; color: var(--brand-ink) !important; font-weight: 650; }
+#personalView .pn-group-picker-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; color: var(--brand-ink); background: var(--surface-tint); padding: 2px 8px 2px 10px; border-radius: 8px; }
+#personalView #pnGroupSelect { width: auto !important; min-height: 30px !important; height: 30px !important; padding: 2px 8px !important; border: 0 !important; background: transparent !important; font-size: 12.5px !important; font-weight: 650 !important; color: var(--brand-ink) !important; }
+
+#personalView .pn-group-actions { display: inline-flex; align-items: center; gap: 4px; }
+#personalView .pn-group-act { min-height: 28px !important; padding: 2px 8px !important; font-size: 12px !important; color: var(--muted) !important; background: transparent !important; border-radius: 6px !important; }
+#personalView .pn-group-act:hover { background: var(--surface-tint) !important; color: var(--brand-ink) !important; }
+#personalView .pn-group-del:hover { background: #fff0f2 !important; color: var(--danger) !important; }
+
+/* Hide redundant Labels input & remove triangle marker on More menu */
+#personalView #pnLabels, #personalView #pnLabelFilter { display: none !important; }
+#personalView .pn-top-meta #pnSave { margin-left: auto !important; }
+#personalView .mini-menu > summary { display: inline-flex !important; align-items: center; justify-content: center; list-style: none !important; padding: 0 10px !important; min-height: 34px !important; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+#personalView .mini-menu > summary::-webkit-details-marker, #personalView .mini-menu > summary::marker { display: none !important; content: "" !important; }
+
+/* Fix mini-menu popover dropdown so it stays right next to Pin and floats cleanly */
+.mini-menu, #personalView .mini-menu { position: relative !important; flex: 0 0 auto !important; display: inline-block !important; }
+#personalView .pn-top-meta { flex-wrap: nowrap !important; }
+#personalView .mini-menu > summary { display: inline-grid !important; place-items: center !important; min-width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 0 10px !important; border: 1px solid #e4dff4 !important; border-radius: 8px !important; background: #fff !important; color: #514398 !important; font-weight: 700 !important; list-style: none !important; cursor: pointer !important; user-select: none !important; }
+#personalView .mini-menu[open] > summary, #personalView .mini-menu > summary:hover { background: var(--surface-tint) !important; }
+.mini-menu-list, #personalView .mini-menu-list { position: absolute !important; top: calc(100% + 6px) !important; right: 0 !important; left: auto !important; z-index: 50 !important; display: grid !important; gap: 2px !important; min-width: 195px !important; padding: 6px !important; border: 1px solid var(--line) !important; border-radius: 12px !important; background: #fff !important; box-shadow: 0 12px 32px rgba(28, 23, 57, 0.16) !important; }
+#personalView .mini-menu-list button { display: flex !important; align-items: center !important; width: 100% !important; min-height: 36px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; color: var(--ink) !important; font-size: 13px !important; font-weight: 500 !important; text-align: left !important; justify-content: flex-start !important; }
+#personalView .mini-menu-list button:hover { background: var(--surface-tint) !important; color: var(--brand-ink) !important; }

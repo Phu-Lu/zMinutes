@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   const A = ZM,
     $ = A.$,
     S = ZMinutesStore,
@@ -60,7 +60,7 @@
         : "gpt-4o-mini-transcribe";
     $("transcriptionModelHelp").textContent =
       transcriptProvider === "gemini"
-        ? "Leave blank to use your selected Gemini recap model. If your recap provider differs, Gemini uses gemini-3.5-flash. Choose a Gemini model that accepts audio."
+        ? "Leave blank to use your selected Gemini recap model. If your recap provider differs, Gemini uses gemini-2.5-flash. Choose a Gemini model that accepts audio."
         : "Leave blank to use gpt-4o-mini-transcribe. Your Gemini recap model does not control OpenAI transcription.";
   }
   function read() {
@@ -762,7 +762,7 @@
     if (!["gemini", "openai"].includes(p)) throw new Error("Select Gemini or OpenAI transcription in Settings.");
     const key = c.transcriptionKey || c.keys?.[p];
     const model = c.transcriptionModel?.trim() || (p === "gemini"
-      ? c.provider === "gemini" ? c.model : "gemini-3.5-flash"
+      ? c.provider === "gemini" ? c.model : "gemini-2.5-flash"
       : "gpt-4o-mini-transcribe");
     if (!key) throw new Error("Enter a " + p + " API key in Settings.");
     return { p, key, model };

@@ -1,3 +1,4 @@
+navigator.serviceWorker?.addEventListener("controllerchange",()=>location.reload());
 (() => {
   const A = ZM,
     $ = A.$;

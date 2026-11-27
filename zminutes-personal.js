@@ -5,19 +5,28 @@
     P = ZMinutesPersonalStore,
     M = ZMinutesModel,
     $ = A.$,
-    e = A.esc;
+    e = A.esc,
+    GROUPS_KEY = "zminutes-personal-groups-v1";
   const view = document.createElement("section");
   view.id = "personalView";
   view.className = "hidden";
   const emptyDetail =
     '<div class="pn-empty"><h2>Pick a note</h2><p>Select a note on the left, or start a new one.</p><button id="pnEmptyNew" class="primary">+ New note</button></div>';
-  view.innerHTML = `<div class="panel-intro"><h1>Notes</h1><p>Your personal notebook. Independent of meetings and projects.</p></div>
-  <div class="personal-workspace"><aside class="personal-list"><div class="pn-top"><input id="pnSearch" aria-label="Search notes" placeholder="Search notes…"><button id="pnNew" class="primary" aria-label="New note" title="New note">+ New</button></div><div class="pn-filters"><select id="pnFilter" aria-label="Filter notes"><option>All</option><option>Pinned</option><option>Archived</option><option>Trash</option></select><input id="pnLabelFilter" aria-label="Filter by label" placeholder="Label"></div><div id="pnList"></div></aside>
+  view.innerHTML = `<div class="panel-intro split"><div><h1>Notes</h1><p>Organize your personal notes by topic groups, checklists, and voice memos.</p></div><div class="pn-header-actions"><button id="pnNewGroupBtn" class="secondary" type="button">+ New group</button><button id="pnNew" class="primary" aria-label="New note" title="New note">+ New note</button></div></div>
+  <div class="personal-workspace"><aside class="personal-list"><div class="pn-top"><input id="pnSearch" aria-label="Search notes" placeholder="Search notes…"><div class="pn-filters"><select id="pnFilter" aria-label="Filter notes"><option>All</option><option>Pinned</option><option>Archived</option><option>Trash</option></select><input id="pnLabelFilter" aria-label="Filter by label" placeholder="Filter by group / label…"></div></div><div id="pnGroupTabs" class="pn-group-tabs" role="tablist" aria-label="Note topic groups"></div><div id="pnList"></div></aside>
   <section id="pnDetail" class="personal-detail">${emptyDetail}</section></div>`;
   view.addEventListener("click", (ev) => {
     if (ev.target.closest("#pnEmptyNew")) view.querySelector("#pnNew").click();
   });
   document.querySelector("main.shell").append(view);
+
+  // Sidebar sub-navigation container for Note Groups
+  const sbNotesGroups = document.createElement("nav");
+  sbNotesGroups.id = "sbNotesGroups";
+  sbNotesGroups.className = "proj-nav sb-notes-groups hidden";
+  sbNotesGroups.setAttribute("aria-label", "Note groups");
+  $("personalNotesNav").after(sbNotesGroups);
+
   let rows = [],
     current = null,
     editor = null,
@@ -27,12 +36,126 @@
     filter = "All",
     query = "",
     labelFilter = "",
+    collapsedGroups = new Set(),
     job = null,
     capture = null,
     checkpointTail = Promise.resolve(),
     recordTimer,
     anchor = null,
     loadVersion = 0;
+
+  function savedGroups() {
+    const raw = A.safeRead(GROUPS_KEY, []);
+    return Array.isArray(raw)
+      ? [...new Set(raw.map((x) => String(x || "").trim()).filter(Boolean))]
+      : [];
+  }
+  function saveGroups(list) {
+    try {
+      localStorage.setItem(
+        GROUPS_KEY,
+        JSON.stringify([...new Set(list.map((x) => String(x || "").trim()).filter(Boolean))]),
+      );
+    } catch {}
+  }
+  function allGroups() {
+    const set = new Set(savedGroups());
+    for (const r of rows) {
+      if (r.value && !r.value.trashed) {
+        const g = r.value.labels?.[0]?.trim();
+        if (g) set.add(g);
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+  function promptNewGroup() {
+    const name = prompt("Topic group name (e.g., RFID Solutions, Customer POC, Ideas):");
+    const clean = String(name || "").trim().replace(/,/g, " ");
+    if (!clean) return "";
+    saveGroups([...savedGroups(), clean]);
+    renderList();
+    return clean;
+  }
+  async function renameGroup(oldName) {
+    if (!oldName) return;
+    const next = prompt("Rename topic group:", oldName);
+    const clean = String(next || "").trim().replace(/,/g, " ");
+    if (!clean || clean === oldName) return;
+    await flush();
+    const updatedGroups = savedGroups().map((g) =>
+      g.toLocaleLowerCase() === oldName.toLocaleLowerCase() ? clean : g,
+    );
+    if (!updatedGroups.some((g) => g.toLocaleLowerCase() === clean.toLocaleLowerCase()))
+      updatedGroups.push(clean);
+    saveGroups(updatedGroups);
+    if (collapsedGroups.has(oldName)) {
+      collapsedGroups.delete(oldName);
+      collapsedGroups.add(clean);
+    }
+    if (labelFilter.toLocaleLowerCase() === oldName.toLocaleLowerCase()) {
+      labelFilter = clean;
+      $("pnLabelFilter").value = clean;
+    }
+    for (const r of rows) {
+      if (!r.value) continue;
+      const hasOld = r.value.labels.some(
+        (l) => l.toLocaleLowerCase() === oldName.toLocaleLowerCase(),
+      );
+      if (hasOld) {
+        const nextLabels = r.value.labels.map((l) =>
+          l.toLocaleLowerCase() === oldName.toLocaleLowerCase() ? clean : l,
+        );
+        const saved = await P.save(
+          { ...r.value, labels: nextLabels, updated: Date.now() },
+          r.heads,
+        );
+        if (current?.id === r.id) current = saved;
+      }
+    }
+    rows = await P.all();
+    renderList();
+    A.notice(`Renamed group to "${clean}".`);
+  }
+  async function deleteGroup(groupName) {
+    if (!groupName) return;
+    if (
+      !confirm(
+        `Remove group "${groupName}"? Notes inside will be kept and moved to Uncategorized.`,
+      )
+    )
+      return;
+    await flush();
+    saveGroups(
+      savedGroups().filter(
+        (g) => g.toLocaleLowerCase() !== groupName.toLocaleLowerCase(),
+      ),
+    );
+    collapsedGroups.delete(groupName);
+    if (labelFilter.toLocaleLowerCase() === groupName.toLocaleLowerCase()) {
+      labelFilter = "";
+      $("pnLabelFilter").value = "";
+    }
+    for (const r of rows) {
+      if (!r.value) continue;
+      const hasGroup = r.value.labels.some(
+        (l) => l.toLocaleLowerCase() === groupName.toLocaleLowerCase(),
+      );
+      if (hasGroup) {
+        const nextLabels = r.value.labels.filter(
+          (l) => l.toLocaleLowerCase() !== groupName.toLocaleLowerCase(),
+        );
+        const saved = await P.save(
+          { ...r.value, labels: nextLabels, updated: Date.now() },
+          r.heads,
+        );
+        if (current?.id === r.id) current = saved;
+      }
+    }
+    rows = await P.all();
+    renderList();
+    A.notice(`Group "${groupName}" removed. Notes were kept.`);
+  }
+
   const status = (text, error = false, busy = false) =>
     A.feedback.show("personal", text, { target: "pnStatus", error, busy });
   const run = (fn) =>
@@ -44,7 +167,46 @@
         throw err;
       }
     });
+  function updateToolbarState() {
+    if (!editor) return;
+    const activeMap = {
+      heading: () => editor.isActive("heading", { level: 2 }),
+      bold: () => editor.isActive("bold"),
+      italic: () => editor.isActive("italic"),
+      underline: () => editor.isActive("underline"),
+      strike: () => editor.isActive("strike"),
+      bulletList: () => editor.isActive("bulletList"),
+      orderedList: () => editor.isActive("orderedList"),
+      taskList: () => editor.isActive("taskList"),
+    };
+    view.querySelectorAll("[data-pn-command]").forEach((btn) => {
+      const fn = activeMap[btn.dataset.pnCommand];
+      if (fn) {
+        const active = !!fn();
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    });
+  }
+  function checkSlashShortcut() {
+    if (!editor?.isEditable) return;
+    const { $from, empty } = editor.state.selection;
+    if (!empty || $from.parent.type.name !== "paragraph") return;
+    const text = $from.parent.textContent;
+    const match = text.match(/^(\/(h|h2|t|task|todo)|\[\])\s$/i);
+    if (!match) return;
+    const cmd = (match[2] || "t").toLowerCase();
+    const from = $from.start();
+    const to = $from.end();
+    if (cmd === "h" || cmd === "h2") {
+      editor.chain().focus().deleteRange({ from, to }).toggleHeading({ level: 2 }).run();
+    } else {
+      editor.chain().focus().deleteRange({ from, to }).toggleTaskList().run();
+    }
+  }
   function changed() {
+    checkSlashShortcut();
+    updateToolbarState();
     dirty = true;
     $("pnSave").textContent = "Unsaved changes";
     clearTimeout(timer);
@@ -117,38 +279,126 @@
     const opts = d.getFullYear() === new Date().getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" };
     return d.toLocaleDateString(undefined, opts);
   }
+  function renderNoteRow(n) {
+    const primaryGroup = n.labels[0] || "";
+    const extraLabels = n.labels.slice(1).filter(Boolean);
+    return `<button class="personal-item ${current?.id === n.id ? "selected" : ""}" data-note="${e(n.id)}"><div class="pn-item-main"><strong>${n.pinned ? "★ " : ""}${e(n.title || "Untitled note")}</strong><span class="pn-preview">${e(n.note.replace(/\s+/g, " ").trim().slice(0, 160) || "Empty note")}</span></div><small class="pn-card-meta">${primaryGroup ? `<i class="pn-group-badge">📁 ${e(primaryGroup)}</i>` : ""}${extraLabels.map((l) => `<i>${e(l)}</i>`).join("")}<time>${e(noteDate(n.updated))}</time></small></button>`;
+  }
+  function renderSidebarGroups(groups, activeNotes) {
+    const inPersonal = A.section === "personal" && !A.meetingId;
+    sbNotesGroups.classList.toggle("hidden", !inPersonal);
+    if (!inPersonal) return;
+    const uncatCount = activeNotes.filter((n) => !n.labels.length).length;
+    sbNotesGroups.innerHTML =
+      `<button class="nav-item sb-group-item ${!labelFilter ? "active" : ""}" data-sb-group=""><span class="nav-label">All notes (${activeNotes.length})</span></button>` +
+      groups
+        .map((g) => {
+          const count = activeNotes.filter(
+            (n) => n.labels.some((l) => l.toLocaleLowerCase() === g.toLocaleLowerCase()),
+          ).length;
+          const isActive = labelFilter.toLocaleLowerCase() === g.toLocaleLowerCase();
+          return `<button class="nav-item sb-group-item ${isActive ? "active" : ""}" data-sb-group="${e(g)}" title="${e(g)}"><span class="nav-label">📁 ${e(g)} (${count})</span></button>`;
+        })
+        .join("") +
+      (uncatCount && groups.length
+        ? `<button class="nav-item sb-group-item ${labelFilter === "__uncategorized__" ? "active" : ""}" data-sb-group="__uncategorized__"><span class="nav-label">📄 Uncategorized (${uncatCount})</span></button>`
+        : "") +
+      `<button class="nav-item sb-group-item sb-group-add" data-sb-new-group="true"><span class="nav-label">+ New group</span></button>`;
+  }
   function renderList() {
-    const notes = rows
-      .filter((r) => r.value)
-      .map((r) => r.value)
-      .filter((n) =>
-        filter === "Trash"
-          ? n.trashed
-          : !n.trashed &&
-            (filter === "Archived"
-              ? n.archived
-              : !n.archived && (filter !== "Pinned" || n.pinned)),
-      )
+    const allValid = rows.filter((r) => r.value).map((r) => r.value);
+    const baseNotes = allValid.filter((n) =>
+      filter === "Trash"
+        ? n.trashed
+        : !n.trashed &&
+          (filter === "Archived"
+            ? n.archived
+            : !n.archived && (filter !== "Pinned" || n.pinned)),
+    );
+    const groups = allGroups();
+    renderSidebarGroups(groups, baseNotes);
+
+    // Render top group tabs bar
+    if ($("pnGroupTabs")) {
+      const uncatCount = baseNotes.filter((n) => !n.labels.length).length;
+      $("pnGroupTabs").innerHTML =
+        `<button type="button" class="pn-group-tab ${!labelFilter ? "active" : ""}" data-group-tab="">All <span>${baseNotes.length}</span></button>` +
+        groups
+          .map((g) => {
+            const c = baseNotes.filter((n) =>
+              n.labels.some((l) => l.toLocaleLowerCase() === g.toLocaleLowerCase()),
+            ).length;
+            const active = labelFilter.toLocaleLowerCase() === g.toLocaleLowerCase();
+            return `<button type="button" class="pn-group-tab ${active ? "active" : ""}" data-group-tab="${e(g)}">📁 ${e(g)} <span>${c}</span></button>`;
+          })
+          .join("") +
+        (uncatCount && groups.length
+          ? `<button type="button" class="pn-group-tab ${labelFilter === "__uncategorized__" ? "active" : ""}" data-group-tab="__uncategorized__">Uncategorized <span>${uncatCount}</span></button>`
+          : "");
+    }
+
+    const notes = baseNotes
       .filter(
         (n) =>
           (n.title + " " + n.note + " " + n.labels.join(" "))
             .toLocaleLowerCase()
             .includes(query.toLocaleLowerCase()) &&
           (!labelFilter ||
-            n.labels.some(
-              (l) => l.toLocaleLowerCase() === labelFilter.toLocaleLowerCase(),
-            )),
+            (labelFilter === "__uncategorized__"
+              ? n.labels.length === 0
+              : n.labels.some(
+                  (l) => l.toLocaleLowerCase() === labelFilter.toLocaleLowerCase(),
+                ))),
       )
       .sort(
         (a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated,
       );
-    $("pnList").innerHTML =
-      notes
-        .map(
-          (n) =>
-            `<button class="personal-item ${current?.id === n.id ? "selected" : ""}" data-note="${e(n.id)}"><strong>${n.pinned ? "★ " : ""}${e(n.title || "Untitled note")}</strong><span class="pn-preview">${e(n.note.replace(/\s+/g, " ").trim().slice(0, 140) || "Empty note")}</span><small class="pn-card-meta"><time>${e(noteDate(n.updated))}</time>${n.labels.filter(Boolean).map((l) => `<i>${e(l)}</i>`).join("")}</small></button>`,
-        )
-        .join("") || "<p>No notes here.</p>";
+
+    if (!notes.length && (!groups.length || (labelFilter && !groups.some((g) => g.toLocaleLowerCase() === labelFilter.toLocaleLowerCase())) || query || filter !== "All")) {
+      $("pnList").innerHTML = "<p class=\"pn-empty-list\">No notes here.</p>";
+      return;
+    }
+
+    // If a specific group is selected in the tab bar, show a group header with Rename / Delete / + Add note
+    const activeGroupObj =
+      labelFilter &&
+      labelFilter !== "__uncategorized__" &&
+      groups.find((g) => g.toLocaleLowerCase() === labelFilter.toLocaleLowerCase());
+    if (activeGroupObj && filter === "All" && !query) {
+      $("pnList").innerHTML =
+        `<section class="pn-group-section"><header class="pn-group-header"><div class="pn-group-toggle"><strong>📁 ${e(activeGroupObj)}</strong><span class="badge">${notes.length}</span></div><div class="pn-group-actions"><button type="button" class="link-btn pn-group-act" data-rename-group="${e(activeGroupObj)}" title="Rename group">Rename</button><button type="button" class="link-btn pn-group-act pn-group-del" data-delete-group="${e(activeGroupObj)}" title="Remove group">Delete group</button><button type="button" class="link-btn pn-group-add-note" data-new-in-group="${e(activeGroupObj)}">+ Add note</button></div></header><div class="pn-group-items">${notes.length ? notes.map(renderNoteRow).join("") : `<p class="pn-group-empty">No notes in ${e(activeGroupObj)} yet.</p>`}</div></section>`;
+      return;
+    }
+
+    // Notion-style grouped view when showing All groups and at least one group exists
+    if (!labelFilter && groups.length > 0 && filter === "All" && !query) {
+      const sections = [];
+      for (const g of groups) {
+        const gNotes = notes.filter(
+          (n) => (n.labels[0] || "").toLocaleLowerCase() === g.toLocaleLowerCase(),
+        );
+        const isCollapsed = collapsedGroups.has(g);
+        sections.push(
+          `<section class="pn-group-section ${isCollapsed ? "collapsed" : ""}"><header class="pn-group-header"><button type="button" class="pn-group-toggle" data-toggle-group="${e(g)}" aria-expanded="${!isCollapsed}"><span class="pn-group-chev">${isCollapsed ? "▸" : "▾"}</span><strong>📁 ${e(g)}</strong><span class="badge">${gNotes.length}</span></button><div class="pn-group-actions"><button type="button" class="link-btn pn-group-act" data-rename-group="${e(g)}" title="Rename group">Rename</button><button type="button" class="link-btn pn-group-act pn-group-del" data-delete-group="${e(g)}" title="Remove group" aria-label="Remove group ${e(g)}">×</button><button type="button" class="link-btn pn-group-add-note" data-new-in-group="${e(g)}">+ Add note</button></div></header><div class="pn-group-items" ${isCollapsed ? "hidden" : ""}>${gNotes.length ? gNotes.map(renderNoteRow).join("") : `<p class="pn-group-empty">No notes in ${e(g)} yet.</p>`}</div></section>`,
+        );
+      }
+      const uncategorized = notes.filter(
+        (n) =>
+          !n.labels[0] ||
+          !groups.some((g) => g.toLocaleLowerCase() === n.labels[0].toLocaleLowerCase()),
+      );
+      if (uncategorized.length) {
+        const gKey = "__uncat__";
+        const isCollapsed = collapsedGroups.has(gKey);
+        sections.push(
+          `<section class="pn-group-section ${isCollapsed ? "collapsed" : ""}"><header class="pn-group-header"><button type="button" class="pn-group-toggle" data-toggle-group="${gKey}" aria-expanded="${!isCollapsed}"><span class="pn-group-chev">${isCollapsed ? "▸" : "▾"}</span><strong>📄 Uncategorized</strong><span class="badge">${uncategorized.length}</span></button><div class="pn-group-actions"><button type="button" class="link-btn pn-group-add-note" data-new-in-group="">+ Add note</button></div></header><div class="pn-group-items" ${isCollapsed ? "hidden" : ""}>${uncategorized.map(renderNoteRow).join("")}</div></section>`,
+        );
+      }
+      $("pnList").innerHTML = sections.join("");
+      return;
+    }
+
+    $("pnList").innerHTML = notes.map(renderNoteRow).join("") || "<p>No notes here.</p>";
   }
   async function render() {
     rows = await P.all();
@@ -165,6 +415,23 @@
     }
     await conflicts();
   }
+  async function createNoteInGroup(groupName = "") {
+    if (A.recording || job) throw new Error("Finish audio work first.");
+    await flush();
+    const initialGroup =
+      groupName ||
+      (labelFilter && labelFilter !== "__uncategorized__" ? labelFilter : "");
+    const row = await P.save({
+      id: crypto.randomUUID(),
+      title: "",
+      labels: initialGroup ? [initialGroup] : [],
+      noteDoc: ZMinutesTiptap.empty(),
+      updated: Date.now(),
+    });
+    rows = await P.all();
+    await open(row.id);
+    $("pnTitle").focus();
+  }
   async function open(id) {
     if (A.recording || job)
       throw new Error(
@@ -180,31 +447,38 @@
     anchor = null;
     review = null;
     view.classList.add("personal-open");
-    $("pnDetail").innerHTML =
-      `<div class="pn-head"><button id="pnBack" class="link-btn">← All notes</button><input id="pnTitle" aria-label="Note title" placeholder="Untitled note"><button id="pnPin"></button><details class="mini-menu"><summary aria-label="More note actions" title="More note actions">⋯</summary><div class="mini-menu-list"><button id="pnArchive"></button><button id="pnTrash"></button>${row.value.trashed ? '<button id="pnDelete">Delete forever</button>' : ""}<button id="pnCopy">Copy text</button><button id="pnPdf">Save as PDF</button><button id="pnWord">Download Word</button></div></details></div><div class="pn-meta"><input id="pnLabels" aria-label="Labels" placeholder="Labels: Personal, Ideas, …"><span id="pnSave" role="status">Saved on this device</span></div>
-      <div class="pn-audiobar"><button id="pnRecord" class="primary">Record</button><span id="pnTimer">00:00</span><label title="After you stop recording, sends the audio to your selected AI provider and shows the transcript for review"><input id="pnConsent" type="checkbox"> Transcribe automatically (cloud)</label></div><p id="pnStatus" role="status" hidden></p>
-      <div class="personal-tools" role="toolbar" aria-label="Note formatting">${[
-        ["bold", "B", "Bold"],
-        ["italic", "I", "Italic"],
-        ["underline", "U", "Underline"],
-        ["strike", "S", "Strikethrough"],
-        ["bulletList", "•", "Bullet list"],
-        ["orderedList", "1.", "Numbered list"],
-        ["taskList", "☑", "Checklist"],
-        ["undo", "↶", "Undo"],
-        ["redo", "↷", "Redo"],
-      ]
-        .map(
-          ([cmd, glyph, label]) =>
-            `<button data-pn-command="${cmd}" type="button" title="${label}" aria-label="${label}">${glyph}</button>`,
-        )
-        .join(
-          "",
-        )}<label class="secondary" title="Insert picture" aria-label="Insert picture">🖼<input id="pnImage" type="file" accept="image/*" hidden></label></div><div id="pnEditor"></div>
-      <details><summary>Pictures</summary><div id="pnPhotos"></div></details>
-      <section class="personal-audio"><h2>Recordings</h2><p class="pn-note">Audio stays on this device. Transcribing sends it to your selected provider.</p><div id="pnRecordings"></div><details><summary>Interrupted recordings</summary><div id="pnRecovery"></div></details></section>
-      <section id="pnReview" hidden><h2>Review transcript</h2><progress id="pnProgress" value="0" max="1"></progress><button id="pnCancel">Cancel transcription</button><textarea id="pnTranscript" aria-label="Review transcript"></textarea><div class="personal-actions"><button id="pnInsert">Insert into note</button><button id="pnAppend">Append to note</button></div><p id="pnInsertHint"></p></section>`;
     const n = row.value;
+    const groups = allGroups();
+    const currentGroup = n.labels[0] || "";
+    $("pnDetail").innerHTML =
+      `<div class="pn-top-meta"><button id="pnBack" class="link-btn">← All notes</button><label class="pn-group-picker-label" title="Assign note to a topic group"><span>📁 Group:</span><select id="pnGroupSelect" aria-label="Note group"><option value="">Uncategorized</option>${groups.map((g) => `<option value="${e(g)}" ${currentGroup.toLocaleLowerCase() === g.toLocaleLowerCase() ? "selected" : ""}>${e(g)}</option>`).join("")}<option value="__new__">+ New group…</option></select></label><input id="pnLabels" aria-label="Labels" placeholder="Labels: Personal, Ideas, …"><span id="pnSave" role="status">Saved on this device</span><button id="pnPin" class="pn-icon-action"></button><details class="mini-menu"><summary aria-label="More note actions" title="More note actions">⋯</summary><div class="mini-menu-list"><button id="pnArchive"></button><button id="pnTrash"></button>${row.value.trashed ? '<button id="pnDelete">Delete forever</button>' : ""}<button id="pnCopy">Copy text</button><button id="pnPdf">Save as PDF</button><button id="pnWord">Download Word</button></div></details></div>
+      <div class="pn-head"><input id="pnTitle" aria-label="Note title" placeholder="Untitled note"></div>
+      <p id="pnStatus" role="status" hidden></p>
+      <section id="pnReview" hidden><div class="pn-review-head"><h2>Review transcript</h2><button id="pnCancel" type="button">Cancel transcription</button></div><progress id="pnProgress" value="0" max="1"></progress><textarea id="pnTranscript" aria-label="Review transcript"></textarea><div class="personal-actions"><button id="pnInsert" class="primary">Insert into note</button><button id="pnAppend">Append to note</button></div><p id="pnInsertHint"></p></section>
+      <div class="pn-compose">
+        <div class="personal-tools" role="toolbar" aria-label="Note formatting">${[
+          ["heading", "H2", "Heading (or type /h)"],
+          ["bold", "B", "Bold (Ctrl+B)"],
+          ["italic", "I", "Italic (Ctrl+I)"],
+          ["underline", "U", "Underline (Ctrl+U)"],
+          ["strike", "S", "Strikethrough"],
+          ["bulletList", "•", "Bullet list"],
+          ["orderedList", "1.", "Numbered list"],
+          ["taskList", "☑", "Checklist (or type /t)"],
+          ["undo", "↶", "Undo"],
+          ["redo", "↷", "Redo"],
+        ]
+          .map(
+            ([cmd, glyph, label]) =>
+              `<button data-pn-command="${cmd}" type="button" title="${label}" aria-label="${label}">${glyph}</button>`,
+          )
+          .join(
+            "",
+          )}<label class="pn-tool-btn" title="Insert picture" aria-label="Insert picture">🖼<input id="pnImage" type="file" accept="image/*" hidden></label><span class="note-toolbar-spacer"></span><div class="pn-audiobar"><button id="pnRecord" class="pn-record-pill" type="button">Record</button><span id="pnTimer">00:00</span><label class="pn-auto-cloud" title="After you stop recording, sends the audio to your selected AI provider and shows the transcript for review"><input id="pnConsent" type="checkbox"> Auto-transcribe</label></div></div>
+        <div id="pnEditor"></div>
+      </div>
+      <section id="pnAudioSection" class="personal-audio"><div class="pn-audio-head"><h2>Voice recordings</h2><span class="pn-note">Stored locally on this device</span></div><div id="pnRecordings"></div><details id="pnRecoveryDrawer" class="pn-sub-drawer"><summary>Interrupted recordings</summary><div id="pnRecovery"></div></details></section>
+      <details id="pnPhotosDrawer" class="pn-sub-drawer"><summary id="pnPhotosSummary">Pictures</summary><div id="pnPhotos"></div></details>`;
     $("pnTitle").value = n.title;
     $("pnLabels").value = n.labels.join(", ");
     $("pnConsent").checked = n.cloudAudioAllowed;
@@ -221,6 +495,7 @@
     });
     editor.setEditable(!n.trashed, false);
     editor.on("selectionUpdate", () => {
+      updateToolbarState();
       if (editor.isFocused)
         anchor = {
           id: current.id,
@@ -228,11 +503,38 @@
           revision: editor.state.doc,
         };
     });
+    updateToolbarState();
     $("pnTitle").oninput = $("pnLabels").oninput = changed;
+    $("pnGroupSelect").onchange = () =>
+      run(async () => {
+        let val = $("pnGroupSelect").value;
+        if (val === "__new__") {
+          val = promptNewGroup();
+          if (!val) {
+            $("pnGroupSelect").value = current.value.labels[0] || "";
+            return;
+          }
+        }
+        const existing = $("pnLabels")
+          .value.split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+        const oldPrimary = current.value.labels[0] || "";
+        const rest = existing.filter(
+          (x) =>
+            x.toLocaleLowerCase() !== oldPrimary.toLocaleLowerCase() &&
+            x.toLocaleLowerCase() !== val.toLocaleLowerCase(),
+        );
+        const nextLabels = val ? [val, ...rest] : rest;
+        $("pnLabels").value = nextLabels.join(", ");
+        await patch({ labels: nextLabels });
+        await open(id);
+      });
     $("pnBack").onclick = () =>
       run(async () => {
         await flush();
         view.classList.remove("personal-open");
+        renderList();
       });
     $("pnPin").onclick = () =>
       run(async () => {
@@ -260,6 +562,7 @@
           ) {
             await flush();
             await P.remove(id);
+            view.classList.remove("personal-open");
             await render();
           }
         });
@@ -301,6 +604,12 @@
     const b = event.target.closest("[data-pn-command]");
     if (!b || !editor?.isEditable) return;
     const cmd = b.dataset.pnCommand;
+    const chain = editor.chain().focus();
+    if (cmd === "heading") {
+      chain.toggleHeading({ level: 2 }).run();
+      updateToolbarState();
+      return;
+    }
     const map = {
       bold: "toggleBold",
       italic: "toggleItalic",
@@ -312,7 +621,8 @@
       undo: "undo",
       redo: "redo",
     };
-    editor.chain().focus()[map[cmd]]().run();
+    chain[map[cmd]]().run();
+    updateToolbarState();
   });
   async function addImage(file) {
     if (current.value.trashed) throw new Error("Restore this note first.");
@@ -335,6 +645,14 @@
   async function renderMedia() {
     const id = current.id,
       n = current.value;
+    if ($("pnPhotosDrawer")) {
+      $("pnPhotosDrawer").hidden = !n.photos.length;
+    }
+    if ($("pnPhotosSummary")) {
+      $("pnPhotosSummary").textContent = n.photos.length
+        ? `Attached pictures (${n.photos.length})`
+        : "Pictures";
+    }
     $("pnPhotos").innerHTML = n.photos
       .map(
         (p) =>
@@ -367,7 +685,7 @@
     $("pnRecordings").innerHTML = entries
       .map(
         ({ r, url }) =>
-          `<article class="personal-recording"><strong>${e(r.label || "Recording")}</strong>${url ? `<audio controls src="${e(url)}"></audio>` : "<p>Audio available on the recording device</p>"}<div class="personal-actions"><button data-pn-transcribe="${e(r.id)}" ${url ? "" : "disabled"}>Transcribe</button>${r.transcript ? `<button data-pn-review="${e(r.id)}">Review transcript</button>` : ""}${url ? `<a download="recording.wav" href="${e(url)}">Download</a>` : ""}<button data-pn-delete-audio="${e(r.id)}" ${url ? "" : "disabled"}>Delete audio</button></div></article>`,
+          `<article class="personal-recording"><div class="pn-rec-top"><strong>${e(r.label || "Recording")}</strong><div class="personal-actions"><button data-pn-transcribe="${e(r.id)}" ${url ? "" : "disabled"}>Transcribe</button>${r.transcript ? `<button data-pn-review="${e(r.id)}">Review transcript</button>` : ""}${url ? `<a class="pn-download-link" download="recording.wav" href="${e(url)}">Download</a>` : ""}<button data-pn-delete-audio="${e(r.id)}" ${url ? "" : "disabled"}>Delete audio</button></div></div>${url ? `<audio controls src="${e(url)}"></audio>` : "<p class=\"pn-note\">Audio available on the recording device</p>"}</article>`,
       )
       .join("");
     $("pnRecordings").onclick = (event) =>
@@ -403,6 +721,12 @@
       (s) => s.noteId && s.id !== capture?.session.id,
     );
     if (!interrupted.length) A.feedback.resolve("personal-audio");
+    if ($("pnRecoveryDrawer")) {
+      $("pnRecoveryDrawer").hidden = !sessions.length;
+    }
+    if ($("pnAudioSection")) {
+      $("pnAudioSection").hidden = !entries.length && !sessions.length;
+    }
     $("pnRecovery").innerHTML =
       sessions
         .map(
@@ -480,6 +804,7 @@
         A.recording = false;
         clearInterval(recordTimer);
         $("pnRecord").textContent = "Record";
+        $("pnRecord").classList.remove("is-recording");
         await renderMedia();
       }
       if (autoId && current?.value && !current.value.trashed && current.value.cloudAudioAllowed) {
@@ -538,6 +863,7 @@
       await engine.start(resumed);
       capture = { engine, session };
       $("pnRecord").textContent = "Stop";
+      $("pnRecord").classList.add("is-recording");
       status("Recording…", false, true);
       stream.getAudioTracks().forEach(
         (track) =>
@@ -781,22 +1107,64 @@
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);
   }
-  $("personalNotesNav").onclick = () => run(() => A.navigate("personal"));
-  $("pnNew").onclick = () =>
+  $("personalNotesNav").onclick = () =>
     run(async () => {
-      if (A.recording || job) throw new Error("Finish audio work first.");
       await flush();
-      const row = await P.save({
-        id: crypto.randomUUID(),
-        title: "",
-        noteDoc: ZMinutesTiptap.empty(),
-        updated: Date.now(),
-      });
-      rows = await P.all();
-      await open(row.id);
-      $("pnTitle").focus();
+      view.classList.remove("personal-open");
+      await A.navigate("personal");
     });
+  $("pnNew").onclick = () => run(() => createNoteInGroup());
+  $("pnNewGroupBtn").onclick = () => promptNewGroup();
+  $("pnGroupTabs").onclick = (event) => {
+    const b = event.target.closest("[data-group-tab]");
+    if (!b) return;
+    labelFilter = b.dataset.groupTab;
+    $("pnLabelFilter").value =
+      labelFilter === "__uncategorized__" ? "" : labelFilter;
+    renderList();
+  };
+  sbNotesGroups.onclick = (event) => {
+    const addBtn = event.target.closest("[data-sb-new-group]");
+    if (addBtn) {
+      promptNewGroup();
+      return;
+    }
+    const b = event.target.closest("[data-sb-group]");
+    if (!b) return;
+    run(async () => {
+      await flush();
+      labelFilter = b.dataset.sbGroup;
+      $("pnLabelFilter").value =
+        labelFilter === "__uncategorized__" ? "" : labelFilter;
+      view.classList.remove("personal-open");
+      if (A.section !== "personal") await A.navigate("personal");
+      else renderList();
+    });
+  };
   $("pnList").onclick = (event) => {
+    const renameBtn = event.target.closest("[data-rename-group]");
+    if (renameBtn) {
+      run(() => renameGroup(renameBtn.dataset.renameGroup));
+      return;
+    }
+    const delBtn = event.target.closest("[data-delete-group]");
+    if (delBtn) {
+      run(() => deleteGroup(delBtn.dataset.deleteGroup));
+      return;
+    }
+    const toggle = event.target.closest("[data-toggle-group]");
+    if (toggle) {
+      const g = toggle.dataset.toggleGroup;
+      if (collapsedGroups.has(g)) collapsedGroups.delete(g);
+      else collapsedGroups.add(g);
+      renderList();
+      return;
+    }
+    const addInGroup = event.target.closest("[data-new-in-group]");
+    if (addInGroup) {
+      run(() => createNoteInGroup(addInGroup.dataset.newInGroup));
+      return;
+    }
     const b = event.target.closest("[data-note]");
     if (b) run(() => open(b.dataset.note));
   };
@@ -822,6 +1190,8 @@
   };
   window.addEventListener("zminutes:ready", () =>
     run(async () => {
+      rows = await P.all();
+      renderSidebarGroups(allGroups(), rows.filter((r) => r.value && !r.value.trashed && !r.value.archived).map((r) => r.value));
       const interrupted = (await S.all("sessions")).filter((s) => s.noteId);
       if (interrupted.length)
         A.notice("Interrupted note audio is available on this device.", true, {

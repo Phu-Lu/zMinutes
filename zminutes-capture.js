@@ -36,9 +36,11 @@
   }
   const worklet = `class Capture extends AudioWorkletProcessor{constructor(){super();this.buffer=new Float32Array(4096);this.used=0;this.port.onmessage=()=>{this.flush();this.port.postMessage({flushed:true})}}flush(){if(this.used){const samples=this.buffer.slice(0,this.used);this.port.postMessage({samples},[samples.buffer]);this.used=0}}process(inputs,outputs){const input=inputs[0]?.[0];if(input)for(let at=0;at<input.length;){const n=Math.min(input.length-at,4096-this.used);this.buffer.set(input.subarray(at,at+n),this.used);this.used+=n;at+=n;if(this.used===4096)this.flush()}for(const out of outputs[0]||[])out.fill(0);return true}}registerProcessor('zminutes-capture',Capture);`;
   class Capture {
-    constructor(stream, context, onChunk, extra = []) {
+    constructor(stream, context, onChunk, extra = [], extraStreams = []) {
       this.stream = stream;
       this.extra = extra;
+      this.extraStreams = extraStreams;
+      this.extraSources = [];
       this.context = context;
       this.onChunk = onChunk;
       this.parts = [];
@@ -80,6 +82,12 @@
       try {
         this.source?.disconnect();
       } catch {}
+      for (const src of this.extraSources || []) {
+        try {
+          src.disconnect();
+        } catch {}
+      }
+      this.extraSources = [];
       try {
         this.node?.disconnect();
       } catch {}
@@ -96,6 +104,9 @@
       if (this.context.state !== "running")
         throw new Error("Audio is paused by the browser. Tap Record again.");
       this.source = this.context.createMediaStreamSource(this.stream);
+      this.extraSources = (this.extraStreams || [])
+        .filter(Boolean)
+        .map((s) => this.context.createMediaStreamSource(s));
       try {
         if (!this.context.audioWorklet || !window.AudioWorkletNode)
           throw new Error("AudioWorklet unavailable");
@@ -118,6 +129,7 @@
           if (e.data.flushed) this.flushed?.();
         };
         this.source.connect(this.node);
+        for (const src of this.extraSources) src.connect(this.node);
         this.node.connect(this.context.destination);
         await bounded(this.first, 2500, "Audio processor received no samples");
         this.engine = "AudioWorklet";
@@ -126,12 +138,16 @@
         if (this.closed) throw error;
         // Compatibility path for browsers whose worklet cannot initialize.
         this.source = this.context.createMediaStreamSource(this.stream);
+        this.extraSources = (this.extraStreams || [])
+          .filter(Boolean)
+          .map((s) => this.context.createMediaStreamSource(s));
         this.node = this.context.createScriptProcessor(4096, 1, 1);
         this.node.onaudioprocess = (e) => {
           this.append(e.inputBuffer.getChannelData(0));
           e.outputBuffer.getChannelData(0).fill(0);
         };
         this.source.connect(this.node);
+        for (const src of this.extraSources) src.connect(this.node);
         this.node.connect(this.context.destination);
         await bounded(
           this.first,
@@ -145,6 +161,11 @@
       if (this.closed) throw new Error("Recorder is closed");
       try {
         this.source?.disconnect();
+        for (const src of this.extraSources || []) {
+          try {
+            src.disconnect();
+          } catch {}
+        }
         if (this.node?.port)
           await bounded(
             new Promise((r) => {
@@ -164,6 +185,7 @@
       this.closed = true;
       this.disconnect();
       this.stream?.getTracks().forEach((t) => t.stop());
+      this.extraStreams?.forEach((s) => s?.getTracks?.().forEach((t) => t.stop()));
       this.extra.forEach((t) => t.stop());
       if (this.context.state !== "closed")
         this.context
