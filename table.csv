@@ -1,6 +1,0 @@
-﻿"Attached File","Rename To After Downloading","What's Inside"
-"index-html.txt","index.html","Complete index.html file (all 190+ lines, including the redesigned #editorView, persistent top Audio Bar, unified Notes toolbar, #summaryPanel with PDF/Word/Raw Data exports, and #settingsView)."
-"zminutes-ui-css.txt","zminutes-ui.css","Complete zminutes-ui.css file (all original styles + the new Steps 2 & 3 rules for the top Audio Bar, unified sticky toolbar, semantic callouts, and collapsible Transcript drawer)."
-"zminutes-rich-notes.txt","zminutes-rich-notes.js","Complete zminutes-rich-notes.js file (with /d, /a, /i, /h slash shortcuts, active toolbar state highlighting, H2 toggle, and Transcript drawer toggle)."
-"zminutes-capture.txt","zminutes-capture.js","Complete zminutes-capture.js file (fixes Mic + System Audio mixing via extraStreams and connectSources())."
-"zminutes-intelligence.txt","zminutes-intelligence.js","Complete zminutes-intelligence.js file (with the clean gemini-3.5-flash → gemini-2.5-flash fix)."
