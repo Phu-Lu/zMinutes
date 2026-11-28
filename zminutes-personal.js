@@ -210,7 +210,7 @@
     dirty = true;
     $("pnSave").textContent = "Unsaved changes";
     clearTimeout(timer);
-    timer = setTimeout(() => run(flush), 350);
+    timer = setTimeout(() => run(flush), 800);
   }
   async function flush() {
     clearTimeout(timer);
@@ -318,7 +318,6 @@
     const groups = allGroups();
     renderSidebarGroups(groups, baseNotes);
 
-    // Render top group tabs bar
     if ($("pnGroupTabs")) {
       const uncatCount = baseNotes.filter((n) => !n.labels.length).length;
       $("pnGroupTabs").innerHTML =
@@ -355,11 +354,10 @@
       );
 
     if (!notes.length && (!groups.length || (labelFilter && !groups.some((g) => g.toLocaleLowerCase() === labelFilter.toLocaleLowerCase())) || query || filter !== "All")) {
-      $("pnList").innerHTML = "<p class=\"pn-empty-list\">No notes here.</p>";
+      $("pnList").innerHTML = '<p class="pn-empty-list">No notes here.</p>';
       return;
     }
 
-    // If a specific group is selected in the tab bar, show a group header with Rename / Delete / + Add note
     const activeGroupObj =
       labelFilter &&
       labelFilter !== "__uncategorized__" &&
@@ -370,7 +368,6 @@
       return;
     }
 
-    // Notion-style grouped view when showing All groups and at least one group exists
     if (!labelFilter && groups.length > 0 && filter === "All" && !query) {
       const sections = [];
       for (const g of groups) {
@@ -685,7 +682,7 @@
     $("pnRecordings").innerHTML = entries
       .map(
         ({ r, url }) =>
-          `<article class="personal-recording"><div class="pn-rec-top"><strong>${e(r.label || "Recording")}</strong><div class="personal-actions"><button data-pn-transcribe="${e(r.id)}" ${url ? "" : "disabled"}>Transcribe</button>${r.transcript ? `<button data-pn-review="${e(r.id)}">Review transcript</button>` : ""}${url ? `<a class="pn-download-link" download="recording.wav" href="${e(url)}">Download</a>` : ""}<button data-pn-delete-audio="${e(r.id)}" ${url ? "" : "disabled"}>Delete audio</button></div></div>${url ? `<audio controls src="${e(url)}"></audio>` : "<p class=\"pn-note\">Audio available on the recording device</p>"}</article>`,
+          `<article class="personal-recording"><div class="pn-rec-top"><strong>${e(r.label || "Recording")}</strong><div class="personal-actions"><button data-pn-transcribe="${e(r.id)}" ${url ? "" : "disabled"}>Transcribe</button>${r.transcript ? `<button data-pn-review="${e(r.id)}">Review transcript</button>` : ""}${url ? `<a class="pn-download-link" download="recording.wav" href="${e(url)}">Download</a>` : ""}<button data-pn-delete-audio="${e(r.id)}" ${url ? "" : "disabled"}>Delete audio</button></div></div>${url ? `<audio controls src="${e(url)}"></audio>` : '<p class="pn-note">Audio available on the recording device</p>'}</article>`,
       )
       .join("");
     $("pnRecordings").onclick = (event) =>
@@ -1008,22 +1005,93 @@
       box.id = "pnConflicts";
       view.prepend(box);
     }
-    const list = await P.conflicts(),
-      wasOpen = box.open;
+    let list = await P.conflicts();
+    // Smart auto-resolve for identical, empty-draft, or prefix (in-progress typing) conflicts
+    let autoResolved = false;
+    for (const c of list) {
+      const live = c.versions.filter((v) => v.value);
+      if (live.length >= 2) {
+        const sorted = [...live].sort((a, b) => (b.value.updated || 0) - (a.value.updated || 0));
+        const newest = sorted[0].value;
+        const newestText = ((newest.title || "") + "\n" + (newest.note || "")).trim();
+        const canAutoMerge = sorted.slice(1).every((older) => {
+          const v = older.value;
+          const oldText = ((v.title || "") + "\n" + (v.note || "")).trim();
+          if (!oldText) return true;
+          if (oldText === newestText) return true;
+          if (newestText.includes(oldText) && (newest.updated || 0) >= (v.updated || 0)) return true;
+          return false;
+        });
+        if (canAutoMerge) {
+          const mergedLabels = [...new Set(sorted.flatMap((x) => x.value.labels || []))];
+          await P.save(
+            {
+              ...newest,
+              labels: mergedLabels.length ? mergedLabels : newest.labels,
+              updated: Math.max(...sorted.map((x) => x.value.updated || 0)),
+            },
+            c.versions.map((v) => v.id),
+          );
+          autoResolved = true;
+        }
+      }
+    }
+    if (autoResolved) {
+      rows = await P.all();
+      renderList();
+      list = await P.conflicts();
+    }
+    const wasOpen = box.open;
     box.hidden = !list.length;
+    if (!list.length) {
+      box.innerHTML = "";
+      return;
+    }
+    const fmt = (ms) => {
+      const d = new Date(ms || 0);
+      return Number.isNaN(d.getTime()) || !ms
+        ? ""
+        : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    };
     box.innerHTML =
-      `<summary>Notes sync conflicts · ${list.length}</summary>` +
+      `<summary class="pn-conf-summary"><span>⚠️ Notes sync conflicts · ${list.length}</span><button type="button" class="primary pn-resolve-all" data-pn-resolve-all="true">✨ Keep newest for all</button></summary><div class="pn-conf-body">` +
       list
-        .map(
-          (c) =>
-            `<section><h3>${e(c.versions.find((v) => v.value)?.value.title || "Untitled note")}</h3>${c.versions.map((v, i) => `<details><summary>Version ${i + 1}${v.value ? "" : " · Deleted"}</summary><pre>${e(v.value?.note || "Deleted note")}</pre><button data-pn-conflict="${e(c.id)}" data-version="${e(v.id)}">Keep this version</button></details>`).join("")}</section>`,
-        )
-        .join("");
+        .map((c) => {
+          const sorted = [...c.versions].sort((a, b) => (b.value?.updated || 0) - (a.value?.updated || 0));
+          const newestId = sorted[0]?.id;
+          return (
+            `<section class="pn-conf-card"><h3>${e(sorted.find((v) => v.value)?.value.title || "Untitled note")}</h3><div class="pn-conf-versions">` +
+            sorted
+              .map((v, i) => {
+                const isNew = v.id === newestId,
+                  chars = (v.value?.note || "").trim().length;
+                return `<details ${isNew ? "open" : ""}><summary><strong>Version ${i + 1}</strong> ${isNew ? '<span class="badge">★ Newest</span>' : ""} <small>${v.value ? fmt(v.value.updated) + " · " + chars + " chars" : "Deleted"}</small></summary><pre>${e(v.value?.note || "Deleted note")}</pre><button type="button" class="${isNew ? "primary" : "secondary"}" data-pn-conflict="${e(c.id)}" data-version="${e(v.id)}">Keep this version</button></details>`;
+              })
+              .join("") +
+            `</div></section>`
+          );
+        })
+        .join("") +
+      `</div>`;
     box.open = wasOpen;
-    box.onclick = (event) =>
+    box.onclick = (event) => {
+      if (event.target.closest("[data-pn-resolve-all]")) {
+        event.preventDefault();
+        return run(async () => {
+          await flush();
+          for (const c of list) {
+            const s = [...c.versions].sort((a, b) => (b.value?.updated || 0) - (a.value?.updated || 0)),
+              best = s.find((v) => v.value) || s[0];
+            if (best?.value) await P.save(best.value, c.versions.map((v) => v.id));
+            else await P.remove(c.id);
+          }
+          await render();
+          A.notice("Resolved all note conflicts using newest versions.");
+        });
+      }
+      const b = event.target.closest("[data-pn-conflict]");
+      if (!b) return;
       run(async () => {
-        const b = event.target.closest("[data-pn-conflict]");
-        if (!b) return;
         await flush();
         const c = list.find((c) => c.id === b.dataset.pnConflict),
           v = c.versions.find((v) => v.id === b.dataset.version);
@@ -1035,6 +1103,7 @@
         else await P.remove(c.id);
         await render();
       });
+    };
   }
   async function sync(drive) {
     await flush();
@@ -1060,9 +1129,9 @@
         await S.meta("personal-seen-v1", [...seen]);
       }
       const pending = await P.pending();
-      for (let i = 0; i < pending.length; i += 20) {
+      for (let i = 0; i < pending.length; i += 200) {
         drive.onProgress?.("uploading");
-        const batch = pending.slice(i, i + 20),
+        const batch = pending.slice(i, i + 200),
           payload = await P.bundle(batch),
           file = await drive.upload(payload, "notes-v1");
         await drive.verifyUpload(file, payload);
