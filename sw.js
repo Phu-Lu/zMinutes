@@ -1,10 +1,10 @@
-const CACHE = "zminutes-v80";
+const CACHE = "zminutes-v81";
 const FILES = [
   "./index.html",
   "./zminutes-tokens.css?v=80",
   "./zminutes-layout.css?v=80",
   "./styles.css?v=80",
-  "./zminutes-v79.css?v=80",
+  "./zminutes-v2.css?v=80",
   "./zminutes-ui.css?v=80",
   "./zminutes-model.js?v=80",
   "./zminutes-repository.js?v=80",
@@ -24,7 +24,7 @@ const FILES = [
   "./zminutes-pwa.js?v=80",
   "./zminutes-personal-store.js?v=80",
   "./zminutes-personal.js?v=80",
-  "./zminutes-calendar.js?v=80",
+  "./zminutes-calendar.js?v=81",
   "./zminutes-personal-export.js?v=80",
   "./manifest.webmanifest?v=80",
   "./zminutes-icon.svg",
