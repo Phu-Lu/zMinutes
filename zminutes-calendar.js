@@ -1,8 +1,18 @@
 /* Complete Calendar Integration Pack: Mounted on #appHomeView + Exact DOM IDs from index.html */
 (() => {
-  const A = window.ZM,
-    $ = A.$,
-    e = A.esc,
+    const $ = (id) => document.getElementById(id),
+    e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
+    A = {
+      notice: (msg, isErr) => {
+        if (typeof window.ZM?.notice === "function") return window.ZM.notice(msg, isErr);
+        const box = document.getElementById("appNotice");
+        if (box) { box.textContent = msg; box.hidden = false; setTimeout(() => { box.hidden = true; }, 4500); }
+      },
+      run: async (fn) => {
+        try { await fn(); } catch (err) { A.notice(err?.message || String(err), true); }
+      }
+    },
+
     CAL_CACHE_KEY = "zminutes-calendar-events-v1",
     CAL_TOKEN_KEY = "zminutes-gcal-token-v1",
     CAL_ALERTS_KEY = "zminutes-cal-alerts-v1",
