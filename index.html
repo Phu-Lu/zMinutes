@@ -1,182 +1,754 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#7360f2" />
-  <meta name="description" content="A private, local-first meeting notebook." />
-  <link rel="manifest" href="manifest.webmanifest?v=73" />
-  <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
-  <link rel="stylesheet" href="zminutes-tokens.css?v=73" />
-  <link rel="stylesheet" href="styles.css?v=73" />
-  <link rel="stylesheet" href="zminutes-v2.css?v=73" />
-  <link rel="stylesheet" href="zminutes-layout.css?v=73" />
-  <link rel="stylesheet" href="zminutes-ui.css?v=73" />
-  <title>zMinutes</title>
-</head>
-<body>
-  <div id="bootScreen" role="status"><p id="bootStatus">Opening your workspace…</p><button id="bootRetry" hidden>Retry</button></div>
-  <script>
-    // This guard is independent of app modules so a missing script cannot leave a blank screen.
-    (() => {
-      const show = message => {
-        if (window.ZM?.ready) return;
-        document.getElementById('bootStatus').textContent = message;
-        const button = document.getElementById('bootRetry');
-        button.hidden = false;
-        button.onclick = () => location.reload();
+/* Complete Calendar Integration Pack: Mounted on #appHomeView + Exact DOM IDs from index.html */
+(() => {
+  const A = window.ZM,
+    $ = A.$,
+    e = A.esc,
+    CAL_CACHE_KEY = "zminutes-calendar-events-v1",
+    CAL_TOKEN_KEY = "zminutes-gcal-token-v1",
+    CAL_ALERTS_KEY = "zminutes-cal-alerts-v1",
+    CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
+
+  let isRenderingWidget = false;
+
+  function loadCachedEvents() {
+    const raw = A.safeRead(CAL_CACHE_KEY, []);
+    return Array.isArray(raw) ? raw : [];
+  }
+  function saveCachedEvents(list) {
+    try {
+      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(list.slice(0, 50)));
+    } catch {}
+  }
+  function alertsEnabled() {
+    return localStorage.getItem(CAL_ALERTS_KEY) !== "off";
+  }
+  function setAlertsEnabled(on) {
+    try {
+      localStorage.setItem(CAL_ALERTS_KEY, on ? "on" : "off");
+    } catch {}
+  }
+  function loadNotifiedMap() {
+    const raw = A.safeRead(CAL_NOTIFIED_KEY, {});
+    return raw && typeof raw === "object" ? raw : {};
+  }
+  function markNotified(key) {
+    try {
+      const map = loadNotifiedMap();
+      map[key] = Date.now();
+      const keys = Object.keys(map);
+      if (keys.length > 100) delete map[keys[0]];
+      localStorage.setItem(CAL_NOTIFIED_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  // ---- Gentle Web Audio Chime for Upcoming Meeting Reminders ----
+  function playReminderChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const start = ctx.currentTime + i * 0.12;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.08, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+      });
+      setTimeout(() => ctx.close().catch(() => {}), 1200);
+    } catch {}
+  }
+
+  // ---- Extract Video Call URL & Provider Name (Teams / Zoom / Meet / Webex) ----
+  function detectJoinInfo(text, location, hangoutLink) {
+    if (hangoutLink) return { url: hangoutLink, label: "Join Meet" };
+    const combined = `${location || ""}\n${text || ""}`;
+    const m = combined.match(
+      /https?:\/\/(?:teams\.microsoft\.com\/l\/meetup-join\/[^\s<>"]+|teams\.live\.com\/meet\/[^\s<>"]+|[\w.-]*zoom\.us\/(?:j|my|w)\/[^\s<>"]+|meet\.google\.com\/[a-z0-9-]+|[\w.-]*webex\.com\/[^\s<>"]+)/i,
+    );
+    if (m) {
+      const url = m[0];
+      const lower = url.toLowerCase();
+      const label = lower.includes("teams.")
+        ? "Join Teams"
+        : lower.includes("zoom.us")
+          ? "Join Zoom"
+          : lower.includes("meet.google")
+            ? "Join Meet"
+            : "Join Call";
+      return { url, label };
+    }
+    const locUrl = String(location || "").match(/^https?:\/\/[^\s<>"]+/i);
+    if (locUrl) return { url: locUrl[0], label: "Join Link" };
+    return { url: "", label: "" };
+  }
+
+  // ---- Pure JS .ics (iCalendar) Parser ----
+  function unfoldIcs(raw) {
+    return String(raw || "").replace(/\r?\n[ \t]/g, "");
+  }
+  function decodeIcsText(str) {
+    return String(str || "")
+      .replace(/\\n/gi, "\n")
+      .replace(/\\,/g, ",")
+      .replace(/\\;/g, ";")
+      .replace(/\\\\/g, "\\")
+      .trim();
+  }
+  function parseIcsDate(val) {
+    const clean = String(val || "").replace(/^.*:/, "").trim();
+    const m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+    if (!m) {
+      const now = new Date();
+      return {
+        date: now.toISOString().slice(0, 10),
+        datetimeLocal: now.toISOString().slice(0, 16),
+        time: "",
+        iso: "",
       };
-      window.addEventListener('error', event => show('Startup interrupted. Check your connection and retry. Your saved data has not been cleared.'), true);
-      setTimeout(() => show('Opening is taking longer than expected. Close other zMinutes tabs, then retry. Do not clear browser data.'), 15000);
-    })();
-  </script>
-  <div class="app" inert>
-  <aside id="sidebar" class="sb" aria-label="Projects navigation">
-    <div class="sb-panel">
-      <div class="sb-head"><div class="brand"><span class="brand-mark">z</span><span class="brand-text">zMinutes</span></div><button id="sbClose" class="sb-close" aria-label="Close navigation"><span data-ui-icon="close"></span></button></div>
-      <button id="appHomeNav" class="nav-item" title="Home"><span data-ui-icon="home"></span><span class="nav-label">Home</span></button>
-      <button id="personalNotesNav" class="nav-item" title="Personal Notes"><span data-ui-icon="notebook"></span><span class="nav-label">Notes</span></button>
-      <p class="sb-title">Projects</p>
-      <div id="projectList" class="proj-list"></div>
-      <button id="newProjectBtn" class="new-project" aria-label="New project" title="New project"><span data-ui-icon="plus"></span><span class="new-project-label">New project</span></button>
-      <button id="settingsNavBtn" class="nav-item settings-nav" type="button" title="Settings"><span data-ui-icon="settings"></span><span class="nav-label">Settings</span></button>
-    </div>
-  </aside>
-  <div id="scrim" class="scrim"></div>
-  <main class="shell">
-    <header class="topbar">
-      <div class="top-left"><button id="menuBtn" class="menu-btn" aria-label="Open navigation" aria-expanded="false"><span data-ui-icon="menu"></span></button>
-      <button id="backBtn" class="icon ghost hidden" aria-label="Back"><span data-ui-icon="back"></span></button>
-      <div class="brand top-brand"><span class="brand-mark">z</span><span>zMinutes</span></div><nav id="crumbs" class="crumbs" aria-label="Breadcrumb"></nav></div>
-      <div class="top-actions">
-        <button id="syncBtn" class="ghost top-sync" title="Sync through Google Drive" aria-label="Sync through Google Drive"><span data-ui-icon="sync"></span><span class="action-label">Sync</span></button>
-        <span id="syncTopStatus" class="top-sync-status" role="status" aria-live="polite" hidden></span>
-        <button id="newMeetingBtn" class="primary" title="Create a new meeting" aria-label="New meeting"><span data-ui-icon="plus"></span><span class="action-label">New meeting</span></button>
-        <details class="top-more"><summary aria-label="More app actions" title="More app actions"><span data-ui-icon="more"></span></summary>
-          <div class="top-more-menu">
-            <button id="aiSettingsBtn" class="ghost" type="button"><span data-ui-icon="settings"></span>Settings</button>
-            <button id="installBtn" class="ghost" type="button" aria-label="Install app"><span data-ui-icon="install"></span>Install app</button>
-            <hr>
-            <button id="backupBtn" class="ghost"><span data-ui-icon="install"></span>Download backup</button>
-            <button id="restoreBtn" class="ghost"><span data-ui-icon="restore"></span>Restore backup</button>
-            <input id="restoreInput" type="file" accept=".zminutes.json,application/json" hidden>
-            <button id="importMeetingBtn" class="ghost"><span data-ui-icon="import"></span>Import meeting</button>
-            <input id="importMeetingInput" type="file" accept=".meeting.json,application/json" hidden>
-            <span id="syncState" class="sync-state" role="status">Local data</span>
-          </div>
-        </details>
-      </div>
-    </header>
-    <section id="aiJobPanel" class="ai-job-panel" aria-label="AI request progress" hidden>
-      <div class="ai-job-row"><span id="aiJobStatusHost" role="status" aria-live="polite"></span><div id="aiJobActions"><button id="dismissAiJobBtn" class="ghost" type="button" hidden>Dismiss</button></div></div>
-      <progress id="aiJobProgress" aria-label="AI request progress"></progress>
-      <details id="aiTranscriptPreview" hidden><summary>Transcript preview · not saved until complete</summary><div id="aiTranscriptPreviewText" tabindex="0"></div></details>
-    </section>
-    <div id="installNotice" class="install-notice hidden" role="status" aria-live="polite"></div>
-    <div id="appNotice" class="install-notice" role="status" hidden></div><button id="retrySaveBtn" class="link-btn" hidden>Retry pending saves</button>
-    <div id="notificationIssues" aria-label="Unresolved data issues"></div>
-    <div id="recordingBanner" class="install-notice" hidden><span id="recordingBannerText"></span> <button id="globalStopBtn" class="secondary">Stop and save</button></div>
-    <section id="liveDraftPanel" class="live-draft-panel" hidden aria-label="Live transcript">
-      <div class="ai-job-row"><span id="liveDraftStatus" role="status"></span><label class="live-draft-option"><input id="liveTranslateEnabled" type="checkbox"> Translate live</label><button id="stopLiveBtn" class="secondary" type="button">Stop live</button><button id="dismissLiveBtn" class="ghost" type="button" hidden>Dismiss</button></div>
-      <div id="liveDraftText" tabindex="0"></div>
-    </section>
+    }
+    const [, y, mo, d, hh, mm, ss, z] = m;
+    if (!hh) {
+      return {
+        date: `${y}-${mo}-${d}`,
+        datetimeLocal: `${y}-${mo}-${d}T09:00`,
+        time: "All day",
+        iso: "",
+      };
+    }
+    const dt = z
+      ? new Date(Date.UTC(+y, +mo - 1, +d, +hh, +mm, +(ss || 0)))
+      : new Date(+y, +mo - 1, +d, +hh, +mm, +(ss || 0));
+    const yyyy = dt.getFullYear(),
+      mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
+      dd2 = String(dt.getDate()).padStart(2, "0"),
+      hh2 = String(dt.getHours()).padStart(2, "0"),
+      min2 = String(dt.getMinutes()).padStart(2, "0"),
+      tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return {
+      date: `${yyyy}-${mm2}-${dd2}`,
+      datetimeLocal: `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`,
+      time: tStr,
+      iso: dt.toISOString(),
+    };
+  }
+  function extractAgendaLines(desc) {
+    if (!desc) return [];
+    const cleaned = desc
+      .replace(/_{10,}[\s\S]*$/m, "")
+      .replace(/https?:\/\/[^\s]+/g, "")
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^[\s•*\-\d.)]+/, "").trim())
+      .filter(
+        (l) =>
+          l.length >= 4 &&
+          l.length <= 160 &&
+          !/^(join|meeting id|passcode|dial by|learn more|need help)/i.test(l),
+      );
+    return [...new Set(cleaned)].slice(0, 10);
+  }
+  function parseIcs(icsText) {
+    const unfolded = unfoldIcs(icsText);
+    const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
+    const events = [];
+    for (const rawBlock of blocks) {
+      const block = rawBlock.split("END:VEVENT")[0] || "";
+      const lines = block.split(/\r?\n/);
+      let uid = "",
+        title = "",
+        desc = "",
+        location = "",
+        dtStartRaw = "",
+        organizer = "";
+      const attendees = [];
+      for (const line of lines) {
+        if (/^UID[;:]/i.test(line)) uid = line.replace(/^UID[^:]*:/i, "").trim();
+        else if (/^SUMMARY[;:]/i.test(line))
+          title = decodeIcsText(line.replace(/^SUMMARY[^:]*:/i, ""));
+        else if (/^DESCRIPTION[;:]/i.test(line))
+          desc = decodeIcsText(line.replace(/^DESCRIPTION[^:]*:/i, ""));
+        else if (/^LOCATION[;:]/i.test(line))
+          location = decodeIcsText(line.replace(/^LOCATION[^:]*:/i, ""));
+        else if (/^DTSTART[;:]/i.test(line)) dtStartRaw = line;
+        else if (/^ORGANIZER[;:]/i.test(line)) {
+          const cn = line.match(/CN=([^;:]+)/i)?.[1]?.replace(/^"|"$/g, "") || "";
+          const mail = line.match(/mailto:([^\s;]+)/i)?.[1] || "";
+          organizer = cn || mail;
+        } else if (/^ATTENDEE[;:]/i.test(line)) {
+          const cn = line.match(/CN=([^;:]+)/i)?.[1]?.replace(/^"|"$/g, "") || "";
+          const mail = line.match(/mailto:([^\s;]+)/i)?.[1] || "";
+          const name = (cn || mail.split("@")[0] || "").trim();
+          if (name && !attendees.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
+            attendees.push({ name, role: mail && mail !== name ? mail : "Participant" });
+          }
+        }
+      }
+      if (organizer && !attendees.some((a) => a.name.toLowerCase() === organizer.toLowerCase())) {
+        attendees.unshift({ name: organizer, role: "Organizer" });
+      }
+      const parsedDate = parseIcsDate(dtStartRaw);
+      const join = detectJoinInfo(desc, location, "");
+      const agenda = extractAgendaLines(desc);
+      if (title || dtStartRaw) {
+        events.push({
+          id: uid || crypto.randomUUID(),
+          source: "ics",
+          title: title || "Calendar Meeting",
+          date: parsedDate.date,
+          datetimeLocal: parsedDate.datetimeLocal,
+          time: parsedDate.time,
+          iso: parsedDate.iso,
+          joinUrl: join.url,
+          joinLabel: join.label,
+          location: join.url || location || "",
+          context: [
+            join.url ? `Meeting Link: ${join.url}` : location ? `Location: ${location}` : "",
+            desc.slice(0, 400).trim(),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          attendees: attendees.slice(0, 20),
+          agenda,
+        });
+      }
+    }
+    return events;
+  }
 
-    <section id="appHomeView" class="view"></section>
-    <section id="overviewView" class="view hidden"></section>
+  // ---- Google Calendar API Fetcher (Reuses #driveClientId from index.html) ----
+  function findGoogleClientId() {
+    const fromInput = $("driveClientId")?.value?.trim() || $("googleClientId")?.value?.trim();
+    if (fromInput) return fromInput;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const v = localStorage.getItem(k) || "";
+        const m = v.match(/[\w-]+\.apps\.googleusercontent\.com/);
+        if (m) return m[0];
+      }
+    } catch {}
+    return "";
+  }
 
-    <section id="homeView" class="view hidden">
-      <div id="meetingsHead"></div>
-      <div class="hero"><div><p class="eyebrow">LOCAL-FIRST · PC & ANDROID</p><h1>My meetings.<br><em>Clearly captured.</em></h1><p class="muted">Agenda, notes, field photos, and meeting recaps — stored privately on your device.</p></div><button id="heroNewBtn" class="primary large">Start a meeting <span>→</span></button></div>
-      <div class="section-head"><div><h2>My meetings</h2><p id="meetingCount" class="muted">No meetings yet</p></div><input id="searchInput" type="search" placeholder="Search meetings…" /></div>
-      <div id="meetingList" class="meeting-list"></div>
-    </section>
+  async function requestGoogleCalendarToken() {
+    const clientId = findGoogleClientId();
+    if (!clientId) {
+      throw new Error(
+        "Add your Google OAuth Web Client ID in Settings → Device & sync first, or use 'Import .ics'.",
+      );
+    }
+    if (!window.google?.accounts?.oauth2) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://accounts.google.com/gsi/client";
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("Could not load Google Sign-In script."));
+        document.head.append(s);
+      });
+    }
+    return new Promise((resolve, reject) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "https://www.googleapis.com/auth/calendar.readonly",
+        callback: (resp) => {
+          if (resp?.error) return reject(new Error("Google Calendar auth failed: " + resp.error));
+          if (resp?.access_token) {
+            try {
+              sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
+            } catch {}
+            resolve(resp.access_token);
+          } else reject(new Error("No access token received."));
+        },
+      });
+      client.requestAccessToken({ prompt: "" });
+    });
+  }
 
-    <section id="editorView" class="view hidden">
-      <div class="meeting-header"><div><input id="titleInput" class="title-input" placeholder="Untitled meeting" /><div class="meta-row"><input id="dateInput" type="datetime-local" /><input id="locationInput" placeholder="Location / Online" /><select id="projectPicker" class="project-picker" aria-label="Project"></select></div></div><div class="status"><span id="saveState">Saved</span><button id="moreBtn" class="ghost" aria-label="Delete current meeting">•••</button></div></div>
-      <nav class="tabs" aria-label="Meeting content" role="tablist"><button type="button" class="tab active" role="tab" aria-selected="true" data-tab="note">Notes</button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="agenda">Agenda <span id="agendaBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="stakeholders">People <span id="stakeholderBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="field">Field notes <span id="photoBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="summary">Recap</button></nav>
-      <div id="notePanel" class="panel notes-workspace">
-        <section class="notes-writing" aria-label="Meeting notes">
-          <div class="notes-writing-head"><div><p class="notes-kicker">YOUR WORKSPACE</p><h2>Meeting notes</h2><p>Capture the conversation as it happens.</p></div><span class="notes-local-label">Saved on this device</span></div>
-          <div class="notes-compose">
-            <div id="noteEditor" class="note-editor-shell"></div>
-            <div class="note-toolbar" role="toolbar" aria-label="Format notes">
-              <button type="button" id="noteStyleBtn" aria-expanded="false" aria-controls="noteStyleMenu" aria-label="Text formatting" title="Text formatting">Aa</button>
-              <button type="button" data-format="list" aria-label="Bulleted list" title="Bulleted list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
-              <button type="button" data-format="numbered" aria-label="Numbered list" title="Numbered list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 5h2v4M3 13c0-2 3-2 3 0 0 1-3 3-3 4h3"/></svg></button>
-              <label class="note-photo-button" role="button" tabindex="0" aria-label="Insert photo" title="Insert photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg><input id="noteImageInput" type="file" accept="image/*" hidden></label>
-              <span class="note-toolbar-spacer"></span>
-              <button type="button" data-format="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10H3l5-5M3 10l5 5M4 10h10a6 6 0 0 1 0 12"/></svg></button>
-              <button type="button" data-format="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10h6l-5-5m5 5-5 5m4-5H10a6 6 0 0 0 0 12"/></svg></button>
-              <div id="noteStyleMenu" class="note-style-menu" hidden><button type="button" data-format="bold" aria-label="Bold" title="Bold"><strong>B</strong></button><button type="button" data-format="italic" aria-label="Italic" title="Italic"><em>I</em></button><button type="button" data-format="underline" aria-label="Underline" title="Underline"><u>U</u></button><button type="button" data-format="strike" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button></div>
-            </div>
-          </div>
-          <p id="noteMigrationStatus" class="settings-help" role="status"></p>
-          <div class="quick-actions" role="toolbar" aria-label="Note shortcuts"><button type="button" class="quick" data-insert="decision">◇ Decision</button><button type="button" class="quick" data-insert="task">✓ Action item</button><button type="button" class="quick" data-insert="important">! Important</button></div>
-        </section>
-        <aside class="notes-context" aria-label="Audio and transcript">
-          <section class="notes-audio"><div class="notes-side-head"><h2>Audio</h2><span>Record, then transcribe</span></div>
-            <div class="record-strip"><div><span id="recordDot" class="record-dot"></span><strong id="recordLabel">Not recording</strong><span id="recordTimer">00:00</span></div><div class="record-actions"><button id="recordBtn" class="record-btn" aria-label="Record audio">● <span>Record</span></button><details class="mini-menu"><summary aria-label="More audio actions" title="More audio actions">⋯</summary><div class="mini-menu-list"><label class="audio-upload">↑ Import audio<input id="audioFileInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm" hidden></label></div></details></div></div><p id="recordStatus" class="record-status" role="status" aria-live="polite"></p>
-            <div class="live-option-row"><label class="live-draft-option"><input id="meetingAudioEnabled" type="checkbox"> Include meeting audio</label><label class="live-draft-option"><input id="liveDraftEnabled" type="checkbox"> Live draft</label><details class="mini-menu hint-box"><summary aria-label="About these options" title="About these options">ⓘ</summary><div class="mini-menu-list hint-body"><p id="meetingAudioHint" class="settings-help">Captures other people's voices (Teams, Zoom, Meet) on PC. In the share dialog, pick the meeting tab or Entire screen and tick "Share audio".</p><p id="liveCloudHint" class="settings-help">Optional: sends audio every 20 seconds using your transcription model and key. May increase API costs. Off for each new recording.</p></div></details><button id="liveCloudHelpBtn" class="link-btn" type="button">Cloud transcription permission</button></div><audio id="audioPlayback" controls hidden></audio><div class="settings-actions notes-audio-actions"><button id="cancelAiBtn" class="secondary" hidden>Cancel AI request</button></div><div id="recordingList" class="recording-list"></div>
-          </section>
-          <div class="transcript-card"><div class="card-title"><span>◌</span><strong>Meeting transcript</strong><small id="transcriptStatus">Recording is stored locally</small></div><p id="transcriptText" class="transcript-hint">Each recorded segment is added in order. Review or move text into Notes while the meeting is in progress.</p><pre id="transcriptCombined" class="transcript-combined"></pre><details id="manualTranscript" class="manual-transcript"><summary id="manualTranscriptLabel">Add text</summary><label>Additional transcript<textarea id="transcriptInput" class="transcript-input" placeholder="Type or paste additional transcript here…"></textarea></label></details><div class="transcript-actions"><button id="copyTranscriptBtn" type="button" class="secondary">Copy</button><button id="addTranscriptToNotesBtn" type="button" class="secondary">Add to Notes</button><details class="mini-menu"><summary aria-label="More transcript actions" title="More transcript actions">⋯</summary><div class="mini-menu-list"><button id="transcriptRecapBtn" class="ghost" type="button">✦ Create recap from transcript</button></div></details></div><div class="transcript-actions transcript-translate"><span class="translation-source" aria-label="Source language detected automatically">From: <strong id="detectedLanguage">Detect language</strong></span><label class="translation-target">To<select id="translationLanguage" aria-label="Translate to language"><option value="">Choose language</option><option>Vietnamese</option><option>English</option><option>Korean</option><option>Chinese (Simplified)</option><option>Chinese (Traditional)</option><option>Japanese</option><option>Arabic</option><option>Bengali</option><option>Burmese</option><option>Czech</option><option>Danish</option><option>Dutch</option><option>Filipino</option><option>Finnish</option><option>French</option><option>German</option><option>Greek</option><option>Hebrew</option><option>Hindi</option><option>Hungarian</option><option>Indonesian</option><option>Italian</option><option>Khmer</option><option>Lao</option><option>Malay</option><option>Norwegian</option><option>Persian</option><option>Polish</option><option>Portuguese</option><option>Romanian</option><option>Russian</option><option>Spanish</option><option>Swahili</option><option>Swedish</option><option>Tamil</option><option>Telugu</option><option>Thai</option><option>Turkish</option><option>Ukrainian</option><option>Urdu</option><option value="custom">Other language…</option></select><input id="customTranslationLanguage" aria-label="Other target language" placeholder="Enter a language" maxlength="60" autocomplete="off" hidden /></label><button id="translateTranscriptBtn" type="button" class="secondary">Translate</button></div><p id="transcriptActionStatus" class="transcript-action-status" role="status" aria-live="polite"></p><div id="translationPanel" class="translation-panel" hidden><strong>Translation draft · review before use</strong><pre id="translationOutput"></pre><div class="transcript-actions"><button id="copyTranslationBtn" type="button" class="secondary">Copy translation</button><button id="addTranslationToNotesBtn" type="button" class="secondary">Add translation to Notes</button></div></div></div>
-        </aside>
-      </div>
-      <div id="agendaPanel" class="panel hidden"><div class="panel-intro"><h2>Questions & agenda</h2><p>Prepare ahead of time, or add a question while you meet.</p></div><form id="agendaForm" class="add-row"><input id="agendaInput" placeholder="Example: Can we agree on the design deadline?" autocomplete="off"/><button class="primary" type="submit">Add</button></form><div class="agenda-tools"><label class="upload-list"><input id="agendaUpload" type="file" accept=".txt,.csv,text/plain,text/csv" />↑ Import question list</label><small>One question per line. Supports .txt and .csv.</small></div><div id="agendaList" class="check-list"></div></div>
-      <div id="fieldPanel" class="panel hidden"><div class="panel-intro"><h2>Field notes</h2><p>Take a photo or attach one, then annotate it on the spot.</p></div><div class="photo-actions"><label class="photo-choice"><input id="photoCameraInput" type="file" accept="image/*" capture="environment" /><span class="camera-icon">⌁</span><strong>Take photo</strong><small>Open your camera</small></label><label class="photo-choice"><input id="photoInput" type="file" accept="image/*" multiple /><span class="camera-icon">▧</span><strong>Choose from device</strong><small>Upload saved images</small></label></div><div id="photoList" class="photo-grid"></div></div>
-      <div id="stakeholdersPanel" class="panel hidden"><div class="panel-intro"><h2>Stakeholders</h2><p>Track who joined this meeting and their role.</p></div><form id="stakeholderForm" class="add-row"><input id="stakeholderName" required placeholder="Name" autocomplete="off"><input id="stakeholderRole" placeholder="Role / organization" autocomplete="off"><button class="primary" type="submit">Add person</button></form><div id="stakeholderList" class="stakeholder-list"></div></div>
-      <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini or OpenAI)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
-    </section>
-    <p id="recapKind" class="settings-help"></p>
-    <section id="placeholderView" class="view hidden"></section>
-    <section id="settingsView" class="view hidden">
-      <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Configure AI providers once for this browser and device.</p></div>
-      <nav class="settings-toc" aria-label="Settings sections"><a href="#settings-ai">AI & transcription</a><a href="#settings-device">Device & sync</a><a href="#settings-data">Data & recovery</a></nav>
-      <div class="settings-groups"><div id="settings-ai" class="settings-group"><div class="settings-group-heading"><span>01</span><div><h2>AI & transcription</h2><p>Models, keys and audio processing on this device.</p></div></div>
-      <section class="settings-card"><div class="settings-card-head"><div><h2>AI provider</h2><p>Choose how zMinutes creates meeting recaps.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
-        <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
-          <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
-          <label class="transcription-select">Transcription provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Transcription model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">Transcription API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label>
-        </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p><p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p><p class="settings-help">API keys are stored in this browser on this device, not synced or included in meeting exports. Anyone with access to this browser profile may be able to access them.</p><div class="settings-actions"><button id="saveAiSettingsBtn" class="primary" type="button">Save AI settings</button><button id="clearAiKeysBtn" class="secondary" type="button">Clear saved keys</button><span id="aiSaveStatus" role="status">Changes are saved on this device.</span></div>
-      </section>
-      <section class="settings-card"><div class="settings-card-head"><div><h2>Cloud transcription</h2><p>Transcription is optional and requires a provider key.</p></div></div><label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key above can be left blank when it uses the same provider key.</p></section>
-      </div><div id="settings-device" class="settings-group"><div class="settings-group-heading"><span>02</span><div><h2>Device & sync</h2><p>Install, keep in sync and get reminders.</p></div></div>
-      <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Move projects, meetings, tasks, and field notes between PC and Android.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
-        <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
-        <p class="settings-help">Set this up once on each browser. In Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p>
-        <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button><span>For security, connect each browser session manually. Raw audio and AI keys are not uploaded.</span></div><div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Recovery. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
-      </section>
-      <section class="settings-card"><h2>Reminders</h2><p>Remind me about upcoming meetings and unfinished tasks while zMinutes is open.</p><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></section>
-      </div><div id="settings-data" class="settings-group"><div class="settings-group-heading"><span>03</span><div><h2>Data & recovery</h2><p>Backups, repair tools and app version.</p></div></div>
-      <section class="settings-card"><h2>Backup and files</h2><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button></div></section>
-      <section class="settings-card"><h2>Recover missing data</h2><p>Before syncing again, update both devices to this build. Recovery adds missing items without replacing existing ones.</p><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
-      <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
-      <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Both versions are kept until you choose which to use.</p><div id="conflictList"></div></details>
-      <section class="settings-card"><h2>About zMinutes</h2><p>Version 2.0 · build 73</p><p id="updateStatus" role="status">Ready for offline use after the first complete installation.</p><button id="updateAppBtn" class="secondary">Check for updates</button></section>
-      </div></div>
-    </section>
-  </main>
-  </div>
-  <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
-  <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
-  <script src="zminutes-model.js?v=73"></script>
-  <script src="zminutes-repository.js?v=73"></script>
-  <script src="zminutes-app.js?v=73"></script>
-  <script src="zminutes-feedback.js?v=73"></script>
-  <script src="zminutes-views.js?v=73"></script>
-  <script src="zminutes-editor.bundle.js?v=73"></script>
-  <script src="zminutes-rich-notes.js?v=73"></script>
-  <script src="zminutes-capture.js?v=73"></script>
-  <script src="zminutes-audio.js?v=73"></script>
-  <script src="zminutes-intelligence.js?v=73"></script>
-  <script src="zminutes-live.js?v=73"></script>
-  <script src="zminutes-exports.js?v=73"></script>
-  <script src="zminutes-sync.js?v=73"></script>
-  <script src="zminutes-recovery.js?v=73"></script>
-  <script src="zminutes-reminders.js?v=73"></script>
-  <script src="zminutes-personal-store.js?v=73"></script>
-  <script src="zminutes-personal.js?v=73"></script>
-  <script src="zminutes-calendar.js?v=73"></script>
-  <script src="zminutes-personal-export.js?v=73"></script>
-  <script src="zminutes-pwa.js?v=73"></script>
-</body>
-</html>
+  async function syncGoogleCalendar() {
+    const token = await requestGoogleCalendarToken();
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    const nextWeek = new Date(now.getTime() + 7 * 86400000).toISOString();
+    const url =
+      "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
+      new URLSearchParams({
+        timeMin: startOfDay,
+        timeMax: nextWeek,
+        singleEvents: "true",
+        orderBy: "startTime",
+        maxResults: "20",
+      });
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      throw new Error(
+        `Google Calendar API (${res.status}): Make sure Google Calendar API is enabled in your Google Cloud Console.`,
+      );
+    }
+    const data = await res.json();
+    const mapped = (data.items || [])
+      .filter((item) => item.status !== "cancelled")
+      .map((item) => {
+        const rawStart = item.start?.dateTime || item.start?.date || "";
+        const dt = rawStart ? new Date(rawStart) : new Date();
+        const yyyy = dt.getFullYear(),
+          mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
+          dd2 = String(dt.getDate()).padStart(2, "0"),
+          hh2 = String(dt.getHours()).padStart(2, "0"),
+          min2 = String(dt.getMinutes()).padStart(2, "0");
+        const dateStr = item.start?.date || `${yyyy}-${mm2}-${dd2}`;
+        const datetimeLocal = item.start?.dateTime
+          ? `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`
+          : `${dateStr}T09:00`;
+        const timeStr = item.start?.dateTime
+          ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "All day";
+        const desc = (item.description || "").replace(/<[^>]+>/g, " ").trim();
+        const join = detectJoinInfo(desc, item.location || "", item.hangoutLink || "");
+        const attendees = (item.attendees || []).slice(0, 20).map((a) => ({
+          name: a.displayName || (a.email || "").split("@")[0] || "Guest",
+          role: a.organizer ? "Organizer" : a.email || "Participant",
+        }));
+        return {
+          id: item.id || crypto.randomUUID(),
+          source: "gcal",
+          title: item.summary || "Untitled Calendar Event",
+          date: dateStr,
+          datetimeLocal,
+          time: timeStr,
+          iso: item.start?.dateTime ? dt.toISOString() : "",
+          joinUrl: join.url,
+          joinLabel: join.label,
+          location: join.url || item.location || "",
+          context: [
+            join.url
+              ? `Meeting Link: ${join.url}`
+              : item.location
+                ? `Location: ${item.location}`
+                : "",
+            desc.slice(0, 400),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          attendees,
+          agenda: extractAgendaLines(desc),
+        };
+      });
+    const existingIcs = loadCachedEvents().filter((x) => x.source === "ics");
+    const merged = [...mapped, ...existingIcs];
+    saveCachedEvents(merged);
+    renderCalendarWidget();
+    checkUpcomingReminders();
+    A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
+  }
+
+  // ---- Populate Meeting Note using exact IDs from index.html ----
+  async function startMeetingFromEvent(ev, openCallToo = false) {
+    if (openCallToo && ev.joinUrl) {
+      window.open(ev.joinUrl, "_blank", "noopener");
+    }
+    // Auto-match sidebar project by meeting title
+    const titleLower = String(ev.title || "").toLocaleLowerCase();
+    const projBtns = [...document.querySelectorAll("#projectList [data-project-id]")];
+    const matchedProj = projBtns.find((btn) => {
+      const pid = btn.dataset.projectId;
+      const name = btn.textContent?.trim().toLocaleLowerCase() || "";
+      return pid && pid !== "inbox" && name.length >= 3 && titleLower.includes(name);
+    });
+    if (matchedProj) {
+      matchedProj.click();
+      await new Promise((r) => setTimeout(r, 80));
+    }
+
+    // Open New Meeting Dialog and submit it cleanly
+    const newBtn = $("newMeetingBtn") || $("heroNewBtn");
+    if (newBtn) {
+      newBtn.click();
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    const dialog = $("newMeetingDialog");
+    const newTitle = $("newTitle");
+    const newDate = $("newDate");
+    const newForm = $("newMeetingForm");
+    if (newTitle && newForm && (dialog?.open || !$(`titleInput`)?.offsetParent)) {
+      newTitle.value = ev.title || "Calendar Meeting";
+      if (newDate && (ev.datetimeLocal || ev.date)) {
+        newDate.value = ev.datetimeLocal || `${ev.date}T09:00`;
+      }
+      newForm.requestSubmit ? newForm.requestSubmit() : newForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 180));
+    }
+
+    const setField = (id, val) => {
+      const el = $(id);
+      if (el && val) {
+        el.value = val;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    };
+    setField("titleInput", ev.title);
+    setField("dateInput", ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""));
+    setField("locationInput", ev.joinUrl || ev.location || "");
+
+    // Add attendees via #stakeholderForm (#stakeholderName + #stakeholderRole)
+    const sForm = $("stakeholderForm"),
+      sName = $("stakeholderName"),
+      sRole = $("stakeholderRole");
+    if (Array.isArray(ev.attendees) && sForm && sName) {
+      for (const att of ev.attendees.slice(0, 15)) {
+        sName.value = att.name;
+        if (sRole) sRole.value = att.role || "";
+        sForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+    }
+
+    // Add agenda items via #agendaForm (#agendaInput)
+    const aForm = $("agendaForm"),
+      aInput = $("agendaInput");
+    if (Array.isArray(ev.agenda) && aForm && aInput) {
+      for (const item of ev.agenda.slice(0, 10)) {
+        aInput.value = item;
+        aForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+    }
+
+    A.notice(
+      `Loaded "${ev.title}" (${ev.attendees?.length || 0} people, ${ev.agenda?.length || 0} agenda items).`,
+    );
+  }
+
+  // ---- Live Countdown Badge & Automatic Meeting Reminders ----
+  function getCountdownBadge(ev) {
+    if (!ev.iso) return "";
+    const startMs = new Date(ev.iso).getTime();
+    if (Number.isNaN(startMs)) return "";
+    const diffMin = Math.round((startMs - Date.now()) / 60000);
+    if (diffMin < -60) return '<span class="zm-cal-badge past">Ended</span>';
+    if (diffMin <= 0 && diffMin >= -60) {
+      return '<span class="zm-cal-badge live">🟢 Live now</span>';
+    }
+    if (diffMin <= 15) {
+      return `<span class="zm-cal-badge soon">🔴 In ${diffMin}m</span>`;
+    }
+    if (diffMin <= 180) {
+      const h = Math.floor(diffMin / 60),
+        m = diffMin % 60;
+      return `<span class="zm-cal-badge upcoming">⏳ In ${h ? h + "h " : ""}${m}m</span>`;
+    }
+    return "";
+  }
+
+  function showInAppReminderBanner(ev, diffMin) {
+    let banner = $("zmCalReminderBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "zmCalReminderBanner";
+      banner.className = "zm-cal-reminder-banner";
+      document.body.append(banner);
+    }
+    const label = diffMin <= 1 ? "Starting now!" : `Starting in ${diffMin} min`;
+    const joinInfo = ev.joinUrl
+      ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
+      : detectJoinInfo(ev.context, ev.location || "", "");
+    banner.innerHTML =
+      `<div class="zm-rem-text"><strong>🔔 ${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · 👥 ${ev.attendees?.length || 0} attendees</span></div>` +
+      `<div class="zm-rem-actions">${joinInfo.url ? `<button type="button" class="secondary zm-rem-join" id="zmRemJoinStartBtn">📹 ${e(joinInfo.label)} & Note</button>` : ""}<button type="button" class="primary" id="zmRemStartBtn">Start Note →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
+    banner.hidden = false;
+    if ($("zmRemJoinStartBtn")) {
+      $("zmRemJoinStartBtn").onclick = () => {
+        banner.hidden = true;
+        A.run(() => startMeetingFromEvent({ ...ev, joinUrl: joinInfo.url }, true));
+      };
+    }
+    $("zmRemStartBtn").onclick = () => {
+      banner.hidden = true;
+      A.run(() => startMeetingFromEvent(ev, false));
+    };
+    $("zmRemDismissBtn").onclick = () => {
+      banner.hidden = true;
+    };
+  }
+
+  function triggerMeetingAlert(ev, stage, diffMin) {
+    const key = `${ev.id}_${ev.iso}_${stage}`;
+    const notified = loadNotifiedMap();
+    if (notified[key]) return;
+    markNotified(key);
+    playReminderChime();
+    showInAppReminderBanner(ev, diffMin);
+
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        const n = new Notification(
+          diffMin <= 1
+            ? `🟢 Meeting starting now: ${ev.title}`
+            : `⏰ Meeting in ${diffMin} min: ${ev.title}`,
+          {
+            body: `Click to open zMinutes and start your meeting notes (${ev.attendees?.length || 0} attendees).`,
+            tag: key,
+          },
+        );
+        n.onclick = () => {
+          window.focus();
+          A.run(() => startMeetingFromEvent(ev, false));
+          n.close();
+        };
+      } catch {}
+    }
+  }
+
+  function checkUpcomingReminders() {
+    if (!alertsEnabled()) return;
+    const events = loadCachedEvents();
+    const now = Date.now();
+    for (const ev of events) {
+      if (!ev.iso) continue;
+      const startMs = new Date(ev.iso).getTime();
+      if (Number.isNaN(startMs)) continue;
+      const diffMin = Math.round((startMs - now) / 60000);
+      if (diffMin <= 10 && diffMin >= 2) {
+        triggerMeetingAlert(ev, "10m", diffMin);
+      } else if (diffMin <= 1 && diffMin >= -2) {
+        triggerMeetingAlert(ev, "1m", Math.max(0, diffMin));
+      }
+    }
+    if ($("zmCalendarWidget")) {
+      renderCalendarWidget();
+    }
+  }
+
+  async function toggleAlertsPermission() {
+    const currentlyOn = alertsEnabled();
+    if (currentlyOn) {
+      setAlertsEnabled(false);
+      renderCalendarWidget();
+      A.notice("Meeting reminders paused.");
+      return;
+    }
+    setAlertsEnabled(true);
+    if ("Notification" in window && Notification.permission === "default") {
+      try {
+        await Notification.requestPermission();
+      } catch {}
+    }
+    playReminderChime();
+    renderCalendarWidget();
+    checkUpcomingReminders();
+    A.notice("Meeting reminders enabled (10m & 1m before start).");
+  }
+
+  // ---- Mount Calendar Widget directly into #appHomeView ----
+  function ensureCalendarWidget() {
+    const home = $("appHomeView");
+    if (!home) return null;
+    let widget = $("zmCalendarWidget");
+    if (!widget || !home.contains(widget)) {
+      widget = document.createElement("section");
+      widget.id = "zmCalendarWidget";
+      widget.className = "card zm-cal-widget";
+      // Place right after the 4 stats cards or header inside #appHomeView
+      const firstGrid = home.querySelector(".home-stats, .stats-grid, .overview-stats, .home-grid");
+      if (firstGrid) {
+        firstGrid.before(widget);
+      } else if (home.firstElementChild) {
+        home.firstElementChild.after(widget);
+      } else {
+        home.append(widget);
+      }
+    }
+    return widget;
+  }
+
+  function renderCalendarWidget() {
+    if (isRenderingWidget) return;
+    isRenderingWidget = true;
+    try {
+      const widget = ensureCalendarWidget();
+      if (!widget) return;
+      const events = loadCachedEvents();
+      const isAlertOn = alertsEnabled();
+      widget.innerHTML =
+        `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with 1-click Join & Note.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
+        (events.length
+          ? `<div class="zm-cal-grid">${events
+              .map((ev, idx) => {
+                const joinInfo = ev.joinUrl
+                  ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
+                  : detectJoinInfo(ev.context, ev.location || "", "");
+                return `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns">${joinInfo.url ? `<a class="secondary zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener" title="Open ${e(joinInfo.label)} in a new tab">📹 ${e(joinInfo.label)}</a>` : ""}<button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`;
+              })
+              .join("")}</div>`
+          : `<p class="zm-cal-empty">No calendar invites queued. Drop an <code>.ics</code> file from Outlook/Teams or click <strong>Sync Google Calendar</strong>.</p>`);
+
+      const alertBtn = $("zmCalAlertBtn");
+      if (alertBtn) alertBtn.onclick = () => A.run(toggleAlertsPermission);
+
+      const icsInput = $("zmCalIcsInput");
+      if (icsInput) {
+        icsInput.onchange = async (ev) => {
+          const file = ev.target.files?.[0];
+          ev.target.value = "";
+          if (!file) return;
+          const text = await file.text();
+          const parsed = parseIcs(text);
+          if (!parsed.length) {
+            A.notice("No valid VEVENT found in that .ics file.", true);
+            return;
+          }
+          const merged = [...parsed, ...loadCachedEvents()];
+          saveCachedEvents(merged);
+          renderCalendarWidget();
+          checkUpcomingReminders();
+          if (parsed.length === 1) {
+            await startMeetingFromEvent(parsed[0], false);
+          } else {
+            A.notice(`Imported ${parsed.length} calendar events.`);
+          }
+        };
+      }
+      const syncBtn = $("zmCalSyncBtn");
+      if (syncBtn) syncBtn.onclick = () => A.run(syncGoogleCalendar);
+
+      const clearBtn = $("zmCalClearBtn");
+      if (clearBtn) {
+        clearBtn.onclick = () => {
+          saveCachedEvents([]);
+          renderCalendarWidget();
+        };
+      }
+      widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
+          if (ev) A.run(() => startMeetingFromEvent(ev, false));
+        };
+      });
+      widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
+        btn.onclick = () => {
+          const list = loadCachedEvents();
+          list.splice(Number(btn.dataset.calRm), 1);
+          saveCachedEvents(list);
+          renderCalendarWidget();
+        };
+      });
+    } finally {
+      isRenderingWidget = false;
+    }
+  }
+
+  // ---- Outbound Follow-Up Scheduler inside Meeting Editor ----
+  function getCurrentMeetingSummary() {
+    const title = $("titleInput")?.value?.trim() || "Meeting";
+    const date = ($("dateInput")?.value || new Date().toISOString()).slice(0, 10);
+    const location = $("locationInput")?.value?.trim() || "";
+    const recapText = $("summaryOutput")?.innerText?.trim() || "";
+    const noteText = $("noteEditor")?.innerText?.trim() || "";
+    const body = [
+      `Follow-up from "${title}" (${date})`,
+      location ? `Location/Link: ${location}` : "",
+      recapText && !recapText.includes("No recap yet") ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}` : "",
+      noteText ? `\n--- NOTES ---\n${noteText.slice(0, 1200)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return { title: `Follow-up: ${title}`, date, body };
+  }
+
+  function downloadFollowUpIcs() {
+    const { title, body } = getCurrentMeetingSummary();
+    const start = new Date(Date.now() + 86400000);
+    start.setHours(10, 0, 0, 0);
+    const end = new Date(start.getTime() + 3600000);
+    const fmtIcs = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//zMinutes//Calendar Pack//EN",
+      "BEGIN:VEVENT",
+      `UID:${crypto.randomUUID()}@zminutes`,
+      `DTSTAMP:${fmtIcs(new Date())}`,
+      `DTSTART:${fmtIcs(start)}`,
+      `DTEND:${fmtIcs(end)}`,
+      `SUMMARY:${title.replace(/\r?\n/g, " ")}`,
+      `DESCRIPTION:${body.replace(/\r?\n/g, "\\n")}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${title.replace(/[^a-z0-9-_]+/gi, "_")}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  function injectEditorFollowUpMenu() {
+    const exportRow = document.querySelector("#editorView .export-row, #editorView .meeting-header .status");
+    if (!exportRow || $("zmFollowUpMenu")) return;
+    const menu = document.createElement("details");
+    menu.id = "zmFollowUpMenu";
+    menu.className = "mini-menu";
+    menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">📅 Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">📅 Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">📧 Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">📥 Download Follow-up .ics</button></div>`;
+    exportRow.append(menu);
+
+    $("zmCalOutGoogle").onclick = () => {
+      menu.open = false;
+      const { title, body } = getCurrentMeetingSummary();
+      const url =
+        "https://calendar.google.com/calendar/render?" +
+        new URLSearchParams({ action: "TEMPLATE", text: title, details: body });
+      window.open(url, "_blank", "noopener");
+    };
+    $("zmCalOutOutlook").onclick = () => {
+      menu.open = false;
+      const { title, body } = getCurrentMeetingSummary();
+      const url =
+        "https://outlook.office.com/calendar/0/deeplink/compose?" +
+        new URLSearchParams({
+          path: "/calendar/action/compose",
+          rru: "addevent",
+          subject: title,
+          body,
+        });
+      window.open(url, "_blank", "noopener");
+    };
+    $("zmCalOutIcs").onclick = () => {
+      menu.open = false;
+      downloadFollowUpIcs();
+    };
+  }
+
+  // Observe #appHomeView so whenever zminutes-views.js re-renders Home, our Calendar widget stays mounted!
+  function watchAppHomeView() {
+    const home = $("appHomeView");
+    if (!home || home.dataset.calWatched) return;
+    home.dataset.calWatched = "1";
+    const obs = new MutationObserver(() => {
+      if (!isRenderingWidget && !$("zmCalendarWidget")) {
+        renderCalendarWidget();
+      }
+    });
+    obs.observe(home, { childList: true });
+  }
+
+  $("appHomeNav")?.addEventListener("click", () => setTimeout(renderCalendarWidget, 50));
+  window.addEventListener("zminutes:ready", () => {
+    watchAppHomeView();
+    renderCalendarWidget();
+    injectEditorFollowUpMenu();
+    checkUpcomingReminders();
+  });
+  setTimeout(() => {
+    watchAppHomeView();
+    renderCalendarWidget();
+    injectEditorFollowUpMenu();
+    checkUpcomingReminders();
+  }, 400);
+  setInterval(checkUpcomingReminders, 30000);
+})();
