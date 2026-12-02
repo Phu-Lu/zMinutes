@@ -1244,3 +1244,8 @@ body .note-callout[data-note-kind="important"]::before {
 .zm-rem-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .zm-rem-actions .link-btn{color:#cbd5e1!important}
 @keyframes zmPulse{0%,100%{opacity:1}50%{opacity:0.65}}
+
+/* Direct Join Call Button */
+.zm-cal-join-btn{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--surface-tint);color:var(--brand-ink);font-size:12.5px;font-weight:650;text-decoration:none;white-space:nowrap}
+.zm-cal-join-btn:hover{background:var(--brand-soft)}
+.zm-rem-join{min-height:34px!important;padding:4px 12px!important;font-size:12.5px!important;background:#fff!important;color:#1e1b4b!important;font-weight:700!important}

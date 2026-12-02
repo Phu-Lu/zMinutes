@@ -1,4 +1,4 @@
-/* All-in-One Calendar Integration: Google Calendar API + Outlook/Teams .ics Import + Follow-Up Scheduler + Live Meeting Reminders */
+/* Complete Calendar Integration Pack: Google Calendar API + .ics Import + Direct Join Links + Auto Project Match + Live Reminders */
 (() => {
   const A = window.ZM,
     $ = A.$,
@@ -33,7 +33,6 @@
     try {
       const map = loadNotifiedMap();
       map[key] = Date.now();
-      // Keep only recent 100 entries
       const keys = Object.keys(map);
       if (keys.length > 100) delete map[keys[0]];
       localStorage.setItem(CAL_NOTIFIED_KEY, JSON.stringify(map));
@@ -46,7 +45,7 @@
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       const ctx = new Ctx();
-      const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 pleasant chord chime
+      const notes = [523.25, 659.25, 783.99];
       notes.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -65,7 +64,31 @@
     } catch {}
   }
 
-  // ---- Pure JS .ics (iCalendar) Parser for Outlook / Teams / Google / Apple Invites ----
+  // ---- Extract Video Call URL & Provider Name (Teams / Zoom / Meet / Webex) ----
+  function detectJoinInfo(text, location, hangoutLink) {
+    if (hangoutLink) return { url: hangoutLink, label: "Join Meet" };
+    const combined = `${location || ""}\n${text || ""}`;
+    const m = combined.match(
+      /https?:\/\/(?:teams\.microsoft\.com\/l\/meetup-join\/[^\s<>"]+|[\w.-]*zoom\.us\/(?:j|my|w)\/[^\s<>"]+|meet\.google\.com\/[a-z0-9-]+|[\w.-]*webex\.com\/[^\s<>"]+)/i,
+    );
+    if (m) {
+      const url = m[0];
+      const lower = url.toLowerCase();
+      const label = lower.includes("teams.microsoft")
+        ? "Join Teams"
+        : lower.includes("zoom.us")
+          ? "Join Zoom"
+          : lower.includes("meet.google")
+            ? "Join Meet"
+            : "Join Call";
+      return { url, label };
+    }
+    const locUrl = String(location || "").match(/^https?:\/\/[^\s<>"]+/i);
+    if (locUrl) return { url: locUrl[0], label: "Join Link" };
+    return { url: "", label: "" };
+  }
+
+  // ---- Pure JS .ics (iCalendar) Parser ----
   function unfoldIcs(raw) {
     return String(raw || "").replace(/\r?\n[ \t]/g, "");
   }
@@ -92,11 +115,6 @@
       tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return { date: `${yyyy}-${mm2}-${dd2}`, time: tStr, iso: dt.toISOString() };
   }
-  function extractJoinLink(text, location) {
-    const combined = `${location || ""}\n${text || ""}`;
-    const urlMatch = combined.match(/https?:\/\/(?:teams\.microsoft\.com|[\w.-]*zoom\.us|meet\.google\.com|[\w.-]*webex\.com)\/[^\s<>"]+/i);
-    return urlMatch ? urlMatch[0] : (location || "").trim();
-  }
   function extractAgendaLines(desc) {
     if (!desc) return [];
     const cleaned = desc
@@ -104,7 +122,12 @@
       .replace(/https?:\/\/[^\s]+/g, "")
       .split(/\r?\n/)
       .map((l) => l.replace(/^[\s•*\-\d.)]+/, "").trim())
-      .filter((l) => l.length >= 4 && l.length <= 160 && !/^(join|meeting id|passcode|dial by|learn more|need help)/i.test(l));
+      .filter(
+        (l) =>
+          l.length >= 4 &&
+          l.length <= 160 &&
+          !/^(join|meeting id|passcode|dial by|learn more|need help)/i.test(l),
+      );
     return [...new Set(cleaned)].slice(0, 10);
   }
   function parseIcs(icsText) {
@@ -123,9 +146,12 @@
       const attendees = [];
       for (const line of lines) {
         if (/^UID[;:]/i.test(line)) uid = line.replace(/^UID[^:]*:/i, "").trim();
-        else if (/^SUMMARY[;:]/i.test(line)) title = decodeIcsText(line.replace(/^SUMMARY[^:]*:/i, ""));
-        else if (/^DESCRIPTION[;:]/i.test(line)) desc = decodeIcsText(line.replace(/^DESCRIPTION[^:]*:/i, ""));
-        else if (/^LOCATION[;:]/i.test(line)) location = decodeIcsText(line.replace(/^LOCATION[^:]*:/i, ""));
+        else if (/^SUMMARY[;:]/i.test(line))
+          title = decodeIcsText(line.replace(/^SUMMARY[^:]*:/i, ""));
+        else if (/^DESCRIPTION[;:]/i.test(line))
+          desc = decodeIcsText(line.replace(/^DESCRIPTION[^:]*:/i, ""));
+        else if (/^LOCATION[;:]/i.test(line))
+          location = decodeIcsText(line.replace(/^LOCATION[^:]*:/i, ""));
         else if (/^DTSTART[;:]/i.test(line)) dtStartRaw = line;
         else if (/^ORGANIZER[;:]/i.test(line)) {
           const cn = line.match(/CN=([^;:]+)/i)?.[1]?.replace(/^"|"$/g, "") || "";
@@ -144,7 +170,7 @@
         attendees.unshift({ name: organizer, role: "Organizer" });
       }
       const parsedDate = parseIcsDate(dtStartRaw);
-      const joinLink = extractJoinLink(desc, location);
+      const join = detectJoinInfo(desc, location, "");
       const agenda = extractAgendaLines(desc);
       if (title || dtStartRaw) {
         events.push({
@@ -154,7 +180,14 @@
           date: parsedDate.date,
           time: parsedDate.time,
           iso: parsedDate.iso,
-          context: [joinLink ? `Link/Location: ${joinLink}` : "", desc.slice(0, 400).trim()].filter(Boolean).join("\n"),
+          joinUrl: join.url,
+          joinLabel: join.label,
+          context: [
+            join.url ? `Meeting Link: ${join.url}` : location ? `Location: ${location}` : "",
+            desc.slice(0, 400).trim(),
+          ]
+            .filter(Boolean)
+            .join("\n"),
           attendees: attendees.slice(0, 20),
           agenda,
         });
@@ -163,14 +196,16 @@
     return events;
   }
 
-  // ---- Google Calendar API Fetcher ($0 Free Tier, Reuses Google Client ID) ----
+  // ---- Google Calendar API Fetcher ----
   async function requestGoogleCalendarToken() {
     const clientId =
       $("googleClientId")?.value?.trim() ||
       localStorage.getItem("zminutes-google-client-id") ||
       "";
     if (!clientId) {
-      throw new Error("Add your Google OAuth Client ID in Settings first, or use 'Import .ics' for instant offline import.");
+      throw new Error(
+        "Add your Google OAuth Client ID in Settings first, or use 'Import .ics' for instant offline import.",
+      );
     }
     if (!window.google?.accounts?.oauth2) {
       await new Promise((resolve, reject) => {
@@ -215,7 +250,9 @@
       });
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
-      throw new Error(`Google Calendar API (${res.status}): Make sure Google Calendar API is enabled in your Google Cloud Console.`);
+      throw new Error(
+        `Google Calendar API (${res.status}): Make sure Google Calendar API is enabled in your Google Cloud Console.`,
+      );
     }
     const data = await res.json();
     const mapped = (data.items || [])
@@ -228,7 +265,7 @@
           ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           : "All day";
         const desc = (item.description || "").replace(/<[^>]+>/g, " ").trim();
-        const joinLink = item.hangoutLink || extractJoinLink(desc, item.location || "");
+        const join = detectJoinInfo(desc, item.location || "", item.hangoutLink || "");
         const attendees = (item.attendees || []).slice(0, 20).map((a) => ({
           name: a.displayName || (a.email || "").split("@")[0] || "Guest",
           role: a.organizer ? "Organizer" : a.email || "Participant",
@@ -240,7 +277,18 @@
           date: dateStr,
           time: timeStr,
           iso: item.start?.dateTime ? dt.toISOString() : "",
-          context: [joinLink ? `Join/Location: ${joinLink}` : "", desc.slice(0, 400)].filter(Boolean).join("\n"),
+          joinUrl: join.url,
+          joinLabel: join.label,
+          context: [
+            join.url
+              ? `Meeting Link: ${join.url}`
+              : item.location
+                ? `Location: ${item.location}`
+                : "",
+            desc.slice(0, 400),
+          ]
+            .filter(Boolean)
+            .join("\n"),
           attendees,
           agenda: extractAgendaLines(desc),
         };
@@ -253,8 +301,24 @@
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
-  // ---- 1-Click Create & Populate Meeting Note from Calendar Event ----
-  async function startMeetingFromEvent(ev) {
+  // ---- Auto-match Project by Meeting Title & Start Meeting Note ----
+  async function startMeetingFromEvent(ev, openCallToo = false) {
+    if (openCallToo && ev.joinUrl) {
+      window.open(ev.joinUrl, "_blank", "noopener");
+    }
+    // Check if any sidebar project matches a keyword in the meeting title
+    const titleLower = String(ev.title || "").toLocaleLowerCase();
+    const projBtns = [...document.querySelectorAll("#projectList [data-project-id]")];
+    const matchedProj = projBtns.find((btn) => {
+      const pid = btn.dataset.projectId;
+      const name = btn.textContent?.trim().toLocaleLowerCase() || "";
+      return pid && pid !== "inbox" && name.length >= 3 && titleLower.includes(name);
+    });
+    if (matchedProj) {
+      matchedProj.click();
+      await new Promise((r) => setTimeout(r, 80));
+    }
+
     const newBtn = $("newMeetingBtn") || $("homeNewMeetingBtn");
     if (!newBtn) throw new Error("New meeting button not found.");
     newBtn.click();
@@ -285,7 +349,9 @@
         $("addAgendaBtn").click();
       }
     }
-    A.notice(`Loaded "${ev.title}" (${ev.attendees?.length || 0} people, ${ev.agenda?.length || 0} agenda items).`);
+    A.notice(
+      `Loaded "${ev.title}" (${ev.attendees?.length || 0} people, ${ev.agenda?.length || 0} agenda items).`,
+    );
   }
 
   // ---- Live Countdown Badge & Automatic Meeting Reminders ----
@@ -318,11 +384,22 @@
       document.body.append(banner);
     }
     const label = diffMin <= 1 ? "Starting now!" : `Starting in ${diffMin} min`;
-    banner.innerHTML = `<div class="zm-rem-text"><strong>🔔 ${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · 👥 ${ev.attendees?.length || 0} attendees</span></div><div class="zm-rem-actions"><button type="button" class="primary" id="zmRemStartBtn">Start Note Now →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
+    const joinInfo = ev.joinUrl
+      ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
+      : detectJoinInfo(ev.context, "", "");
+    banner.innerHTML =
+      `<div class="zm-rem-text"><strong>🔔 ${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · 👥 ${ev.attendees?.length || 0} attendees</span></div>` +
+      `<div class="zm-rem-actions">${joinInfo.url ? `<button type="button" class="secondary zm-rem-join" id="zmRemJoinStartBtn">📹 ${e(joinInfo.label)} & Note</button>` : ""}<button type="button" class="primary" id="zmRemStartBtn">Start Note →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
     banner.hidden = false;
+    if ($("zmRemJoinStartBtn")) {
+      $("zmRemJoinStartBtn").onclick = () => {
+        banner.hidden = true;
+        A.run(() => startMeetingFromEvent({ ...ev, joinUrl: joinInfo.url }, true));
+      };
+    }
     $("zmRemStartBtn").onclick = () => {
       banner.hidden = true;
-      A.run(() => startMeetingFromEvent(ev));
+      A.run(() => startMeetingFromEvent(ev, false));
     };
     $("zmRemDismissBtn").onclick = () => {
       banner.hidden = true;
@@ -340,7 +417,9 @@
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         const n = new Notification(
-          diffMin <= 1 ? `🟢 Meeting starting now: ${ev.title}` : `⏰ Meeting in ${diffMin} min: ${ev.title}`,
+          diffMin <= 1
+            ? `🟢 Meeting starting now: ${ev.title}`
+            : `⏰ Meeting in ${diffMin} min: ${ev.title}`,
           {
             body: `Click to open zMinutes and start your meeting notes (${ev.attendees?.length || 0} attendees).`,
             tag: key,
@@ -348,7 +427,7 @@
         );
         n.onclick = () => {
           window.focus();
-          A.run(() => startMeetingFromEvent(ev));
+          A.run(() => startMeetingFromEvent(ev, false));
           n.close();
         };
       } catch {}
@@ -417,13 +496,15 @@
     const events = loadCachedEvents();
     const isAlertOn = alertsEnabled();
     widget.innerHTML =
-      `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with automatic 10-minute reminders.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
+      `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with 1-click Join & Note.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
       (events.length
         ? `<div class="zm-cal-grid">${events
-            .map(
-              (ev, idx) =>
-                `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns"><button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`,
-            )
+            .map((ev, idx) => {
+              const joinInfo = ev.joinUrl
+                ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
+                : detectJoinInfo(ev.context, "", "");
+              return `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns">${joinInfo.url ? `<a class="secondary zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener" title="Open ${e(joinInfo.label)} in a new tab">📹 ${e(joinInfo.label)}</a>` : ""}<button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`;
+            })
             .join("")}</div>`
         : `<p class="zm-cal-empty">No calendar invites queued. Drop an <code>.ics</code> file from Outlook/Teams or click <strong>Sync Google Calendar</strong>.</p>`);
 
@@ -447,7 +528,7 @@
         renderCalendarWidget();
         checkUpcomingReminders();
         if (parsed.length === 1) {
-          await startMeetingFromEvent(parsed[0]);
+          await startMeetingFromEvent(parsed[0], false);
         } else {
           A.notice(`Imported ${parsed.length} calendar events.`);
         }
@@ -466,7 +547,7 @@
     widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
       btn.onclick = () => {
         const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
-        if (ev) A.run(() => startMeetingFromEvent(ev));
+        if (ev) A.run(() => startMeetingFromEvent(ev, false));
       };
     });
     widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
@@ -547,7 +628,12 @@
       const { title, body } = getCurrentMeetingSummary();
       const url =
         "https://outlook.office.com/calendar/0/deeplink/compose?" +
-        new URLSearchParams({ path: "/calendar/action/compose", rru: "addevent", subject: title, body });
+        new URLSearchParams({
+          path: "/calendar/action/compose",
+          rru: "addevent",
+          subject: title,
+          body,
+        });
       window.open(url, "_blank", "noopener");
     };
     $("zmCalOutIcs").onclick = () => {
@@ -566,6 +652,5 @@
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
   }, 300);
-  // Check every 30 seconds for upcoming meetings
   setInterval(checkUpcomingReminders, 30000);
 })();
