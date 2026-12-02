@@ -1211,3 +1211,19 @@ body .note-callout[data-note-kind="important"]::before {
 #personalView .mini-menu-list button:hover { background: var(--surface-tint) !important; color: var(--brand-ink) !important; }
 
 #personalView #pnConflicts{border:1px solid #f2d49b;border-radius:14px;background:#fff9ec;padding:10px 16px;margin-bottom:14px}#personalView .pn-conf-summary{display:flex!important;align-items:center;justify-content:space-between;gap:12px;font-weight:700;color:#8a5300}#personalView .pn-resolve-all{min-height:32px!important;padding:4px 12px!important;font-size:12.5px!important;border-radius:8px!important}#personalView .pn-conf-body{display:grid;gap:10px;margin-top:10px}#personalView .pn-conf-card{background:#fff;border:1px solid #f2e2c4;border-radius:10px;padding:12px 14px}#personalView .pn-conf-card h3{margin:0 0 8px;font-size:15px}#personalView .pn-conf-versions{display:grid;gap:6px}#personalView .pn-conf-versions details{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface-subtle)}#personalView .pn-conf-versions summary{display:flex!important;align-items:center;gap:8px;min-height:28px!important;padding:2px 0!important;font-size:13px}#personalView .pn-conf-versions small{color:var(--muted);margin-left:auto}#personalView .pn-conf-versions pre{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0 8px;font-size:12.5px;max-height:160px;overflow:auto}
+
+/* Calendar Integration Pack */
+.zm-cal-widget{margin-bottom:18px;padding:16px 18px!important;border:1px solid var(--line);border-radius:16px;background:#fff}
+.zm-cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.zm-cal-head h2{margin:0 0 4px;font-size:16px}
+.zm-cal-sub{margin:0;color:var(--muted);font-size:13px}
+.zm-cal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zm-cal-ics-btn{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-tint);color:var(--brand-ink);font-size:13px;font-weight:650;cursor:pointer}
+.zm-cal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.zm-cal-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle)}
+.zm-cal-card-main{display:grid;gap:3px;min-width:0}
+.zm-cal-card-main strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zm-cal-card-main small{color:var(--muted);font-size:12px}
+.zm-cal-card-btns{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.zm-cal-start{min-height:32px!important;padding:4px 10px!important;font-size:12.5px!important}
+.zm-cal-empty{margin:0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:13px}
