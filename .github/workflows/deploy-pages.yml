@@ -30,6 +30,25 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Auto-stamp cache & build version
+        shell: bash
+        run: |
+          VER=$((80 + ${{ github.run_number }}))
+          node -e '
+            const fs = require("fs");
+            const ver = process.argv[1];
+            let html = fs.readFileSync("index.html", "utf8")
+              .replace(/\?v=\d+/g, `?v=${ver}`)
+              .replace(/(Version\s+[\d.]+\s*·\s*build\s+)\d+/i, `$1${ver}`);
+            fs.writeFileSync("index.html", html);
+            let sw = fs.readFileSync("sw.js", "utf8")
+              .replace(/const CACHE = "zminutes-v\d+"/, `const CACHE = "zminutes-v${ver}"`)
+              .replace(/\?v=\d+/g, `?v=${ver}`);
+            fs.writeFileSync("sw.js", sw);
+            console.log("Stamped zMinutes build:", ver);
+          ' "$VER"
+
       - run: npm ci
       - run: npm test
       - run: npm run build:editor
@@ -45,9 +64,8 @@ jobs:
       - name: Prepare static PWA files
         shell: bash
         run: |
-          mkdir _site
-          cp zminutes-personal-store.js zminutes-personal.js zminutes-personal-export.js zminutes-calendar.js _site/
-          cp index.html styles.css zminutes-tokens.css zminutes-layout.css zminutes-v2.css zminutes-ui.css zminutes-model.js zminutes-repository.js zminutes-app.js zminutes-feedback.js zminutes-views.js zminutes-editor.bundle.js zminutes-rich-notes.js zminutes-capture.js zminutes-audio.js zminutes-intelligence.js zminutes-live.js zminutes-exports.js zminutes-sync.js zminutes-recovery.js zminutes-reminders.js zminutes-pwa.js sw.js manifest.webmanifest zminutes-icon.svg zminutes-icon-192.png zminutes-icon-512.png _site/
+          mkdir -p _site
+          cp *.html *.css *.js manifest.webmanifest *.svg *.png _site/ 2>/dev/null || true
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages
