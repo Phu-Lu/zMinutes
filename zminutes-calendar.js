@@ -1,4 +1,4 @@
-/* Complete Calendar Integration Pack: Google Calendar API + .ics Import + Direct Join Links + Auto Project Match + Live Reminders */
+/* Complete Calendar Integration Pack: Mounted on #appHomeView + Exact DOM IDs from index.html */
 (() => {
   const A = window.ZM,
     $ = A.$,
@@ -7,6 +7,8 @@
     CAL_TOKEN_KEY = "zminutes-gcal-token-v1",
     CAL_ALERTS_KEY = "zminutes-cal-alerts-v1",
     CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
+
+  let isRenderingWidget = false;
 
   function loadCachedEvents() {
     const raw = A.safeRead(CAL_CACHE_KEY, []);
@@ -69,12 +71,12 @@
     if (hangoutLink) return { url: hangoutLink, label: "Join Meet" };
     const combined = `${location || ""}\n${text || ""}`;
     const m = combined.match(
-      /https?:\/\/(?:teams\.microsoft\.com\/l\/meetup-join\/[^\s<>"]+|[\w.-]*zoom\.us\/(?:j|my|w)\/[^\s<>"]+|meet\.google\.com\/[a-z0-9-]+|[\w.-]*webex\.com\/[^\s<>"]+)/i,
+      /https?:\/\/(?:teams\.microsoft\.com\/l\/meetup-join\/[^\s<>"]+|teams\.live\.com\/meet\/[^\s<>"]+|[\w.-]*zoom\.us\/(?:j|my|w)\/[^\s<>"]+|meet\.google\.com\/[a-z0-9-]+|[\w.-]*webex\.com\/[^\s<>"]+)/i,
     );
     if (m) {
       const url = m[0];
       const lower = url.toLowerCase();
-      const label = lower.includes("teams.microsoft")
+      const label = lower.includes("teams.")
         ? "Join Teams"
         : lower.includes("zoom.us")
           ? "Join Zoom"
@@ -103,17 +105,39 @@
   function parseIcsDate(val) {
     const clean = String(val || "").replace(/^.*:/, "").trim();
     const m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
-    if (!m) return { date: new Date().toISOString().slice(0, 10), time: "", iso: "" };
+    if (!m) {
+      const now = new Date();
+      return {
+        date: now.toISOString().slice(0, 10),
+        datetimeLocal: now.toISOString().slice(0, 16),
+        time: "",
+        iso: "",
+      };
+    }
     const [, y, mo, d, hh, mm, ss, z] = m;
-    if (!hh) return { date: `${y}-${mo}-${d}`, time: "All day", iso: "" };
+    if (!hh) {
+      return {
+        date: `${y}-${mo}-${d}`,
+        datetimeLocal: `${y}-${mo}-${d}T09:00`,
+        time: "All day",
+        iso: "",
+      };
+    }
     const dt = z
       ? new Date(Date.UTC(+y, +mo - 1, +d, +hh, +mm, +(ss || 0)))
       : new Date(+y, +mo - 1, +d, +hh, +mm, +(ss || 0));
     const yyyy = dt.getFullYear(),
       mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
       dd2 = String(dt.getDate()).padStart(2, "0"),
+      hh2 = String(dt.getHours()).padStart(2, "0"),
+      min2 = String(dt.getMinutes()).padStart(2, "0"),
       tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return { date: `${yyyy}-${mm2}-${dd2}`, time: tStr, iso: dt.toISOString() };
+    return {
+      date: `${yyyy}-${mm2}-${dd2}`,
+      datetimeLocal: `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`,
+      time: tStr,
+      iso: dt.toISOString(),
+    };
   }
   function extractAgendaLines(desc) {
     if (!desc) return [];
@@ -178,10 +202,12 @@
           source: "ics",
           title: title || "Calendar Meeting",
           date: parsedDate.date,
+          datetimeLocal: parsedDate.datetimeLocal,
           time: parsedDate.time,
           iso: parsedDate.iso,
           joinUrl: join.url,
           joinLabel: join.label,
+          location: join.url || location || "",
           context: [
             join.url ? `Meeting Link: ${join.url}` : location ? `Location: ${location}` : "",
             desc.slice(0, 400).trim(),
@@ -196,15 +222,26 @@
     return events;
   }
 
-  // ---- Google Calendar API Fetcher ----
+  // ---- Google Calendar API Fetcher (Reuses #driveClientId from index.html) ----
+  function findGoogleClientId() {
+    const fromInput = $("driveClientId")?.value?.trim() || $("googleClientId")?.value?.trim();
+    if (fromInput) return fromInput;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const v = localStorage.getItem(k) || "";
+        const m = v.match(/[\w-]+\.apps\.googleusercontent\.com/);
+        if (m) return m[0];
+      }
+    } catch {}
+    return "";
+  }
+
   async function requestGoogleCalendarToken() {
-    const clientId =
-      $("googleClientId")?.value?.trim() ||
-      localStorage.getItem("zminutes-google-client-id") ||
-      "";
+    const clientId = findGoogleClientId();
     if (!clientId) {
       throw new Error(
-        "Add your Google OAuth Client ID in Settings first, or use 'Import .ics' for instant offline import.",
+        "Add your Google OAuth Web Client ID in Settings → Device & sync first, or use 'Import .ics'.",
       );
     }
     if (!window.google?.accounts?.oauth2) {
@@ -260,7 +297,15 @@
       .map((item) => {
         const rawStart = item.start?.dateTime || item.start?.date || "";
         const dt = rawStart ? new Date(rawStart) : new Date();
-        const dateStr = item.start?.date || dt.toISOString().slice(0, 10);
+        const yyyy = dt.getFullYear(),
+          mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
+          dd2 = String(dt.getDate()).padStart(2, "0"),
+          hh2 = String(dt.getHours()).padStart(2, "0"),
+          min2 = String(dt.getMinutes()).padStart(2, "0");
+        const dateStr = item.start?.date || `${yyyy}-${mm2}-${dd2}`;
+        const datetimeLocal = item.start?.dateTime
+          ? `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`
+          : `${dateStr}T09:00`;
         const timeStr = item.start?.dateTime
           ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           : "All day";
@@ -275,10 +320,12 @@
           source: "gcal",
           title: item.summary || "Untitled Calendar Event",
           date: dateStr,
+          datetimeLocal,
           time: timeStr,
           iso: item.start?.dateTime ? dt.toISOString() : "",
           joinUrl: join.url,
           joinLabel: join.label,
+          location: join.url || item.location || "",
           context: [
             join.url
               ? `Meeting Link: ${join.url}`
@@ -301,12 +348,12 @@
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
-  // ---- Auto-match Project by Meeting Title & Start Meeting Note ----
+  // ---- Populate Meeting Note using exact IDs from index.html ----
   async function startMeetingFromEvent(ev, openCallToo = false) {
     if (openCallToo && ev.joinUrl) {
       window.open(ev.joinUrl, "_blank", "noopener");
     }
-    // Check if any sidebar project matches a keyword in the meeting title
+    // Auto-match sidebar project by meeting title
     const titleLower = String(ev.title || "").toLocaleLowerCase();
     const projBtns = [...document.querySelectorAll("#projectList [data-project-id]")];
     const matchedProj = projBtns.find((btn) => {
@@ -319,10 +366,24 @@
       await new Promise((r) => setTimeout(r, 80));
     }
 
-    const newBtn = $("newMeetingBtn") || $("homeNewMeetingBtn");
-    if (!newBtn) throw new Error("New meeting button not found.");
-    newBtn.click();
-    await new Promise((r) => setTimeout(r, 120));
+    // Open New Meeting Dialog and submit it cleanly
+    const newBtn = $("newMeetingBtn") || $("heroNewBtn");
+    if (newBtn) {
+      newBtn.click();
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    const dialog = $("newMeetingDialog");
+    const newTitle = $("newTitle");
+    const newDate = $("newDate");
+    const newForm = $("newMeetingForm");
+    if (newTitle && newForm && (dialog?.open || !$(`titleInput`)?.offsetParent)) {
+      newTitle.value = ev.title || "Calendar Meeting";
+      if (newDate && (ev.datetimeLocal || ev.date)) {
+        newDate.value = ev.datetimeLocal || `${ev.date}T09:00`;
+      }
+      newForm.requestSubmit ? newForm.requestSubmit() : newForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 180));
+    }
 
     const setField = (id, val) => {
       const el = $(id);
@@ -332,23 +393,32 @@
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }
     };
-    setField("mTitle", ev.title);
-    setField("mDate", ev.date);
-    setField("mContext", ev.context);
+    setField("titleInput", ev.title);
+    setField("dateInput", ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""));
+    setField("locationInput", ev.joinUrl || ev.location || "");
 
-    if (Array.isArray(ev.attendees) && $("personName") && $("addPersonBtn")) {
+    // Add attendees via #stakeholderForm (#stakeholderName + #stakeholderRole)
+    const sForm = $("stakeholderForm"),
+      sName = $("stakeholderName"),
+      sRole = $("stakeholderRole");
+    if (Array.isArray(ev.attendees) && sForm && sName) {
       for (const att of ev.attendees.slice(0, 15)) {
-        $("personName").value = att.name;
-        if ($("personRole")) $("personRole").value = att.role || "";
-        $("addPersonBtn").click();
+        sName.value = att.name;
+        if (sRole) sRole.value = att.role || "";
+        sForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
       }
     }
-    if (Array.isArray(ev.agenda) && $("agendaInput") && $("addAgendaBtn")) {
+
+    // Add agenda items via #agendaForm (#agendaInput)
+    const aForm = $("agendaForm"),
+      aInput = $("agendaInput");
+    if (Array.isArray(ev.agenda) && aForm && aInput) {
       for (const item of ev.agenda.slice(0, 10)) {
-        $("agendaInput").value = item;
-        $("addAgendaBtn").click();
+        aInput.value = item;
+        aForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
       }
     }
+
     A.notice(
       `Loaded "${ev.title}" (${ev.attendees?.length || 0} people, ${ev.agenda?.length || 0} agenda items).`,
     );
@@ -386,7 +456,7 @@
     const label = diffMin <= 1 ? "Starting now!" : `Starting in ${diffMin} min`;
     const joinInfo = ev.joinUrl
       ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
-      : detectJoinInfo(ev.context, "", "");
+      : detectJoinInfo(ev.context, ev.location || "", "");
     banner.innerHTML =
       `<div class="zm-rem-text"><strong>🔔 ${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · 👥 ${ev.attendees?.length || 0} attendees</span></div>` +
       `<div class="zm-rem-actions">${joinInfo.url ? `<button type="button" class="secondary zm-rem-join" id="zmRemJoinStartBtn">📹 ${e(joinInfo.label)} & Note</button>` : ""}<button type="button" class="primary" id="zmRemStartBtn">Start Note →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
@@ -449,7 +519,7 @@
         triggerMeetingAlert(ev, "1m", Math.max(0, diffMin));
       }
     }
-    if (A.section === "home" && $("zmCalendarWidget")) {
+    if ($("zmCalendarWidget")) {
       renderCalendarWidget();
     }
   }
@@ -474,104 +544,116 @@
     A.notice("Meeting reminders enabled (10m & 1m before start).");
   }
 
-  // ---- Home Screen Calendar Widget ----
+  // ---- Mount Calendar Widget directly into #appHomeView ----
   function ensureCalendarWidget() {
-    const home = $("homeDashboard") || $("homeView") || document.querySelector("#homeStats")?.parentElement || document.querySelector("#homeMeetings")?.closest("section");
+    const home = $("appHomeView");
     if (!home) return null;
     let widget = $("zmCalendarWidget");
-    if (!widget) {
+    if (!widget || !home.contains(widget)) {
       widget = document.createElement("section");
       widget.id = "zmCalendarWidget";
       widget.className = "card zm-cal-widget";
-      const intro = home.querySelector(".panel-intro");
-      const stats = $("homeStats") || home.querySelector(".home-stats, .stats-grid"); if (stats) stats.after(widget); else if (intro) intro.after(widget);
-      else home.prepend(widget);
+      // Place right after the 4 stats cards or header inside #appHomeView
+      const firstGrid = home.querySelector(".home-stats, .stats-grid, .overview-stats, .home-grid");
+      if (firstGrid) {
+        firstGrid.before(widget);
+      } else if (home.firstElementChild) {
+        home.firstElementChild.after(widget);
+      } else {
+        home.append(widget);
+      }
     }
     return widget;
   }
 
   function renderCalendarWidget() {
-    const widget = ensureCalendarWidget();
-    if (!widget) return;
-    const events = loadCachedEvents();
-    const isAlertOn = alertsEnabled();
-    widget.innerHTML =
-      `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with 1-click Join & Note.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
-      (events.length
-        ? `<div class="zm-cal-grid">${events
-            .map((ev, idx) => {
-              const joinInfo = ev.joinUrl
-                ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
-                : detectJoinInfo(ev.context, "", "");
-              return `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns">${joinInfo.url ? `<a class="secondary zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener" title="Open ${e(joinInfo.label)} in a new tab">📹 ${e(joinInfo.label)}</a>` : ""}<button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`;
-            })
-            .join("")}</div>`
-        : `<p class="zm-cal-empty">No calendar invites queued. Drop an <code>.ics</code> file from Outlook/Teams or click <strong>Sync Google Calendar</strong>.</p>`);
+    if (isRenderingWidget) return;
+    isRenderingWidget = true;
+    try {
+      const widget = ensureCalendarWidget();
+      if (!widget) return;
+      const events = loadCachedEvents();
+      const isAlertOn = alertsEnabled();
+      widget.innerHTML =
+        `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with 1-click Join & Note.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
+        (events.length
+          ? `<div class="zm-cal-grid">${events
+              .map((ev, idx) => {
+                const joinInfo = ev.joinUrl
+                  ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
+                  : detectJoinInfo(ev.context, ev.location || "", "");
+                return `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns">${joinInfo.url ? `<a class="secondary zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener" title="Open ${e(joinInfo.label)} in a new tab">📹 ${e(joinInfo.label)}</a>` : ""}<button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`;
+              })
+              .join("")}</div>`
+          : `<p class="zm-cal-empty">No calendar invites queued. Drop an <code>.ics</code> file from Outlook/Teams or click <strong>Sync Google Calendar</strong>.</p>`);
 
-    const alertBtn = $("zmCalAlertBtn");
-    if (alertBtn) alertBtn.onclick = () => A.run(toggleAlertsPermission);
+      const alertBtn = $("zmCalAlertBtn");
+      if (alertBtn) alertBtn.onclick = () => A.run(toggleAlertsPermission);
 
-    const icsInput = $("zmCalIcsInput");
-    if (icsInput) {
-      icsInput.onchange = async (ev) => {
-        const file = ev.target.files?.[0];
-        ev.target.value = "";
-        if (!file) return;
-        const text = await file.text();
-        const parsed = parseIcs(text);
-        if (!parsed.length) {
-          A.notice("No valid VEVENT found in that .ics file.", true);
-          return;
-        }
-        const merged = [...parsed, ...loadCachedEvents()];
-        saveCachedEvents(merged);
-        renderCalendarWidget();
-        checkUpcomingReminders();
-        if (parsed.length === 1) {
-          await startMeetingFromEvent(parsed[0], false);
-        } else {
-          A.notice(`Imported ${parsed.length} calendar events.`);
-        }
-      };
+      const icsInput = $("zmCalIcsInput");
+      if (icsInput) {
+        icsInput.onchange = async (ev) => {
+          const file = ev.target.files?.[0];
+          ev.target.value = "";
+          if (!file) return;
+          const text = await file.text();
+          const parsed = parseIcs(text);
+          if (!parsed.length) {
+            A.notice("No valid VEVENT found in that .ics file.", true);
+            return;
+          }
+          const merged = [...parsed, ...loadCachedEvents()];
+          saveCachedEvents(merged);
+          renderCalendarWidget();
+          checkUpcomingReminders();
+          if (parsed.length === 1) {
+            await startMeetingFromEvent(parsed[0], false);
+          } else {
+            A.notice(`Imported ${parsed.length} calendar events.`);
+          }
+        };
+      }
+      const syncBtn = $("zmCalSyncBtn");
+      if (syncBtn) syncBtn.onclick = () => A.run(syncGoogleCalendar);
+
+      const clearBtn = $("zmCalClearBtn");
+      if (clearBtn) {
+        clearBtn.onclick = () => {
+          saveCachedEvents([]);
+          renderCalendarWidget();
+        };
+      }
+      widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
+          if (ev) A.run(() => startMeetingFromEvent(ev, false));
+        };
+      });
+      widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
+        btn.onclick = () => {
+          const list = loadCachedEvents();
+          list.splice(Number(btn.dataset.calRm), 1);
+          saveCachedEvents(list);
+          renderCalendarWidget();
+        };
+      });
+    } finally {
+      isRenderingWidget = false;
     }
-    const syncBtn = $("zmCalSyncBtn");
-    if (syncBtn) syncBtn.onclick = () => A.run(syncGoogleCalendar);
-
-    const clearBtn = $("zmCalClearBtn");
-    if (clearBtn) {
-      clearBtn.onclick = () => {
-        saveCachedEvents([]);
-        renderCalendarWidget();
-      };
-    }
-    widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
-      btn.onclick = () => {
-        const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
-        if (ev) A.run(() => startMeetingFromEvent(ev, false));
-      };
-    });
-    widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
-      btn.onclick = () => {
-        const list = loadCachedEvents();
-        list.splice(Number(btn.dataset.calRm), 1);
-        saveCachedEvents(list);
-        renderCalendarWidget();
-      };
-    });
   }
 
   // ---- Outbound Follow-Up Scheduler inside Meeting Editor ----
   function getCurrentMeetingSummary() {
-    const title = $("mTitle")?.value?.trim() || "Meeting";
-    const date = $("mDate")?.value || new Date().toISOString().slice(0, 10);
-    const context = $("mContext")?.value?.trim() || "";
-    const recapText = $("recapBox")?.innerText?.trim() || "";
+    const title = $("titleInput")?.value?.trim() || "Meeting";
+    const date = ($("dateInput")?.value || new Date().toISOString()).slice(0, 10);
+    const location = $("locationInput")?.value?.trim() || "";
+    const recapText = $("summaryOutput")?.innerText?.trim() || "";
     const noteText = $("noteEditor")?.innerText?.trim() || "";
     const body = [
       `Follow-up from "${title}" (${date})`,
-      recapText ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}` : "",
-      !recapText && noteText ? `\n--- NOTES ---\n${noteText.slice(0, 1200)}` : "",
-      context ? `\n--- CONTEXT ---\n${context}` : "",
+      location ? `Location/Link: ${location}` : "",
+      recapText && !recapText.includes("No recap yet") ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}` : "",
+      noteText ? `\n--- NOTES ---\n${noteText.slice(0, 1200)}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -607,12 +689,12 @@
   }
 
   function injectEditorFollowUpMenu() {
-    const exportRow = document.querySelector("#editorView .export-row, #editorView .editor-head");
+    const exportRow = document.querySelector("#editorView .export-row, #editorView .meeting-header .status");
     if (!exportRow || $("zmFollowUpMenu")) return;
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
     menu.className = "mini-menu";
-    menu.innerHTML = `<summary title="Schedule follow-up meeting or export to Calendar">📅 Calendar ▾</summary><div class="mini-menu-list"><button type="button" id="zmCalOutGoogle">📅 Google Calendar Follow-up</button><button type="button" id="zmCalOutOutlook">📧 Outlook / Teams Follow-up</button><button type="button" id="zmCalOutIcs">📥 Download Follow-up .ics</button></div>`;
+    menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">📅 Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">📅 Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">📧 Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">📥 Download Follow-up .ics</button></div>`;
     exportRow.append(menu);
 
     $("zmCalOutGoogle").onclick = () => {
@@ -642,16 +724,31 @@
     };
   }
 
-  const origRenderHome = A.renderHome; if (typeof origRenderHome === "function") { A.renderHome = async function(...args) { const res = await origRenderHome.apply(this, args); renderCalendarWidget(); return res; }; } $("appHomeNav")?.addEventListener("click", () => setTimeout(renderCalendarWidget, 60));
+  // Observe #appHomeView so whenever zminutes-views.js re-renders Home, our Calendar widget stays mounted!
+  function watchAppHomeView() {
+    const home = $("appHomeView");
+    if (!home || home.dataset.calWatched) return;
+    home.dataset.calWatched = "1";
+    const obs = new MutationObserver(() => {
+      if (!isRenderingWidget && !$("zmCalendarWidget")) {
+        renderCalendarWidget();
+      }
+    });
+    obs.observe(home, { childList: true });
+  }
+
+  $("appHomeNav")?.addEventListener("click", () => setTimeout(renderCalendarWidget, 50));
   window.addEventListener("zminutes:ready", () => {
+    watchAppHomeView();
     renderCalendarWidget();
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
   });
   setTimeout(() => {
+    watchAppHomeView();
     renderCalendarWidget();
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
-  }, 300);
+  }, 400);
   setInterval(checkUpcomingReminders, 30000);
 })();
