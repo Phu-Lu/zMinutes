@@ -1,46 +1,84 @@
-/* Complete Calendar Integration Pack: Mounted on #appHomeView + Exact DOM IDs from index.html */
+/* zMinutes Calendar Integration Module
+ * Features:
+ * - Google Calendar OAuth 2.0 Live Sync (upcoming 7 days)
+ * - Offline .ics (iCalendar) file parser for Outlook, Microsoft Teams, Google, and Apple Calendar
+ * - Direct 1-click Join button for Microsoft Teams, Zoom, Google Meet, and Webex
+ * - Automatic Project matching by meeting title keywords
+ * - Real-time countdown badges & 10-minute / 1-minute in-app + system notifications
+ */
 (() => {
-    const $ = (id) => document.getElementById(id),
-    e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
-    A = {
-      notice: (msg, isErr) => {
-        if (typeof window.ZM?.notice === "function") return window.ZM.notice(msg, isErr);
-        const box = document.getElementById("appNotice");
-        if (box) { box.textContent = msg; box.hidden = false; setTimeout(() => { box.hidden = true; }, 4500); }
-      },
-      run: async (fn) => {
-        try { await fn(); } catch (err) { A.notice(err?.message || String(err), true); }
+  const $ = (id) => document.getElementById(id);
+  const e = (s) =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
+  const A = {
+    notice: (msg, isErr = false) => {
+      if (typeof window.ZM?.notice === "function") return window.ZM.notice(msg, isErr);
+      const box = document.getElementById("appNotice");
+      if (box) {
+        box.textContent = msg;
+        box.hidden = false;
+        setTimeout(() => {
+          box.hidden = true;
+        }, 4500);
       }
     },
+    run: async (fn) => {
+      try {
+        await fn();
+      } catch (err) {
+        A.notice(err?.message || String(err), true);
+      }
+    },
+  };
 
-    CAL_CACHE_KEY = "zminutes-calendar-events-v1",
-    CAL_TOKEN_KEY = "zminutes-gcal-token-v1",
-    CAL_ALERTS_KEY = "zminutes-cal-alerts-v1",
-    CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
+  const CAL_CACHE_KEY = "zminutes-calendar-events-v1";
+  const CAL_TOKEN_KEY = "zminutes-gcal-token-v1";
+  const CAL_ALERTS_KEY = "zminutes-cal-alerts-v1";
+  const CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
 
   let isRenderingWidget = false;
 
   function loadCachedEvents() {
-    const raw = (()=>{try{return JSON.parse(localStorage.getItem(CAL_CACHE_KEY))||[]}catch{return []}})();
-    return Array.isArray(raw) ? raw : [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(CAL_CACHE_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
   }
+
   function saveCachedEvents(list) {
     try {
-      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(list.slice(0, 50)));
+      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify((list || []).slice(0, 50)));
     } catch {}
   }
+
   function alertsEnabled() {
-    return localStorage.getItem(CAL_ALERTS_KEY) !== "off";
+    try {
+      return localStorage.getItem(CAL_ALERTS_KEY) !== "off";
+    } catch {
+      return true;
+    }
   }
+
   function setAlertsEnabled(on) {
     try {
       localStorage.setItem(CAL_ALERTS_KEY, on ? "on" : "off");
     } catch {}
   }
+
   function loadNotifiedMap() {
-    const raw = (()=>{try{return JSON.parse(localStorage.getItem(CAL_NOTIFIED_KEY))||{}}catch{return {}}})();
-    return raw && typeof raw === "object" ? raw : {};
+    try {
+      const raw = JSON.parse(localStorage.getItem(CAL_NOTIFIED_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch {
+      return {};
+    }
   }
+
   function markNotified(key) {
     try {
       const map = loadNotifiedMap();
@@ -51,7 +89,7 @@
     } catch {}
   }
 
-  // ---- Gentle Web Audio Chime for Upcoming Meeting Reminders ----
+  // ---- Audio Chime for Upcoming Meeting Reminders ----
   function playReminderChime() {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -76,7 +114,7 @@
     } catch {}
   }
 
-  // ---- Extract Video Call URL & Provider Name (Teams / Zoom / Meet / Webex) ----
+  // ---- Video Call URL & Provider Detection (Teams / Zoom / Meet / Webex) ----
   function detectJoinInfo(text, location, hangoutLink) {
     if (hangoutLink) return { url: hangoutLink, label: "Join Meet" };
     const combined = `${location || ""}\n${text || ""}`;
@@ -100,10 +138,11 @@
     return { url: "", label: "" };
   }
 
-  // ---- Pure JS .ics (iCalendar) Parser ----
+  // ---- iCalendar (.ics) Parser ----
   function unfoldIcs(raw) {
     return String(raw || "").replace(/\r?\n[ \t]/g, "");
   }
+
   function decodeIcsText(str) {
     return String(str || "")
       .replace(/\\n/gi, "\n")
@@ -112,6 +151,7 @@
       .replace(/\\\\/g, "\\")
       .trim();
   }
+
   function parseIcsDate(val) {
     const clean = String(val || "").replace(/^.*:/, "").trim();
     const m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
@@ -136,12 +176,12 @@
     const dt = z
       ? new Date(Date.UTC(+y, +mo - 1, +d, +hh, +mm, +(ss || 0)))
       : new Date(+y, +mo - 1, +d, +hh, +mm, +(ss || 0));
-    const yyyy = dt.getFullYear(),
-      mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
-      dd2 = String(dt.getDate()).padStart(2, "0"),
-      hh2 = String(dt.getHours()).padStart(2, "0"),
-      min2 = String(dt.getMinutes()).padStart(2, "0"),
-      tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const yyyy = dt.getFullYear();
+    const mm2 = String(dt.getMonth() + 1).padStart(2, "0");
+    const dd2 = String(dt.getDate()).padStart(2, "0");
+    const hh2 = String(dt.getHours()).padStart(2, "0");
+    const min2 = String(dt.getMinutes()).padStart(2, "0");
+    const tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return {
       date: `${yyyy}-${mm2}-${dd2}`,
       datetimeLocal: `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`,
@@ -149,6 +189,7 @@
       iso: dt.toISOString(),
     };
   }
+
   function extractAgendaLines(desc) {
     if (!desc) return [];
     const cleaned = desc
@@ -164,6 +205,7 @@
       );
     return [...new Set(cleaned)].slice(0, 10);
   }
+
   function parseIcs(icsText) {
     const unfolded = unfoldIcs(icsText);
     const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
@@ -171,12 +213,12 @@
     for (const rawBlock of blocks) {
       const block = rawBlock.split("END:VEVENT")[0] || "";
       const lines = block.split(/\r?\n/);
-      let uid = "",
-        title = "",
-        desc = "",
-        location = "",
-        dtStartRaw = "",
-        organizer = "";
+      let uid = "";
+      let title = "";
+      let desc = "";
+      let location = "";
+      let dtStartRaw = "";
+      let organizer = "";
       const attendees = [];
       for (const line of lines) {
         if (/^UID[;:]/i.test(line)) uid = line.replace(/^UID[^:]*:/i, "").trim();
@@ -232,9 +274,9 @@
     return events;
   }
 
-  // ---- Google Calendar API Fetcher (Reuses #driveClientId from index.html) ----
+  // ---- Google Calendar API Sync ----
   function findGoogleClientId() {
-    const fromInput = $("driveClientId")?.value?.trim() || ($("driveClientId") || $("googleClientId"))?.value?.trim();
+    const fromInput = $("driveClientId")?.value?.trim() || $("googleClientId")?.value?.trim();
     if (fromInput) return fromInput;
     try {
       for (let i = 0; i < localStorage.length; i++) {
@@ -251,7 +293,7 @@
     const clientId = findGoogleClientId();
     if (!clientId) {
       throw new Error(
-        "Add your Google OAuth Web Client ID in Settings → Device & sync first, or use 'Import .ics'.",
+        "Add your Google OAuth Web Client ID in Settings -> Device & sync first, or use 'Import .ics'.",
       );
     }
     if (!window.google?.accounts?.oauth2) {
@@ -298,7 +340,7 @@
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
       throw new Error(
-        `Google Calendar API (${res.status}): Make sure Google Calendar API is enabled in your Google Cloud Console.`,
+        `Google Calendar API (${res.status}): Ensure Google Calendar API is enabled in Google Cloud Console.`,
       );
     }
     const data = await res.json();
@@ -307,11 +349,11 @@
       .map((item) => {
         const rawStart = item.start?.dateTime || item.start?.date || "";
         const dt = rawStart ? new Date(rawStart) : new Date();
-        const yyyy = dt.getFullYear(),
-          mm2 = String(dt.getMonth() + 1).padStart(2, "0"),
-          dd2 = String(dt.getDate()).padStart(2, "0"),
-          hh2 = String(dt.getHours()).padStart(2, "0"),
-          min2 = String(dt.getMinutes()).padStart(2, "0");
+        const yyyy = dt.getFullYear();
+        const mm2 = String(dt.getMonth() + 1).padStart(2, "0");
+        const dd2 = String(dt.getDate()).padStart(2, "0");
+        const hh2 = String(dt.getHours()).padStart(2, "0");
+        const min2 = String(dt.getMinutes()).padStart(2, "0");
         const dateStr = item.start?.date || `${yyyy}-${mm2}-${dd2}`;
         const datetimeLocal = item.start?.dateTime
           ? `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`
@@ -358,12 +400,11 @@
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
-  // ---- Populate Meeting Note using exact IDs from index.html ----
+  // ---- Create & Populate Meeting Note from Calendar Event ----
   async function startMeetingFromEvent(ev, openCallToo = false) {
     if (openCallToo && ev.joinUrl) {
       window.open(ev.joinUrl, "_blank", "noopener");
     }
-    // Auto-match sidebar project by meeting title
     const titleLower = String(ev.title || "").toLocaleLowerCase();
     const projBtns = [...document.querySelectorAll("#projectList [data-project-id]")];
     const matchedProj = projBtns.find((btn) => {
@@ -376,7 +417,6 @@
       await new Promise((r) => setTimeout(r, 80));
     }
 
-    // Open New Meeting Dialog and submit it cleanly
     const newBtn = $("newMeetingBtn") || $("heroNewBtn");
     if (newBtn) {
       newBtn.click();
@@ -386,12 +426,13 @@
     const newTitle = $("newTitle");
     const newDate = $("newDate");
     const newForm = $("newMeetingForm");
-    if (newTitle && newForm && (dialog?.open || !$(`titleInput`)?.offsetParent)) {
+    if (newTitle && newForm && (dialog?.open || !$("titleInput")?.offsetParent)) {
       newTitle.value = ev.title || "Calendar Meeting";
       if (newDate && (ev.datetimeLocal || ev.date)) {
         newDate.value = ev.datetimeLocal || `${ev.date}T09:00`;
       }
-      newForm.requestSubmit ? newForm.requestSubmit() : newForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      if (newForm.requestSubmit) newForm.requestSubmit();
+      else newForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
       await new Promise((r) => setTimeout(r, 180));
     }
 
@@ -407,10 +448,9 @@
     setField("dateInput", ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""));
     setField("locationInput", ev.joinUrl || ev.location || "");
 
-    // Add attendees via #stakeholderForm (#stakeholderName + #stakeholderRole)
-    const sForm = $("stakeholderForm"),
-      sName = $("stakeholderName"),
-      sRole = $("stakeholderRole");
+    const sForm = $("stakeholderForm");
+    const sName = $("stakeholderName");
+    const sRole = $("stakeholderRole");
     if (Array.isArray(ev.attendees) && sForm && sName) {
       for (const att of ev.attendees.slice(0, 15)) {
         sName.value = att.name;
@@ -419,9 +459,8 @@
       }
     }
 
-    // Add agenda items via #agendaForm (#agendaInput)
-    const aForm = $("agendaForm"),
-      aInput = $("agendaInput");
+    const aForm = $("agendaForm");
+    const aInput = $("agendaInput");
     if (Array.isArray(ev.agenda) && aForm && aInput) {
       for (const item of ev.agenda.slice(0, 10)) {
         aInput.value = item;
@@ -434,7 +473,7 @@
     );
   }
 
-  // ---- Live Countdown Badge & Automatic Meeting Reminders ----
+  // ---- Countdown Badges & Reminders ----
   function getCountdownBadge(ev) {
     if (!ev.iso) return "";
     const startMs = new Date(ev.iso).getTime();
@@ -448,8 +487,8 @@
       return `<span class="zm-cal-badge soon">🔴 In ${diffMin}m</span>`;
     }
     if (diffMin <= 180) {
-      const h = Math.floor(diffMin / 60),
-        m = diffMin % 60;
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
       return `<span class="zm-cal-badge upcoming">⏳ In ${h ? h + "h " : ""}${m}m</span>`;
     }
     return "";
@@ -554,23 +593,42 @@
     A.notice("Meeting reminders enabled (10m & 1m before start).");
   }
 
-  // ---- Mount Calendar Widget directly into #appHomeView ----
+  // ---- Mount Calendar Widget into #appHomeView ----
   function ensureCalendarWidget() {
+    if (!document.getElementById("zmCalSelfStyles")) {
+      const st = document.createElement("style");
+      st.id = "zmCalSelfStyles";
+      st.textContent =
+        ".zm-cal-widget{grid-column:1/-1;width:100%;margin:16px 0;padding:18px 22px;border-radius:16px;background:#fff;border:1px solid rgba(115,96,242,0.18);box-shadow:0 6px 20px rgba(15,23,42,0.04)}.zm-cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}.zm-cal-head h2{margin:0;font-size:18px;font-weight:750;color:#0f172a}.zm-cal-sub{margin:4px 0 0;font-size:13px;color:#64748b}.zm-cal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zm-cal-ics-btn{cursor:pointer;display:inline-flex;align-items:center}.zm-cal-grid{display:grid;gap:10px;margin-top:10px}.zm-cal-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;flex-wrap:wrap}.zm-cal-card-main{display:grid;gap:4px;min-width:0}.zm-cal-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zm-cal-card-btns{display:flex;align-items:center;gap:8px;flex-shrink:0}.zm-cal-empty{margin:4px 0 0;font-size:13.5px;color:#64748b}";
+      document.head.append(st);
+    }
     const home = document.getElementById("appHomeView");
     if (!home) return null;
+    const root =
+      home.children.length === 1 && home.firstElementChild.children.length >= 2
+        ? home.firstElementChild
+        : home;
     let widget = document.getElementById("zmCalendarWidget");
-    if (!widget || !home.contains(widget)) {
+    if (!widget || !root.contains(widget)) {
       if (widget) widget.remove();
       widget = document.createElement("section");
       widget.id = "zmCalendarWidget";
       widget.className = "card zm-cal-widget";
-      widget.style.cssText = "margin: 16px 0; padding: 18px 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(115,96,242,0.18); box-shadow: 0 4px 14px rgba(15,23,42,0.04);";
-      const h2 = [...home.querySelectorAll("h2")].find(el => /Tasks to follow up|Upcoming meetings/i.test(el.textContent || ""));
-      const card = h2 ? h2.closest("section, article, div") : null;
-      const row = card ? card.parentElement : null;
-      if (row && row !== home) row.before(widget);
-      else if (card) card.before(widget);
-      else home.prepend(widget);
+      const heading = [...root.querySelectorAll("h2, h3, strong")].find((el) =>
+        /Tasks to follow up|Upcoming meetings/i.test(el.textContent || ""),
+      );
+      if (heading) {
+        let topRow = heading;
+        while (topRow && topRow.parentElement && topRow.parentElement !== root) {
+          topRow = topRow.parentElement;
+        }
+        if (topRow && topRow.parentElement === root) topRow.before(widget);
+        else root.append(widget);
+      } else if (root.children.length >= 2) {
+        root.children[1].after(widget);
+      } else {
+        root.append(widget);
+      }
     }
     return widget;
   }
@@ -661,7 +719,9 @@
     const body = [
       `Follow-up from "${title}" (${date})`,
       location ? `Location/Link: ${location}` : "",
-      recapText && !recapText.includes("No recap yet") ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}` : "",
+      recapText && !recapText.includes("No recap yet")
+        ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}`
+        : "",
       noteText ? `\n--- NOTES ---\n${noteText.slice(0, 1200)}` : "",
     ]
       .filter(Boolean)
@@ -698,7 +758,9 @@
   }
 
   function injectEditorFollowUpMenu() {
-    const exportRow = document.querySelector("#editorView .export-row, #editorView .meeting-header .status");
+    const exportRow = document.querySelector(
+      "#editorView .export-row, #editorView .meeting-header .status",
+    );
     if (!exportRow || $("zmFollowUpMenu")) return;
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
@@ -733,7 +795,6 @@
     };
   }
 
-  // Observe #appHomeView so whenever zminutes-views.js re-renders Home, our Calendar widget stays mounted!
   function watchAppHomeView() {
     const home = $("appHomeView");
     if (!home || home.dataset.calWatched) return;
@@ -759,7 +820,16 @@
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
   }, 400);
-  setInterval(() => { const h = document.getElementById("appHomeView"); if (h && !h.classList.contains("hidden") && !document.getElementById("zmCalendarWidget")) renderCalendarWidget(); }, 600);
-  const zmCalWatchInterval = setInterval(() => { const h = document.getElementById("appHomeView"); if (h && !h.classList.contains("hidden") && (!document.getElementById("zmCalendarWidget") || !h.contains(document.getElementById("zmCalendarWidget")))) renderCalendarWidget(); }, 500);
+  setInterval(() => {
+    const h = document.getElementById("appHomeView");
+    if (
+      h &&
+      !h.classList.contains("hidden") &&
+      (!document.getElementById("zmCalendarWidget") ||
+        !h.contains(document.getElementById("zmCalendarWidget")))
+    ) {
+      renderCalendarWidget();
+    }
+  }, 500);
   setInterval(checkUpcomingReminders, 30000);
 })();
