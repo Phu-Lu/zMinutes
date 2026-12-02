@@ -1,10 +1,10 @@
 /* zMinutes Calendar Integration Module
- * Features:
- * - Google Calendar OAuth 2.0 Live Sync (upcoming 7 days)
- * - Offline .ics (iCalendar) file parser for Outlook, Microsoft Teams, Google, and Apple Calendar
- * - Direct 1-click Join button for Microsoft Teams, Zoom, Google Meet, and Webex
- * - Automatic Project matching by meeting title keywords
- * - Real-time countdown badges & 10-minute / 1-minute in-app + system notifications
+- Features:
+- - Google Calendar OAuth 2.0 Live Sync (upcoming 7 days)
+- - Offline .ics (iCalendar) file parser for Outlook, Microsoft Teams, Google, and Apple Calendar
+- - Direct 1-click Join button for Microsoft Teams, Zoom, Google Meet, and Webex
+- - Automatic Project matching by meeting title keywords
+- - Real-time countdown badges & 10-minute / 1-minute in-app + system notifications
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -329,6 +329,15 @@
     } catch {}
   }
 
+  function preloadGoogleGis() {
+    if (window.google?.accounts?.oauth2) return;
+    if (document.querySelector('script[src*="accounts.google.com/gsi/client"]')) return;
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    document.head.append(s);
+  }
+
   async function requestGoogleCalendarToken(forceConsent = false) {
     if (!forceConsent) {
       const cached = getCachedGoogleToken();
@@ -343,73 +352,41 @@
     }
 
     if (!window.google?.accounts?.oauth2) {
-      await new Promise((resolve, reject) => {
-        const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
-        if (existing) {
-          existing.addEventListener("load", resolve, { once: true });
-          existing.addEventListener("error", () => reject(new Error("Could not load Google Sign-In script.")), { once: true });
-          return;
-        }
-        const s = document.createElement("script");
-        s.src = "https://accounts.google.com/gsi/client";
-        s.async = true;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error("Could not load Google Sign-In script."));
-        document.head.append(s);
+      preloadGoogleGis();
+      throw new Error("Đang tải Google Sign-In, bấm Sync Google Calendar lại sau 1 giây.");
+    }
+
+    return new Promise((resolve, reject) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "https://www.googleapis.com/auth/calendar.readonly",
+        callback: (resp) => {
+          if (resp?.error) {
+            return reject(new Error("Google Calendar auth failed: " + resp.error));
+          }
+          if (resp?.access_token) {
+            try {
+              const expiresInSec = Number(resp.expires_in || 3500);
+              sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
+              sessionStorage.setItem(CAL_TOKEN_EXP_KEY, String(Date.now() + expiresInSec * 1000));
+            } catch {}
+            resolve(resp.access_token);
+          } else {
+            reject(new Error("No access token received from Google."));
+          }
+        },
+        error_callback: (err) => {
+          reject(
+            new Error(
+              err?.type === "popup_closed"
+                ? "Bạn đã đóng cửa sổ đăng nhập Google."
+                : "Trình duyệt chặn popup Google Sign-In. Hãy cho phép popup và thử lại.",
+            ),
+          );
+        },
       });
-    }
-
-    const runTokenRequest = (promptMode) =>
-      new Promise((resolve, reject) => {
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: "https://www.googleapis.com/auth/calendar.readonly",
-          callback: (resp) => {
-            if (resp?.error) {
-              const err = new Error("Google Calendar auth failed: " + resp.error);
-              err.oauthCode = resp.error;
-              return reject(err);
-            }
-            if (resp?.access_token) {
-              try {
-                const expiresInSec = Number(resp.expires_in || 3500);
-                sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
-                sessionStorage.setItem(CAL_TOKEN_EXP_KEY, String(Date.now() + expiresInSec * 1000));
-              } catch {}
-              resolve(resp.access_token);
-            } else {
-              reject(new Error("No access token received from Google."));
-            }
-          },
-          error_callback: (err) => {
-            reject(
-              new Error(
-                err?.type === "popup_closed"
-                  ? "Bạn đã đóng cửa sổ đăng nhập Google."
-                  : "Trình duyệt chặn popup Google Sign-In. Hãy cho phép popup và thử lại.",
-              ),
-            );
-          },
-        });
-        client.requestAccessToken({ prompt: promptMode });
-      });
-
-    if (forceConsent) {
-      return runTokenRequest("consent");
-    }
-
-    try {
-      return await runTokenRequest("");
-    } catch (err) {
-      if (
-        err?.oauthCode === "consent_required" ||
-        err?.oauthCode === "interaction_required" ||
-        err?.oauthCode === "login_required"
-      ) {
-        return runTokenRequest("consent");
-      }
-      throw err;
-    }
+      client.requestAccessToken({ prompt: forceConsent ? "consent" : "select_account" });
+    });
   }
 
   async function fetchCalendarEventsWithToken(token) {
@@ -505,76 +482,66 @@
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
-  // ---- Create & Populate Meeting Note from Calendar Event ----
+  // ---- Create & Populate Meeting Note from Calendar Event (Atomic Save) ----
   async function startMeetingFromEvent(ev, openCallToo = false) {
     if (openCallToo && ev.joinUrl) {
       window.open(ev.joinUrl, "_blank", "noopener");
     }
+
+    const zm = window.ZM;
+    const model = window.ZMinutesModel;
+    if (!zm || !model) {
+      throw new Error("Workspace chưa sẵn sàng, thử lại sau giây lát.");
+    }
+
     const titleLower = String(ev.title || "").toLocaleLowerCase();
-    const projBtns = [...document.querySelectorAll("#projectList [data-project-id]")];
-    const matchedProj = projBtns.find((btn) => {
-      const pid = btn.dataset.projectId;
-      const name = btn.textContent?.trim().toLocaleLowerCase() || "";
-      return pid && pid !== "inbox" && name.length >= 3 && titleLower.includes(name);
+    const matchedProj = (zm.data?.projects || []).find(
+      (p) =>
+        p.id &&
+        p.id !== "inbox" &&
+        p.name?.trim().length >= 3 &&
+        titleLower.includes(p.name.trim().toLocaleLowerCase()),
+    );
+    const projectId = matchedProj?.id || zm.project || "inbox";
+
+    const stakeholders = (Array.isArray(ev.attendees) ? ev.attendees : [])
+      .slice(0, 15)
+      .map((att) => ({
+        id: crypto.randomUUID(),
+        name: String(att.name || "").trim(),
+        role: String(att.role || "").trim(),
+        status: "invited",
+      }))
+      .filter((s) => s.name);
+
+    const agenda = (Array.isArray(ev.agenda) ? ev.agenda : [])
+      .slice(0, 10)
+      .map((text) => ({
+        id: crypto.randomUUID(),
+        text: String(text || "").trim(),
+        note: "",
+        done: false,
+      }))
+      .filter((a) => a.text);
+
+    const cfg = zm.safeRead ? zm.safeRead("zminutes-ai-settings-v1") : {};
+    const id = crypto.randomUUID();
+    const meeting = model.normalize("meetings", {
+      id,
+      projectId,
+      title: ev.title || "Calendar Meeting",
+      date: ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""),
+      location: ev.joinUrl || ev.location || "",
+      cloudAudioAllowed: !!cfg.cloudAudio,
+      stakeholders,
+      agenda,
     });
-    if (matchedProj) {
-      matchedProj.click();
-      await new Promise((r) => setTimeout(r, 80));
-    }
 
-    const newBtn = $("newMeetingBtn") || $("heroNewBtn");
-    if (newBtn) {
-      newBtn.click();
-      await new Promise((r) => setTimeout(r, 80));
-    }
-    const dialog = $("newMeetingDialog");
-    const newTitle = $("newTitle");
-    const newDate = $("newDate");
-    const newForm = $("newMeetingForm");
-    if (newTitle && newForm && (dialog?.open || !$("titleInput")?.offsetParent)) {
-      newTitle.value = ev.title || "Calendar Meeting";
-      if (newDate && (ev.datetimeLocal || ev.date)) {
-        newDate.value = ev.datetimeLocal || `${ev.date}T09:00`;
-      }
-      if (newForm.requestSubmit) newForm.requestSubmit();
-      else newForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 180));
-    }
-
-    const setField = (id, val) => {
-      const el = $(id);
-      if (el && val) {
-        el.value = val;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    };
-    setField("titleInput", ev.title);
-    setField("dateInput", ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""));
-    setField("locationInput", ev.joinUrl || ev.location || "");
-
-    const sForm = $("stakeholderForm");
-    const sName = $("stakeholderName");
-    const sRole = $("stakeholderRole");
-    if (Array.isArray(ev.attendees) && sForm && sName) {
-      for (const att of ev.attendees.slice(0, 15)) {
-        sName.value = att.name;
-        if (sRole) sRole.value = att.role || "";
-        sForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-      }
-    }
-
-    const aForm = $("agendaForm");
-    const aInput = $("agendaInput");
-    if (Array.isArray(ev.agenda) && aForm && aInput) {
-      for (const item of ev.agenda.slice(0, 10)) {
-        aInput.value = item;
-        aForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-      }
-    }
+    await zm.save("meetings", meeting);
+    await zm.open(id, "note");
 
     A.notice(
-      `Loaded "${ev.title}" (${ev.attendees?.length || 0} people, ${ev.agenda?.length || 0} agenda items).`,
+      `Loaded "${meeting.title}" (${stakeholders.length} people, ${agenda.length} agenda items).`,
     );
   }
 
@@ -950,6 +917,7 @@
   }
 
   function bootCalendarModule() {
+    preloadGoogleGis();
     watchViewsAndMount();
     renderCalendarWidget();
     injectEditorFollowUpMenu();
