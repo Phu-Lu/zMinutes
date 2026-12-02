@@ -11,7 +11,7 @@
   let isRenderingWidget = false;
 
   function loadCachedEvents() {
-    const raw = A.safeRead(CAL_CACHE_KEY, []);
+    const raw = (()=>{try{return JSON.parse(localStorage.getItem(CAL_CACHE_KEY))||[]}catch{return []}})();
     return Array.isArray(raw) ? raw : [];
   }
   function saveCachedEvents(list) {
@@ -28,7 +28,7 @@
     } catch {}
   }
   function loadNotifiedMap() {
-    const raw = A.safeRead(CAL_NOTIFIED_KEY, {});
+    const raw = (()=>{try{return JSON.parse(localStorage.getItem(CAL_NOTIFIED_KEY))||{}}catch{return {}}})();
     return raw && typeof raw === "object" ? raw : {};
   }
   function markNotified(key) {
@@ -545,26 +545,7 @@
   }
 
   // ---- Mount Calendar Widget directly into #appHomeView ----
-  function ensureCalendarWidget() {
-    const home = $("appHomeView");
-    if (!home) return null;
-    let widget = $("zmCalendarWidget");
-    if (!widget || !home.contains(widget)) {
-      widget = document.createElement("section");
-      widget.id = "zmCalendarWidget";
-      widget.className = "card zm-cal-widget";
-      // Place right after the 4 stats cards or header inside #appHomeView
-      const firstGrid = home.querySelector(".home-stats, .stats-grid, .overview-stats, .home-grid");
-      if (firstGrid) {
-        firstGrid.before(widget);
-      } else if (home.firstElementChild) {
-        home.firstElementChild.after(widget);
-      } else {
-        home.append(widget);
-      }
-    }
-    return widget;
-  }
+  function ensureCalendarWidget() { const home = document.getElementById("appHomeView") || document.querySelector(".view:not(.hidden)"); if (!home) return null; let widget = document.getElementById("zmCalendarWidget"); if (!widget || !home.contains(widget)) { widget = document.createElement("section"); widget.id = "zmCalendarWidget"; widget.className = "card zm-cal-widget"; const children = [...home.children]; if (children.length >= 2) children[1].after(widget); else home.append(widget); } return widget; }
 
   function renderCalendarWidget() {
     if (isRenderingWidget) return;
@@ -750,5 +731,6 @@
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
   }, 400);
+  setInterval(() => { const h = document.getElementById("appHomeView"); if (h && !h.classList.contains("hidden") && !document.getElementById("zmCalendarWidget")) renderCalendarWidget(); }, 600);
   setInterval(checkUpcomingReminders, 30000);
 })();
