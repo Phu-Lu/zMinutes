@@ -593,7 +593,7 @@
     A.notice("Meeting reminders enabled (10m & 1m before start).");
   }
 
-  // ---- Mount Calendar Widget into #appHomeView ----
+  // ---- Mount Calendar Widget above #appHomeView ----
   function ensureCalendarWidget() {
     if (!document.getElementById("zmCalSelfStyles")) {
       const st = document.createElement("style");
@@ -604,32 +604,14 @@
     }
     const home = document.getElementById("appHomeView");
     if (!home) return null;
-    const root =
-      home.children.length === 1 && home.firstElementChild.children.length >= 2
-        ? home.firstElementChild
-        : home;
     let widget = document.getElementById("zmCalendarWidget");
-    if (!widget || !root.contains(widget)) {
-      if (widget) widget.remove();
+    if (!widget) {
       widget = document.createElement("section");
       widget.id = "zmCalendarWidget";
       widget.className = "card zm-cal-widget";
-      const heading = [...root.querySelectorAll("h2, h3, strong")].find((el) =>
-        /Tasks to follow up|Upcoming meetings/i.test(el.textContent || ""),
-      );
-      if (heading) {
-        let topRow = heading;
-        while (topRow && topRow.parentElement && topRow.parentElement !== root) {
-          topRow = topRow.parentElement;
-        }
-        if (topRow && topRow.parentElement === root) topRow.before(widget);
-        else root.append(widget);
-      } else if (root.children.length >= 2) {
-        root.children[1].after(widget);
-      } else {
-        root.append(widget);
-      }
     }
+    if (widget.nextElementSibling !== home) home.before(widget);
+    widget.style.display = home.classList.contains("hidden") ? "none" : "";
     return widget;
   }
 
@@ -821,15 +803,8 @@
     checkUpcomingReminders();
   }, 400);
   setInterval(() => {
-    const h = document.getElementById("appHomeView");
-    if (
-      h &&
-      !h.classList.contains("hidden") &&
-      (!document.getElementById("zmCalendarWidget") ||
-        !h.contains(document.getElementById("zmCalendarWidget")))
-    ) {
-      renderCalendarWidget();
-    }
+    const w = ensureCalendarWidget();
+    if (w && !w.firstChild) renderCalendarWidget();
   }, 500);
   setInterval(checkUpcomingReminders, 30000);
 })();
