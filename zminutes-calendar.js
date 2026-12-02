@@ -41,6 +41,22 @@
   const CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
 
   let isRenderingWidget = false;
+  let showAllEvents = false;
+
+  const ICONS = {
+    calendar:
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    bell:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    bellOff:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+    upload:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    sync:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+    video:
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+  };
 
   function loadCachedEvents() {
     try {
@@ -353,7 +369,7 @@
 
     if (!window.google?.accounts?.oauth2) {
       preloadGoogleGis();
-      throw new Error("Đang tải Google Sign-In, bấm Sync Google Calendar lại sau 1 giây.");
+      throw new Error("Đang tải Google Sign-In, bấm Sync lại sau 1 giây.");
     }
 
     return new Promise((resolve, reject) => {
@@ -545,7 +561,29 @@
     );
   }
 
-  // ---- Countdown Badges & Reminders ----
+  // ---- Smart Date & Status Formatting ----
+  function formatSmartDate(dateStr) {
+    if (!dateStr) return "";
+    const parts = String(dateStr).split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+    const target = new Date(parts[0], parts[1] - 1, parts[2]);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((target - today) / 86400000);
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Tomorrow";
+    if (diffDays === -1) return "Yesterday";
+    return target.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+
+  function isUrgentEvent(ev) {
+    if (!ev.iso) return false;
+    const startMs = new Date(ev.iso).getTime();
+    if (Number.isNaN(startMs)) return false;
+    const diffMin = Math.round((startMs - Date.now()) / 60000);
+    return diffMin <= 15 && diffMin >= -60;
+  }
+
   function getCountdownBadge(ev) {
     if (!ev.iso) return "";
     const startMs = new Date(ev.iso).getTime();
@@ -553,15 +591,15 @@
     const diffMin = Math.round((startMs - Date.now()) / 60000);
     if (diffMin < -60) return '<span class="zm-cal-badge past">Ended</span>';
     if (diffMin <= 0 && diffMin >= -60) {
-      return '<span class="zm-cal-badge live">🟢 Live now</span>';
+      return '<span class="zm-cal-badge live"><span class="zm-live-dot"></span>Live now</span>';
     }
     if (diffMin <= 15) {
-      return `<span class="zm-cal-badge soon">🔴 In ${diffMin}m</span>`;
+      return `<span class="zm-cal-badge soon">In ${diffMin}m</span>`;
     }
     if (diffMin <= 180) {
       const h = Math.floor(diffMin / 60);
       const m = diffMin % 60;
-      return `<span class="zm-cal-badge upcoming">⏳ In ${h ? h + "h " : ""}${m}m</span>`;
+      return `<span class="zm-cal-badge upcoming">In ${h ? h + "h " : ""}${m}m</span>`;
     }
     return "";
   }
@@ -574,13 +612,13 @@
       banner.className = "zm-cal-reminder-banner";
       document.body.append(banner);
     }
-    const label = diffMin <= 1 ? "Starting now!" : `Starting in ${diffMin} min`;
+    const label = diffMin <= 1 ? "Starting now" : `Starting in ${diffMin} min`;
     const joinInfo = ev.joinUrl
       ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
       : detectJoinInfo(ev.context, ev.location || "", "");
     banner.innerHTML =
-      `<div class="zm-rem-text"><strong>🔔 ${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · 👥 ${ev.attendees?.length || 0} attendees</span></div>` +
-      `<div class="zm-rem-actions">${joinInfo.url ? `<button type="button" class="secondary zm-rem-join" id="zmRemJoinStartBtn">📹 ${e(joinInfo.label)} & Note</button>` : ""}<button type="button" class="primary" id="zmRemStartBtn">Start Note →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
+      `<div class="zm-rem-text"><strong>${e(label)}: ${e(ev.title)}</strong><span>${e(ev.time || "")} · ${ev.attendees?.length || 0} attendees</span></div>` +
+      `<div class="zm-rem-actions">${joinInfo.url ? `<button type="button" class="secondary zm-rem-join" id="zmRemJoinStartBtn">${ICONS.video} ${e(joinInfo.label)} & Note</button>` : ""}<button type="button" class="primary" id="zmRemStartBtn">Start Note →</button><button type="button" class="link-btn" id="zmRemDismissBtn">Dismiss</button></div>`;
     banner.hidden = false;
     if ($("zmRemJoinStartBtn")) {
       $("zmRemJoinStartBtn").onclick = () => {
@@ -609,8 +647,8 @@
       try {
         const n = new Notification(
           diffMin <= 1
-            ? `🟢 Meeting starting now: ${ev.title}`
-            : `⏰ Meeting in ${diffMin} min: ${ev.title}`,
+            ? `Meeting starting now: ${ev.title}`
+            : `Meeting in ${diffMin} min: ${ev.title}`,
           {
             body: `Click to open zMinutes and start your meeting notes (${ev.attendees?.length || 0} attendees).`,
             tag: key,
@@ -672,57 +710,111 @@
     return true;
   }
 
-  // ---- Mount Calendar Widget above #appHomeView ----
+  // ---- Mount Calendar Widget below KPI cards inside #appHomeView ----
   function ensureCalendarWidget() {
     if (!document.getElementById("zmCalSelfStyles")) {
       const st = document.createElement("style");
       st.id = "zmCalSelfStyles";
       st.textContent = [
-        ".zm-cal-widget{width:min(100%,var(--content-max,1120px));box-sizing:border-box;margin:16px auto;padding:18px 22px;border-radius:16px;background:#fff;border:1px solid rgba(115,96,242,0.18);box-shadow:0 6px 20px rgba(15,23,42,0.04)}",
-        ".zm-cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}",
-        ".zm-cal-head h2{margin:0;font-size:18px;font-weight:750;color:#0f172a}",
-        ".zm-cal-sub{margin:4px 0 0;font-size:13px;color:#64748b}",
-        ".zm-cal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".zm-cal-ics-btn{cursor:pointer;display:inline-flex;align-items:center}",
-        ".zm-cal-grid{display:grid;gap:10px;margin-top:10px}",
-        ".zm-cal-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;flex-wrap:wrap}",
-        ".zm-cal-card-main{display:grid;gap:4px;min-width:0}",
-        ".zm-cal-card-main small{color:#64748b}",
-        ".zm-cal-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".zm-cal-card-btns{display:flex;align-items:center;gap:8px;flex-shrink:0}",
-        ".zm-cal-join-btn{text-decoration:none;display:inline-flex;align-items:center}",
-        ".zm-cal-empty{margin:4px 0 0;font-size:13.5px;color:#64748b}",
-        ".zm-cal-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:#eef2ff;color:#4f46e5}",
+        /* Clean Topbar Polish */
+        ".app .topbar{height:52px!important;padding:0 4px!important;background:transparent!important;border-bottom:1px solid rgba(15,23,42,0.06);margin-bottom:8px}",
+        ".shell.zm-is-home .topbar #crumbs,.shell.zm-is-home .topbar #newMeetingBtn,.shell:has(#appHomeView:not(.hidden)) .topbar #crumbs,.shell:has(#appHomeView:not(.hidden)) .topbar #newMeetingBtn{display:none!important}",
+        ".topbar .crumbs{font-size:13px;color:#64748b}",
+        ".topbar .top-actions{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:auto}",
+        ".topbar #syncBtn{height:32px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:#475569;display:inline-flex;align-items:center;gap:6px}",
+        ".topbar #syncBtn:hover{background:rgba(15,23,42,0.05);color:#0f172a}",
+        ".topbar #syncTopStatus:not([hidden]){display:inline-flex!important;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:600;letter-spacing:0}",
+        ".topbar #syncTopStatus:not([hidden])::before{content:'';width:6px;height:6px;border-radius:50%;background:#f59e0b}",
+        ".topbar #newMeetingBtn{height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;box-shadow:none;display:inline-flex;align-items:center;gap:5px}",
+        ".topbar .top-more>summary{list-style:none;width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#475569;cursor:pointer}",
+        ".topbar .top-more>summary:hover{background:rgba(15,23,42,0.05);color:#0f172a}",
+
+        /* Sleek Linear/Notion Agenda Widget */
+        "#zmCalendarWidget.zm-cal-widget{width:100%;box-sizing:border-box;margin:20px 0 24px;padding:0;border-radius:14px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,0.03);overflow:hidden}",
+        "#zmCalendarWidget .zm-cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#fafbfc;border-bottom:1px solid #e2e8f0}",
+        "#zmCalendarWidget .zm-cal-title-wrap{display:inline-flex;align-items:center;gap:8px;color:#0f172a}",
+        "#zmCalendarWidget .zm-cal-title-wrap svg{color:#64748b;flex-shrink:0}",
+        "#zmCalendarWidget .zm-cal-head h2{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-0.01em;color:#0f172a}",
+        "#zmCalendarWidget .zm-cal-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:11.5px;font-weight:700}",
+        "#zmCalendarWidget .zm-cal-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}",
+        "#zmCalendarWidget .zm-cal-tool-btn{height:30px;padding:0 10px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .15s,border-color .15s}",
+        "#zmCalendarWidget .zm-cal-tool-btn:hover{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}",
+        "#zmCalendarWidget .zm-cal-tool-btn.is-alert-on{color:#15803d;background:#f0fdf4;border-color:#bbf7d0}",
+        "#zmCalendarWidget .zm-cal-clear-btn{height:30px;padding:0 8px;font-size:12px;color:#64748b}",
+        "#zmCalendarWidget .zm-cal-clear-btn:hover{color:#dc2626}",
+
+        /* Single-Row Agenda List */
+        "#zmCalendarWidget .zm-cal-list{display:flex;flex-direction:column}",
+        "#zmCalendarWidget .zm-cal-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 16px;border-bottom:1px solid #f1f5f9;transition:background .12s;flex-wrap:wrap}",
+        "#zmCalendarWidget .zm-cal-row:last-child{border-bottom:none}",
+        "#zmCalendarWidget .zm-cal-row:hover{background:#f8fafc}",
+        "#zmCalendarWidget .zm-cal-row.is-urgent{background:#fafaff}",
+        "#zmCalendarWidget .zm-cal-row-left{display:flex;align-items:center;gap:14px;min-width:0;flex:1;flex-wrap:wrap}",
+        "#zmCalendarWidget .zm-cal-when{min-width:136px;font-size:12.5px;font-weight:600;color:#475569;font-variant-numeric:tabular-nums;white-space:nowrap}",
+        "#zmCalendarWidget .zm-cal-when.is-today{color:#4f46e5}",
+        "#zmCalendarWidget .zm-cal-info{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}",
+        "#zmCalendarWidget .zm-cal-ev-title{font-size:13.5px;font-weight:650;color:#0f172a}",
+        "#zmCalendarWidget .zm-cal-meta{font-size:12px;color:#94a3b8;white-space:nowrap}",
+        "#zmCalendarWidget .zm-cal-row-btns{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}",
+        "#zmCalendarWidget .zm-cal-join-btn{height:30px;padding:0 10px;border-radius:8px;background:#eef2ff;color:#4f46e5;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px}",
+        "#zmCalendarWidget .zm-cal-join-btn:hover{background:#e0e7ff}",
+        "#zmCalendarWidget .zm-cal-start{height:30px;padding:0 11px;border-radius:8px;font-size:12px;font-weight:600;box-shadow:none}",
+        "#zmCalendarWidget .zm-cal-remove{width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;opacity:0.35;text-decoration:none;font-size:16px;line-height:1;transition:opacity .15s,background .15s,color .15s}",
+        "#zmCalendarWidget .zm-cal-row:hover .zm-cal-remove{opacity:1}",
+        "#zmCalendarWidget .zm-cal-remove:hover{background:#fee2e2;color:#dc2626}",
+        "#zmCalendarWidget .zm-cal-more-bar{padding:8px 16px;background:#fafbfc;border-top:1px solid #f1f5f9;text-align:center}",
+        "#zmCalendarWidget .zm-cal-more-btn{font-size:12px;font-weight:600;color:#4f46e5;background:none;border:0;cursor:pointer;padding:2px 8px}",
+        "#zmCalendarWidget .zm-cal-more-btn:hover{text-decoration:underline}",
+        "#zmCalendarWidget .zm-cal-empty{margin:0;padding:16px;font-size:13px;color:#64748b}",
+
+        /* Status Badges */
+        ".zm-cal-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#eef2ff;color:#4f46e5}",
         ".zm-cal-badge.live{background:#dcfce7;color:#15803d}",
+        ".zm-live-dot{width:6px;height:6px;border-radius:50%;background:#16a34a;display:inline-block}",
         ".zm-cal-badge.soon{background:#fee2e2;color:#b91c1c}",
         ".zm-cal-badge.upcoming{background:#fef3c7;color:#b45309}",
         ".zm-cal-badge.past{background:#f1f5f9;color:#64748b}",
-        ".zm-cal-reminder-banner{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:440px;padding:14px 16px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 14px 34px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px}",
+
+        /* Bottom-Right Reminder Toast */
+        ".zm-cal-reminder-banner{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:420px;padding:14px 16px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 14px 34px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px}",
         ".zm-cal-reminder-banner[hidden]{display:none}",
         ".zm-rem-text{display:grid;gap:3px;font-size:13.5px}",
-        ".zm-rem-text span{font-size:12.5px;color:#cbd5e1}",
+        ".zm-rem-text span{font-size:12px;color:#94a3b8}",
         ".zm-rem-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".zm-rem-join{display:inline-flex;align-items:center;gap:5px}",
       ].join("");
       document.head.append(st);
     }
 
     const home = document.getElementById("appHomeView");
+    const shell = document.querySelector("main.shell");
+    const visible = isViewVisible(home);
+    if (shell) shell.classList.toggle("zm-is-home", visible);
     if (!home) return null;
 
     let widget = document.getElementById("zmCalendarWidget");
     if (!widget) {
       widget = document.createElement("section");
       widget.id = "zmCalendarWidget";
-      widget.className = "card zm-cal-widget";
+      widget.className = "zm-cal-widget";
     }
 
-    if (widget.nextElementSibling !== home) {
-      home.before(widget);
+    // Đặt ngay dưới hàng 4 thẻ KPI trong #appHomeView
+    const kpiRow =
+      home.children[1] && home.children[1].id !== "zmCalendarWidget"
+        ? home.children[1]
+        : home.children[0] && home.children[0].id !== "zmCalendarWidget"
+          ? home.children[0]
+          : null;
+
+    if (kpiRow) {
+      if (kpiRow.nextElementSibling !== widget) {
+        kpiRow.after(widget);
+      }
+    } else if (widget.parentElement !== home) {
+      home.append(widget);
     }
 
-    const visible = isViewVisible(home);
-    widget.hidden = !visible;
-    widget.style.display = visible ? "" : "none";
     return widget;
   }
 
@@ -732,20 +824,49 @@
     try {
       const widget = ensureCalendarWidget();
       if (!widget) return;
-      const events = loadCachedEvents();
+      const allEvents = loadCachedEvents();
+      const visibleEvents = showAllEvents ? allEvents : allEvents.slice(0, 4);
       const isAlertOn = alertsEnabled();
+
       widget.innerHTML =
-        `<div class="zm-cal-head"><div><h2>📅 Calendar & Meeting Invites</h2><p class="zm-cal-sub">Import an Outlook/Teams <code>.ics</code> invite or sync upcoming Google Calendar events with 1-click Join & Note.</p></div><div class="zm-cal-actions"><button id="zmCalAlertBtn" type="button" class="secondary ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders with sound & desktop notifications">${isAlertOn ? "🔔 Alerts: On" : "🔕 Alerts: Off"}</button><label class="secondary zm-cal-ics-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">📥 Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label><button id="zmCalSyncBtn" type="button" class="secondary" title="Sync upcoming meetings from Google Calendar">🔄 Sync Google Calendar</button>${events.length ? `<button id="zmCalClearBtn" type="button" class="link-btn" title="Clear imported list">Clear</button>` : ""}</div></div>` +
-        (events.length
-          ? `<div class="zm-cal-grid">${events
+        `<div class="zm-cal-head">` +
+        `<div class="zm-cal-title-wrap">${ICONS.calendar}<h2>Upcoming schedule</h2>${allEvents.length ? `<span class="zm-cal-count">${allEvents.length}</span>` : ""}</div>` +
+        `<div class="zm-cal-actions">` +
+        `<button id="zmCalAlertBtn" type="button" class="zm-cal-tool-btn ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders">${isAlertOn ? ICONS.bell + " Alerts on" : ICONS.bellOff + " Alerts off"}</button>` +
+        `<label class="zm-cal-tool-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">${ICONS.upload} Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label>` +
+        `<button id="zmCalSyncBtn" type="button" class="zm-cal-tool-btn" title="Sync upcoming meetings from Google Calendar">${ICONS.sync} Sync</button>` +
+        `${allEvents.length ? `<button id="zmCalClearBtn" type="button" class="link-btn zm-cal-clear-btn" title="Clear schedule list">Clear</button>` : ""}` +
+        `</div></div>` +
+        (allEvents.length
+          ? `<div class="zm-cal-list">${visibleEvents
               .map((ev, idx) => {
                 const joinInfo = ev.joinUrl
                   ? { url: ev.joinUrl, label: ev.joinLabel || "Join Call" }
                   : detectJoinInfo(ev.context, ev.location || "", "");
-                return `<article class="zm-cal-card"><div class="zm-cal-card-main"><div class="zm-cal-title-row"><strong>${e(ev.title)}</strong>${getCountdownBadge(ev)}</div><small>${e(ev.date)}${ev.time ? " · " + e(ev.time) : ""} · 👥 ${ev.attendees?.length || 0} · 📋 ${ev.agenda?.length || 0} agenda</small></div><div class="zm-cal-card-btns">${joinInfo.url ? `<a class="secondary zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener" title="Open ${e(joinInfo.label)} in a new tab">📹 ${e(joinInfo.label)}</a>` : ""}<button type="button" class="primary zm-cal-start" data-cal-idx="${idx}">Start Note →</button><button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button></div></article>`;
+                const smartDate = formatSmartDate(ev.date);
+                const urgent = isUrgentEvent(ev);
+                const metaParts = [
+                  `${ev.attendees?.length || 0} people`,
+                  `${ev.agenda?.length || 0} agenda`,
+                ];
+                return (
+                  `<div class="zm-cal-row ${urgent ? "is-urgent" : ""}">` +
+                  `<div class="zm-cal-row-left">` +
+                  `<span class="zm-cal-when ${smartDate === "Today" ? "is-today" : ""}">${e(smartDate)}${ev.time ? " · " + e(ev.time) : ""}</span>` +
+                  `<div class="zm-cal-info"><span class="zm-cal-ev-title">${e(ev.title)}</span>${getCountdownBadge(ev)}<span class="zm-cal-meta">${e(metaParts.join(" · "))}</span></div>` +
+                  `</div>` +
+                  `<div class="zm-cal-row-btns">` +
+                  `${joinInfo.url ? `<a class="zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener">${ICONS.video} ${e(joinInfo.label)}</a>` : ""}` +
+                  `<button type="button" class="${urgent ? "primary" : "secondary"} zm-cal-start" data-cal-idx="${idx}">Start Note →</button>` +
+                  `<button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button>` +
+                  `</div></div>`
+                );
               })
-              .join("")}</div>`
-          : `<p class="zm-cal-empty">No calendar invites queued. Drop an <code>.ics</code> file from Outlook/Teams or click <strong>Sync Google Calendar</strong>.</p>`);
+              .join("")}</div>` +
+            (allEvents.length > 4
+              ? `<div class="zm-cal-more-bar"><button type="button" id="zmCalExpandBtn" class="zm-cal-more-btn">${showAllEvents ? "Show less" : `Show all ${allEvents.length} events`}</button></div>`
+              : "")
+          : `<p class="zm-cal-empty">No upcoming invites queued. Import an <code>.ics</code> file or click <strong>Sync</strong> to pull from Google Calendar.</p>`);
 
       const alertBtn = $("zmCalAlertBtn");
       if (alertBtn) alertBtn.onclick = () => A.run(toggleAlertsPermission);
@@ -780,7 +901,16 @@
       const clearBtn = $("zmCalClearBtn");
       if (clearBtn) {
         clearBtn.onclick = () => {
+          showAllEvents = false;
           saveCachedEvents([]);
+          renderCalendarWidget();
+        };
+      }
+
+      const expandBtn = $("zmCalExpandBtn");
+      if (expandBtn) {
+        expandBtn.onclick = () => {
+          showAllEvents = !showAllEvents;
           renderCalendarWidget();
         };
       }
@@ -861,7 +991,7 @@
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
     menu.className = "mini-menu menu-up";
-    menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">📅 Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">📅 Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">📧 Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">📥 Download Follow-up .ics</button></div>`;
+    menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">Download Follow-up .ics</button></div>`;
     exportRow.append(menu);
 
     $("zmCalOutGoogle").onclick = () => {
@@ -896,10 +1026,15 @@
     if (home && !home.dataset.calAttrWatched) {
       home.dataset.calAttrWatched = "1";
       const attrObs = new MutationObserver(() => {
+        if (isRenderingWidget) return;
         const w = ensureCalendarWidget();
         if (w && !w.firstChild) renderCalendarWidget();
       });
-      attrObs.observe(home, { attributes: true, attributeFilter: ["class", "hidden", "style"] });
+      attrObs.observe(home, {
+        attributes: true,
+        attributeFilter: ["class", "hidden", "style"],
+        childList: true,
+      });
     }
 
     const shell = document.querySelector("main.shell");
