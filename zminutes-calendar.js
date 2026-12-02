@@ -476,7 +476,7 @@
 
   // ---- Home Screen Calendar Widget ----
   function ensureCalendarWidget() {
-    const home = $("homeView");
+    const home = $("homeDashboard") || $("homeView") || document.querySelector("#homeStats")?.parentElement || document.querySelector("#homeMeetings")?.closest("section");
     if (!home) return null;
     let widget = $("zmCalendarWidget");
     if (!widget) {
@@ -484,7 +484,7 @@
       widget.id = "zmCalendarWidget";
       widget.className = "card zm-cal-widget";
       const intro = home.querySelector(".panel-intro");
-      if (intro) intro.after(widget);
+      const stats = $("homeStats") || home.querySelector(".home-stats, .stats-grid"); if (stats) stats.after(widget); else if (intro) intro.after(widget);
       else home.prepend(widget);
     }
     return widget;
