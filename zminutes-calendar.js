@@ -642,6 +642,7 @@
     };
   }
 
+  const origRenderHome = A.renderHome; if (typeof origRenderHome === "function") { A.renderHome = async function(...args) { const res = await origRenderHome.apply(this, args); renderCalendarWidget(); return res; }; } $("appHomeNav")?.addEventListener("click", () => setTimeout(renderCalendarWidget, 60));
   window.addEventListener("zminutes:ready", () => {
     renderCalendarWidget();
     injectEditorFollowUpMenu();
