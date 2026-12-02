@@ -36,6 +36,7 @@
 
   const CAL_CACHE_KEY = "zminutes-calendar-events-v1";
   const CAL_TOKEN_KEY = "zminutes-gcal-token-v1";
+  const CAL_TOKEN_EXP_KEY = "zminutes-gcal-token-exp-v1";
   const CAL_ALERTS_KEY = "zminutes-cal-alerts-v1";
   const CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
 
@@ -52,7 +53,10 @@
 
   function saveCachedEvents(list) {
     try {
-      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify((list || []).slice(0, 50)));
+      const sorted = [...(list || [])].sort((a, b) =>
+        String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
+      );
+      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(sorted.slice(0, 50)));
     } catch {}
   }
 
@@ -143,8 +147,27 @@
     return String(raw || "").replace(/\r?\n[ \t]/g, "");
   }
 
-  function decodeIcsText(str) {
-    return String(str || "")
+  function decodeQuotedPrintable(str) {
+    try {
+      const cleaned = str.replace(/=\r?\n/g, "");
+      const bytes = [];
+      for (let i = 0; i < cleaned.length; i++) {
+        if (cleaned[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+          bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+          i += 2;
+        } else {
+          bytes.push(cleaned.charCodeAt(i));
+        }
+      }
+      return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+    } catch {
+      return str;
+    }
+  }
+
+  function decodeIcsText(str, isQuotedPrintable = false) {
+    const base = isQuotedPrintable ? decodeQuotedPrintable(str) : String(str || "");
+    return base
       .replace(/\\n/gi, "\n")
       .replace(/\\,/g, ",")
       .replace(/\\;/g, ";")
@@ -221,13 +244,14 @@
       let organizer = "";
       const attendees = [];
       for (const line of lines) {
+        const isQP = /ENCODING=QUOTED-PRINTABLE/i.test(line.split(":")[0] || "");
         if (/^UID[;:]/i.test(line)) uid = line.replace(/^UID[^:]*:/i, "").trim();
         else if (/^SUMMARY[;:]/i.test(line))
-          title = decodeIcsText(line.replace(/^SUMMARY[^:]*:/i, ""));
+          title = decodeIcsText(line.replace(/^SUMMARY[^:]*:/i, ""), isQP);
         else if (/^DESCRIPTION[;:]/i.test(line))
-          desc = decodeIcsText(line.replace(/^DESCRIPTION[^:]*:/i, ""));
+          desc = decodeIcsText(line.replace(/^DESCRIPTION[^:]*:/i, ""), isQP);
         else if (/^LOCATION[;:]/i.test(line))
-          location = decodeIcsText(line.replace(/^LOCATION[^:]*:/i, ""));
+          location = decodeIcsText(line.replace(/^LOCATION[^:]*:/i, ""), isQP);
         else if (/^DTSTART[;:]/i.test(line)) dtStartRaw = line;
         else if (/^ORGANIZER[;:]/i.test(line)) {
           const cn = line.match(/CN=([^;:]+)/i)?.[1]?.replace(/^"|"$/g, "") || "";
@@ -277,7 +301,7 @@
   // ---- Google Calendar API Sync ----
   function findGoogleClientId() {
     const fromInput = $("driveClientId")?.value?.trim() || $("googleClientId")?.value?.trim();
-    if (fromInput) return fromInput;
+    if (fromInput && fromInput.includes(".apps.googleusercontent.com")) return fromInput;
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -289,42 +313,106 @@
     return "";
   }
 
-  async function requestGoogleCalendarToken() {
+  function getCachedGoogleToken() {
+    try {
+      const token = sessionStorage.getItem(CAL_TOKEN_KEY) || "";
+      const exp = Number(sessionStorage.getItem(CAL_TOKEN_EXP_KEY) || "0");
+      if (token && Date.now() < exp - 30000) return token;
+    } catch {}
+    return "";
+  }
+
+  function clearCachedGoogleToken() {
+    try {
+      sessionStorage.removeItem(CAL_TOKEN_KEY);
+      sessionStorage.removeItem(CAL_TOKEN_EXP_KEY);
+    } catch {}
+  }
+
+  async function requestGoogleCalendarToken(forceConsent = false) {
+    if (!forceConsent) {
+      const cached = getCachedGoogleToken();
+      if (cached) return cached;
+    }
+
     const clientId = findGoogleClientId();
     if (!clientId) {
       throw new Error(
-        "Add your Google OAuth Web Client ID in Settings -> Device & sync first, or use 'Import .ics'.",
+        "Chưa có Google OAuth Client ID. Vào Settings → Device & sync để nhập Client ID trước, hoặc dùng nút 'Import .ics'.",
       );
     }
+
     if (!window.google?.accounts?.oauth2) {
       await new Promise((resolve, reject) => {
+        const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+        if (existing) {
+          existing.addEventListener("load", resolve, { once: true });
+          existing.addEventListener("error", () => reject(new Error("Could not load Google Sign-In script.")), { once: true });
+          return;
+        }
         const s = document.createElement("script");
         s.src = "https://accounts.google.com/gsi/client";
+        s.async = true;
         s.onload = resolve;
         s.onerror = () => reject(new Error("Could not load Google Sign-In script."));
         document.head.append(s);
       });
     }
-    return new Promise((resolve, reject) => {
-      const client = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: "https://www.googleapis.com/auth/calendar.readonly",
-        callback: (resp) => {
-          if (resp?.error) return reject(new Error("Google Calendar auth failed: " + resp.error));
-          if (resp?.access_token) {
-            try {
-              sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
-            } catch {}
-            resolve(resp.access_token);
-          } else reject(new Error("No access token received."));
-        },
+
+    const runTokenRequest = (promptMode) =>
+      new Promise((resolve, reject) => {
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: "https://www.googleapis.com/auth/calendar.readonly",
+          callback: (resp) => {
+            if (resp?.error) {
+              const err = new Error("Google Calendar auth failed: " + resp.error);
+              err.oauthCode = resp.error;
+              return reject(err);
+            }
+            if (resp?.access_token) {
+              try {
+                const expiresInSec = Number(resp.expires_in || 3500);
+                sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
+                sessionStorage.setItem(CAL_TOKEN_EXP_KEY, String(Date.now() + expiresInSec * 1000));
+              } catch {}
+              resolve(resp.access_token);
+            } else {
+              reject(new Error("No access token received from Google."));
+            }
+          },
+          error_callback: (err) => {
+            reject(
+              new Error(
+                err?.type === "popup_closed"
+                  ? "Bạn đã đóng cửa sổ đăng nhập Google."
+                  : "Trình duyệt chặn popup Google Sign-In. Hãy cho phép popup và thử lại.",
+              ),
+            );
+          },
+        });
+        client.requestAccessToken({ prompt: promptMode });
       });
-      client.requestAccessToken({ prompt: "" });
-    });
+
+    if (forceConsent) {
+      return runTokenRequest("consent");
+    }
+
+    try {
+      return await runTokenRequest("");
+    } catch (err) {
+      if (
+        err?.oauthCode === "consent_required" ||
+        err?.oauthCode === "interaction_required" ||
+        err?.oauthCode === "login_required"
+      ) {
+        return runTokenRequest("consent");
+      }
+      throw err;
+    }
   }
 
-  async function syncGoogleCalendar() {
-    const token = await requestGoogleCalendarToken();
+  async function fetchCalendarEventsWithToken(token) {
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
     const nextWeek = new Date(now.getTime() + 7 * 86400000).toISOString();
@@ -335,14 +423,30 @@
         timeMax: nextWeek,
         singleEvents: "true",
         orderBy: "startTime",
-        maxResults: "20",
+        maxResults: "25",
       });
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) {
-      throw new Error(
-        `Google Calendar API (${res.status}): Ensure Google Calendar API is enabled in Google Cloud Console.`,
-      );
+    return fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  async function syncGoogleCalendar() {
+    let token = await requestGoogleCalendarToken(false);
+    let res = await fetchCalendarEventsWithToken(token);
+
+    if (res.status === 401) {
+      clearCachedGoogleToken();
+      token = await requestGoogleCalendarToken(true);
+      res = await fetchCalendarEventsWithToken(token);
     }
+
+    if (!res.ok) {
+      if (res.status === 403) {
+        throw new Error(
+          "Google Calendar API (403): Hãy bật 'Google Calendar API' trong Google Cloud Console và thêm email của bạn vào Test Users.",
+        );
+      }
+      throw new Error(`Google Calendar API (${res.status}): Không thể tải danh sách sự kiện.`);
+    }
+
     const data = await res.json();
     const mapped = (data.items || [])
       .filter((item) => item.status !== "cancelled")
@@ -392,6 +496,7 @@
           agenda: extractAgendaLines(desc),
         };
       });
+
     const existingIcs = loadCachedEvents().filter((x) => x.source === "ics");
     const merged = [...mapped, ...existingIcs];
     saveCachedEvents(merged);
@@ -593,25 +698,64 @@
     A.notice("Meeting reminders enabled (10m & 1m before start).");
   }
 
+  function isViewVisible(el) {
+    if (!el) return false;
+    if (el.hidden || el.classList.contains("hidden")) return false;
+    if (el.style.display === "none") return false;
+    return true;
+  }
+
   // ---- Mount Calendar Widget above #appHomeView ----
   function ensureCalendarWidget() {
     if (!document.getElementById("zmCalSelfStyles")) {
       const st = document.createElement("style");
       st.id = "zmCalSelfStyles";
-      st.textContent =
-        ".zm-cal-widget{grid-column:1/-1;width:100%;margin:16px 0;padding:18px 22px;border-radius:16px;background:#fff;border:1px solid rgba(115,96,242,0.18);box-shadow:0 6px 20px rgba(15,23,42,0.04)}.zm-cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}.zm-cal-head h2{margin:0;font-size:18px;font-weight:750;color:#0f172a}.zm-cal-sub{margin:4px 0 0;font-size:13px;color:#64748b}.zm-cal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zm-cal-ics-btn{cursor:pointer;display:inline-flex;align-items:center}.zm-cal-grid{display:grid;gap:10px;margin-top:10px}.zm-cal-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;flex-wrap:wrap}.zm-cal-card-main{display:grid;gap:4px;min-width:0}.zm-cal-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zm-cal-card-btns{display:flex;align-items:center;gap:8px;flex-shrink:0}.zm-cal-empty{margin:4px 0 0;font-size:13.5px;color:#64748b}";
+      st.textContent = [
+        ".zm-cal-widget{width:min(100%,var(--content-max,1120px));box-sizing:border-box;margin:16px auto;padding:18px 22px;border-radius:16px;background:#fff;border:1px solid rgba(115,96,242,0.18);box-shadow:0 6px 20px rgba(15,23,42,0.04)}",
+        ".zm-cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}",
+        ".zm-cal-head h2{margin:0;font-size:18px;font-weight:750;color:#0f172a}",
+        ".zm-cal-sub{margin:4px 0 0;font-size:13px;color:#64748b}",
+        ".zm-cal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".zm-cal-ics-btn{cursor:pointer;display:inline-flex;align-items:center}",
+        ".zm-cal-grid{display:grid;gap:10px;margin-top:10px}",
+        ".zm-cal-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;flex-wrap:wrap}",
+        ".zm-cal-card-main{display:grid;gap:4px;min-width:0}",
+        ".zm-cal-card-main small{color:#64748b}",
+        ".zm-cal-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".zm-cal-card-btns{display:flex;align-items:center;gap:8px;flex-shrink:0}",
+        ".zm-cal-join-btn{text-decoration:none;display:inline-flex;align-items:center}",
+        ".zm-cal-empty{margin:4px 0 0;font-size:13.5px;color:#64748b}",
+        ".zm-cal-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:#eef2ff;color:#4f46e5}",
+        ".zm-cal-badge.live{background:#dcfce7;color:#15803d}",
+        ".zm-cal-badge.soon{background:#fee2e2;color:#b91c1c}",
+        ".zm-cal-badge.upcoming{background:#fef3c7;color:#b45309}",
+        ".zm-cal-badge.past{background:#f1f5f9;color:#64748b}",
+        ".zm-cal-reminder-banner{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:440px;padding:14px 16px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 14px 34px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px}",
+        ".zm-cal-reminder-banner[hidden]{display:none}",
+        ".zm-rem-text{display:grid;gap:3px;font-size:13.5px}",
+        ".zm-rem-text span{font-size:12.5px;color:#cbd5e1}",
+        ".zm-rem-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ].join("");
       document.head.append(st);
     }
+
     const home = document.getElementById("appHomeView");
     if (!home) return null;
+
     let widget = document.getElementById("zmCalendarWidget");
     if (!widget) {
       widget = document.createElement("section");
       widget.id = "zmCalendarWidget";
       widget.className = "card zm-cal-widget";
     }
-    if (widget.nextElementSibling !== home) home.before(widget);
-    widget.style.display = home.classList.contains("hidden") ? "none" : "";
+
+    if (widget.nextElementSibling !== home) {
+      home.before(widget);
+    }
+
+    const visible = isViewVisible(home);
+    widget.hidden = !visible;
+    widget.style.display = visible ? "" : "none";
     return widget;
   }
 
@@ -662,6 +806,7 @@
           }
         };
       }
+
       const syncBtn = $("zmCalSyncBtn");
       if (syncBtn) syncBtn.onclick = () => A.run(syncGoogleCalendar);
 
@@ -672,12 +817,14 @@
           renderCalendarWidget();
         };
       }
+
       widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
         btn.onclick = () => {
           const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
           if (ev) A.run(() => startMeetingFromEvent(ev, false));
         };
       });
+
       widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
         btn.onclick = () => {
           const list = loadCachedEvents();
@@ -746,7 +893,7 @@
     if (!exportRow || $("zmFollowUpMenu")) return;
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
-    menu.className = "mini-menu";
+    menu.className = "mini-menu menu-up";
     menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">📅 Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">📅 Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">📧 Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">📥 Download Follow-up .ics</button></div>`;
     exportRow.append(menu);
 
@@ -777,34 +924,63 @@
     };
   }
 
-  function watchAppHomeView() {
+  function watchViewsAndMount() {
     const home = $("appHomeView");
-    if (!home || home.dataset.calWatched) return;
-    home.dataset.calWatched = "1";
-    const obs = new MutationObserver(() => {
-      if (!isRenderingWidget && !$("zmCalendarWidget")) {
-        renderCalendarWidget();
-      }
-    });
-    obs.observe(home, { childList: true });
+    if (home && !home.dataset.calAttrWatched) {
+      home.dataset.calAttrWatched = "1";
+      const attrObs = new MutationObserver(() => {
+        const w = ensureCalendarWidget();
+        if (w && !w.firstChild) renderCalendarWidget();
+      });
+      attrObs.observe(home, { attributes: true, attributeFilter: ["class", "hidden", "style"] });
+    }
+
+    const shell = document.querySelector("main.shell");
+    if (shell && !shell.dataset.calShellWatched) {
+      shell.dataset.calShellWatched = "1";
+      const shellObs = new MutationObserver(() => {
+        if (!isRenderingWidget) {
+          const w = ensureCalendarWidget();
+          if (w && !w.firstChild) renderCalendarWidget();
+          injectEditorFollowUpMenu();
+        }
+      });
+      shellObs.observe(shell, { childList: true });
+    }
   }
 
-  $("appHomeNav")?.addEventListener("click", () => setTimeout(renderCalendarWidget, 50));
-  window.addEventListener("zminutes:ready", () => {
-    watchAppHomeView();
+  function bootCalendarModule() {
+    watchViewsAndMount();
     renderCalendarWidget();
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
-  });
-  setTimeout(() => {
-    watchAppHomeView();
-    renderCalendarWidget();
-    injectEditorFollowUpMenu();
-    checkUpcomingReminders();
-  }, 400);
+  }
+
+  $("appHomeNav")?.addEventListener("click", () => setTimeout(bootCalendarModule, 50));
+  $("backBtn")?.addEventListener("click", () => setTimeout(bootCalendarModule, 50));
+  window.addEventListener("hashchange", () => setTimeout(bootCalendarModule, 50));
+  window.addEventListener("zminutes:ready", bootCalendarModule);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootCalendarModule, { once: true });
+  } else {
+    bootCalendarModule();
+  }
+
+  setTimeout(bootCalendarModule, 400);
+
+  const bootPoll = setInterval(() => {
+    bootCalendarModule();
+    if (window.ZM?.ready && $("zmCalendarWidget")?.firstChild) {
+      clearInterval(bootPoll);
+    }
+  }, 300);
+
   setInterval(() => {
     const w = ensureCalendarWidget();
     if (w && !w.firstChild) renderCalendarWidget();
-  }, 500);
+    injectEditorFollowUpMenu();
+  }, 1000);
+
   setInterval(checkUpcomingReminders, 30000);
 })();
