@@ -121,17 +121,17 @@
     if (!panel || !box) return;
     panel.hidden = false;
 
-    const lines = [];
-    for (const item of state.entries) {
-      lines.push(item.original);
+    const blocks = state.entries.map((item) => {
+      const parts = [item.original];
       if (item.translation) {
-        lines.push(`→ ${item.translation}`);
+        parts.push(`→ ${item.translation}`);
       } else if (item.translationError) {
-        lines.push(`Translation unavailable: ${item.translationError}`);
+        parts.push(`Translation unavailable: ${item.translationError}`);
       }
-    }
+      return parts.join("\n");
+    });
     box.textContent =
-      lines.join("\n\n") ||
+      blocks.join("\n\n") ||
       (state.stopped
         ? "Live draft ended."
         : "Listening (VAD active · skips silence, cuts on ~0.7s pause)…");
