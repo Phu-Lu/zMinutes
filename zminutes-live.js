@@ -241,7 +241,8 @@
           throw new Error("Transcription service unavailable");
         }
 
-        const raw = await A.ai.transcribePart(blob, cfg);
+        const signal = state.abort?.signal;
+        const raw = await A.ai.transcribePart(blob, cfg, signal);
 
         // Reject late responses if stopped or consent revoked while in flight
         if (state.stopped || state.finished) return;
@@ -271,6 +272,7 @@
             const translated = await A.ai.translateLive(
               state.meetingId,
               entry.original,
+              signal,
             );
             if (!state.stopped && !state.finished && translated) {
               entry.translation = String(translated).trim();
@@ -424,6 +426,7 @@
       segmentId: crypto.randomUUID(),
       createdAt: session.created || Date.now(),
       config,
+      abort: typeof AbortController !== "undefined" ? new AbortController() : null,
       stopped: false,
       finished: false,
       failed: false,
@@ -522,6 +525,9 @@
     const state = handle || active;
     if (!state || state.stopped) return;
     state.stopped = true;
+    try {
+      state.abort?.abort();
+    } catch {}
     state.monoParts = [];
     state.stereoParts = [];
     state.preRoll = [];
