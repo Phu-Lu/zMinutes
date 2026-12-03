@@ -1,4 +1,4 @@
-/* Live draft: sequential chunk transcription via A.ai.transcribePart, RMS VAD + ~0.7s pause chunking (3-5s), Stereo Me/Remote role split, and Settings default toggle. */
+/* Live draft: sequential chunk transcription via A.ai.transcribePart, RMS VAD + ~0.7s pause chunking (3-5s), Stereo Me/Remote role split, docked above Meeting Notes, and Settings default toggle. */
 (() => {
   const A = ZM,
     $ = A.$;
@@ -23,6 +23,7 @@
   const MAX_PENDING_CHUNKS = 3;
 
   let active = null;
+  let originalPanelAnchor = null;
 
   function storageGet(key) {
     try {
@@ -108,6 +109,98 @@
     hostLabel.insertAdjacentElement("afterend", label);
   }
 
+  function injectLivePanelStyles() {
+    if (typeof document === "undefined" || !document.head) return;
+    if ($("zminutes-live-dock-style")) return;
+    const style = document.createElement("style");
+    style.id = "zminutes-live-dock-style";
+    style.textContent = `
+      #liveDraftPanel.live-docked-notes {
+        margin: 10px 0 14px 0;
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(99, 102, 241, 0.24);
+        background: linear-gradient(180deg, rgba(99, 102, 241, 0.045) 0%, rgba(255, 255, 255, 0.96) 100%);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      }
+      #liveDraftPanel.live-docked-notes #liveDraftText {
+        max-height: 165px;
+        overflow-y: auto;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed rgba(148, 163, 184, 0.35);
+        font-size: 13.5px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+      #liveDraftPanel.live-docked-notes #liveDraftStatus {
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function dockLivePanelAboveNotes() {
+    if (typeof document === "undefined" || !document.querySelector) return;
+    const panel = $("liveDraftPanel");
+    if (!panel) return;
+
+    injectLivePanelStyles();
+
+    if (!originalPanelAnchor && panel.parentElement) {
+      originalPanelAnchor = {
+        parent: panel.parentElement,
+        nextSibling: panel.nextSibling,
+      };
+    }
+
+    const noteEditor =
+      $("noteEditor") ||
+      document.querySelector("#noteEditor, .note-editor, [data-panel='notes']");
+    const detailScope =
+      noteEditor?.closest("section, article, .detail-view, .meeting-detail, main") ||
+      document;
+
+    // Locate the Notes / Agenda / People tab bar right above the meeting notes area
+    let tabBar = null;
+    const candidateBars = detailScope.querySelectorAll(
+      "[role='tablist'], .tabs, .tab-bar, .detail-tabs, .subtabs, nav",
+    );
+    for (const bar of candidateBars) {
+      const txt = (bar.textContent || "").trim();
+      if (/\bNotes\b/i.test(txt) && /\bAgenda\b/i.test(txt)) {
+        tabBar = bar;
+        break;
+      }
+    }
+
+    const targetAnchor =
+      tabBar ||
+      noteEditor?.closest(".notes-wrap, .editor-wrap, .tab-panel") ||
+      noteEditor;
+
+    if (
+      targetAnchor &&
+      targetAnchor.parentElement &&
+      targetAnchor.offsetParent !== null
+    ) {
+      if (panel.nextElementSibling !== targetAnchor) {
+        targetAnchor.parentElement.insertBefore(panel, targetAnchor);
+      }
+      panel.classList.add("live-docked-notes");
+    } else if (originalPanelAnchor?.parent) {
+      // Fallback to top anchor if user switches away from meeting detail view
+      if (panel.parentElement !== originalPanelAnchor.parent) {
+        originalPanelAnchor.parent.insertBefore(
+          panel,
+          originalPanelAnchor.nextSibling,
+        );
+      }
+      panel.classList.remove("live-docked-notes");
+    }
+  }
+
   function setStatus(text, isError = false) {
     const el = $("liveDraftStatus");
     if (!el) return;
@@ -119,6 +212,7 @@
     const panel = $("liveDraftPanel");
     const box = $("liveDraftText");
     if (!panel || !box) return;
+    dockLivePanelAboveNotes();
     panel.hidden = false;
 
     const blocks = state.entries.map((item) => {
@@ -580,6 +674,7 @@
   function installDefaultAutoSync() {
     injectLiveDefaultSetting();
     applyLiveDefaultToCurrentMeeting();
+    dockLivePanelAboveNotes();
 
     const liveBox = $("liveDraftEnabled");
     if (liveBox && typeof MutationObserver !== "undefined") {
@@ -614,6 +709,7 @@
           setTimeout(() => {
             injectLiveDefaultSetting();
             applyLiveDefaultToCurrentMeeting();
+            dockLivePanelAboveNotes();
           }, 60);
         }
       });
