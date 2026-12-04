@@ -294,7 +294,12 @@
           error.code = "DRIVE_FORBIDDEN";
           throw error;
         }
-        throw new Error("Drive returned " + r.status);
+        let detail = "";
+        try {
+          const err = await r.json();
+          if (err?.error?.message) detail = " (" + err.error.message + ")";
+        } catch {}
+        throw new Error("Drive returned " + r.status + detail);
       }
       return await r.json();
     } finally {
@@ -387,7 +392,14 @@
         error.code = "DRIVE_FORBIDDEN";
         throw error;
       }
-      if (!response.ok) throw new Error("Drive audio transfer returned " + response.status);
+      if (!response.ok) {
+        let detail = "";
+        try {
+          const err = await response.json();
+          if (err?.error?.message) detail = " (" + err.error.message + ")";
+        } catch {}
+        throw new Error("Drive audio transfer returned " + response.status + detail);
+      }
       return response;
     } finally {
       clearTimeout(timer);
@@ -397,7 +409,8 @@
   async function existingAudioFile(recording) {
     const matches = await list(
       "trashed=false and appProperties has { key='zminutes-audio' and value='" +
-        String(recording.id).replace(/'/g, "\\'") + "'",
+        String(recording.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'") +
+        "' }",
     );
     return matches[0] || null;
   }
