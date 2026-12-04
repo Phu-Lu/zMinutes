@@ -140,6 +140,9 @@
           ? list(raw.recordings).map((a, i) => ({
               id: text(a.id) || r.id + "-recording-" + i,
               audioId: text(a.audioId),
+              driveFileId: text(a.driveFileId),
+              driveMimeType: text(a.driveMimeType),
+              driveSize: Number(a.driveSize) || 0,
               createdAt: Number(a.createdAt) || 0,
               label: text(a.label) || "Recording " + (i + 1),
               ...(a.data ? { data: text(a.data) } : {}),
@@ -196,7 +199,8 @@
     const copy = normalize(kind, value);
     delete copy.audio;
     delete copy.audioId;
-    if (kind === "notes") copy.recordings = copy.recordings.map(({audioId, data, ...r}) => r);
+    if (kind === "notes" || kind === "meetings")
+      copy.recordings = copy.recordings.map(({ audioId, data, ...r }) => r);
     else delete copy.recordings;
     return copy;
   }

@@ -363,6 +363,145 @@
     });
   }
 
+  // Audio is kept as an ordinary Drive file, separate from the small,
+  // append-only change bundles. Resumable upload avoids keeping a long
+  // recording in a base64 string and survives slow connections much better.
+  async function mediaRequest(url, options = {}, timeout = 120000, allowed = []) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers: { ...options.headers, Authorization: "Bearer " + token },
+      });
+      if (allowed.includes(response.status)) return response;
+      if (response.status === 401) {
+        clearTokenCache();
+        const error = new Error("Google session expired while syncing audio.");
+        error.code = "DRIVE_AUTH";
+        throw error;
+      }
+      if (response.status === 403) {
+        const error = new Error("Drive denied access while syncing audio.");
+        error.code = "DRIVE_FORBIDDEN";
+        throw error;
+      }
+      if (!response.ok) throw new Error("Drive audio transfer returned " + response.status);
+      return response;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function existingAudioFile(recording) {
+    const matches = await list(
+      "trashed=false and appProperties has { key='zminutes-audio' and value='" +
+        String(recording.id).replace(/'/g, "\\'") + "'",
+    );
+    return matches[0] || null;
+  }
+
+  async function uploadAudio(blob, recording) {
+    const existing = await existingAudioFile(recording);
+    if (existing?.id) return { id: existing.id, mimeType: blob.type, size: blob.size };
+    const metadata = {
+      name: recording.label || "zMinutes recording.wav",
+      mimeType: blob.type || "audio/wav",
+      parents: [await getFolder()],
+      appProperties: { zminutes: "audio-v1", "zminutes-audio": recording.id },
+    };
+    const start = await mediaRequest(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,mimeType,size",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": metadata.mimeType,
+          "X-Upload-Content-Length": String(blob.size),
+        },
+        body: JSON.stringify(metadata),
+      },
+    );
+    const location = start.headers.get("Location");
+    if (!location) throw new Error("Drive did not start the audio upload.");
+    const chunkBytes = 8 * 1024 * 1024;
+    let offset = 0, complete;
+    while (offset < blob.size) {
+      const end = Math.min(offset + chunkBytes, blob.size);
+      const part = blob.slice(offset, end);
+      complete = await mediaRequest(
+        location,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": metadata.mimeType,
+            "Content-Length": String(part.size),
+            "Content-Range": "bytes " + offset + "-" + (end - 1) + "/" + blob.size,
+          },
+          body: part,
+        },
+        180000,
+        [308],
+      );
+      offset = end;
+    }
+    const saved = await complete.json();
+    if (!saved?.id) throw new Error("Drive did not confirm the audio upload.");
+    return { id: saved.id, mimeType: saved.mimeType || metadata.mimeType, size: Number(saved.size) || blob.size };
+  }
+
+  async function uploadPendingAudio() {
+    for (const meeting of [...A.data.meetings]) {
+      for (const recording of meeting.recordings || []) {
+        if (!recording.audioId || recording.driveFileId) continue;
+        const media = await S.get("media", recording.audioId);
+        if (!media?.blob) continue;
+        status("Uploading recording " + (recording.label || "") + "…", "uploading");
+        const remote = await uploadAudio(media.blob, recording);
+        await A.save("meetings", {
+          ...meeting,
+          recordings: meeting.recordings.map((item) =>
+            item.id === recording.id
+              ? { ...item, driveFileId: remote.id, driveMimeType: remote.mimeType, driveSize: remote.size }
+              : item,
+          ),
+        });
+      }
+    }
+  }
+
+  async function downloadRemoteAudio() {
+    let downloaded = 0;
+    for (const meeting of [...A.data.meetings]) {
+      for (const recording of meeting.recordings || []) {
+        if (recording.audioId || !recording.driveFileId) continue;
+        status("Downloading recording " + (recording.label || "") + "…", "downloading");
+        const response = await mediaRequest(
+          "https://www.googleapis.com/drive/v3/files/" +
+            encodeURIComponent(recording.driveFileId) + "?alt=media",
+          {},
+          180000,
+        );
+        const audioId = await S.addMedia(
+          await response.blob(),
+          recording.label || "zMinutes recording.wav",
+        );
+        const current = A.data.meetings.find((item) => item.id === meeting.id);
+        if (!current) continue;
+        await A.save("meetings", {
+          ...current,
+          audioId,
+          recordings: current.recordings.map((item) =>
+            item.id === recording.id ? { ...item, audioId } : item,
+          ),
+        });
+        downloaded++;
+      }
+    }
+    return downloaded;
+  }
+
   async function verifyUpload(file, payload) {
     if (!file?.id) throw new Error("Drive did not return an upload ID.");
     const remote = await api("drive/v3/files/" + file.id + "?alt=media");
@@ -370,21 +509,9 @@
       throw new Error(
         "Drive upload verification failed. Local changes are still pending.",
       );
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const visible = await list(
-        "trashed=false and appProperties has { key='zminutes' and value='" +
-          (payload.format === "notes-v1" ? "notes-v1" : "changes-v3") +
-          "' }",
-      );
-      if (visible.some((item) => item.id === file.id)) return;
-      if (attempt < 2)
-        await new Promise((resolve) =>
-          setTimeout(resolve, 500 * (attempt + 1)),
-        );
-    }
-    throw new Error(
-      "Drive saved changes but cannot list them yet. Local changes remain pending; retry Sync later.",
-    );
+    // Reading the uploaded file by ID is the authoritative confirmation.
+    // Listing the entire append-only Drive history again here made every
+    // upload slower as the workspace accumulated more changes.
   }
 
   async function sync(manual = true, initialize = false) {
@@ -417,6 +544,8 @@
       // Request the Google popup before the first await loses the click gesture.
       const authorization = ensureAuthorized({ silent: !manual });
       await authorization;
+      await A.flush();
+      await uploadPendingAudio();
       await A.flush();
       status("Checking Drive for new changes…", "downloading");
       const notesResult = await A.personal?.sync({
@@ -501,6 +630,7 @@
             bundles.flatMap((bundle) => bundle.ops.map((op) => op.id)),
           );
           await A.reload();
+          await downloadRemoteAudio();
           received.forEach((id) => seen.add(id));
           await S.meta("drive-seen-v3", [...seen]);
         } finally {
