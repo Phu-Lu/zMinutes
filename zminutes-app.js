@@ -677,15 +677,22 @@
       const m = A.current();
       if (t.dataset.taskStatus) {
         const task = A.data.tasks.find((x) => x.id === t.dataset.taskStatus);
+        const status =
+          t.type === "checkbox"
+            ? t.checked
+              ? "done"
+              : "in-progress"
+            : t.value;
         await A.save("tasks", {
           ...task,
-          status:
-            t.type === "checkbox"
-              ? t.checked
-                ? "done"
-                : "in-progress"
-              : t.value,
+          status,
         });
+        if (status === "done" && task.status !== "done" && task.recurrence && task.due) {
+          const next = new Date(task.due + "T12:00:00");
+          next.setDate(next.getDate() + (task.recurrence === "biweekly" ? 14 : 7));
+          const due = new Date(next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress" });
+        }
         return A.render();
       }
       if (m && t.dataset.agendaDone) {
@@ -796,6 +803,8 @@
     $("manageAiBtn").onclick =
       () => A.run(() => A.navigate("settings"));
   $("appHomeNav").onclick = () => A.run(() => A.navigate("home"));
+  $("calendarNav").onclick = () => A.run(() => A.navigate("calendar"));
+  $("tasksNav").onclick = () => A.run(() => A.navigate("tasks"));
   $("backBtn").onclick = () => A.run(() => A.navigate(A.section));
   $("menuBtn").onclick = () => A.nav(!$("sidebar").classList.contains("open"));
   $("sbClose").onclick = $("scrim").onclick = () => A.nav(false);

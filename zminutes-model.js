@@ -164,6 +164,9 @@
           ? raw.remindAt
           : "",
         status: raw.status === "done" ? "done" : "in-progress",
+        priority: ["high", "medium", "low"].includes(raw.priority) ? raw.priority : "medium",
+        recurrence: ["weekly", "biweekly"].includes(raw.recurrence) ? raw.recurrence : "",
+        parentId: text(raw.parentId),
       });
     if (kind === "fieldNotes")
       Object.assign(r, {

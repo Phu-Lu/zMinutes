@@ -30,8 +30,6 @@
   const sections = [
     ["overview", "Overview"],
     ["meetings", "Meetings"],
-    ["calendar", "Calendar"],
-    ["tasks", "Tasks"],
     ["field", "Field notes"],
     ["files", "Files"],
   ];
@@ -40,9 +38,10 @@
   const empty = (text) => `<p class="empty-note">${text}</p>`;
   const project = () =>
     A.data.projects.find((p) => p.id === A.project) || ZMinutesModel.inbox();
+  const globalSection = () => ["calendar", "tasks"].includes(A.section);
   const meetings = () =>
-    A.data.meetings.filter((m) => m.projectId === A.project);
-  const tasks = () => A.data.tasks.filter((t) => t.projectId === A.project);
+    globalSection() ? A.data.meetings : A.data.meetings.filter((m) => m.projectId === A.project);
+  const tasks = () => globalSection() ? A.data.tasks : A.data.tasks.filter((t) => t.projectId === A.project);
   const light = (t) =>
     t.status === "done"
       ? "green"
@@ -80,7 +79,7 @@
         ),
     ].sort((a, b) => b.updated - a.updated);
   A.render = () => {
-    const inProject = !["home", "personal", "settings"].includes(A.section);
+    const inProject = !["home", "personal", "settings", "calendar", "tasks"].includes(A.section);
     $("projectList").innerHTML = A.data.projects
       .map(
         (p) =>
@@ -89,13 +88,15 @@
       .join("");
     $("appHomeNav").classList.toggle("active", A.section === "home");
     $("personalNotesNav").classList.toggle("active", A.section === "personal");
+    $("calendarNav").classList.toggle("active", A.section === "calendar");
+    $("tasksNav").classList.toggle("active", A.section === "tasks");
     $("settingsNavBtn").classList.toggle("active", A.section === "settings");
-    for (const [id, section] of [["appHomeNav", "home"], ["personalNotesNav", "personal"], ["settingsNavBtn", "settings"]]) {
+    for (const [id, section] of [["appHomeNav", "home"], ["personalNotesNav", "personal"], ["calendarNav", "calendar"], ["tasksNav", "tasks"], ["settingsNavBtn", "settings"]]) {
       if (A.section === section) $(id).setAttribute("aria-current", "page");
       else $(id).removeAttribute("aria-current");
     }
     $("crumbs").textContent =
-      (A.section === "home" && !A.meetingId ? "Home" : project().name +
+      (A.section === "home" && !A.meetingId ? "Home" : globalSection() ? (A.section === "calendar" ? "Calendar" : "Tasks") : project().name +
       " › " +
       (A.current()?.title ||
         sections.find((s) => s[0] === A.section)?.[1] ||
@@ -390,6 +391,7 @@
   A.renderSection = () => {
     const box = $("placeholderView");
     if (A.section === "tasks") {
+      if (A.tasks?.render) return A.tasks.render(box, { head, empty, date, label, light });
       const d = A.drafts.task || {},
         ts = tasks().sort((a, b) =>
           (a.due || "9999").localeCompare(b.due || "9999"),
@@ -410,13 +412,19 @@
         m = d.getMonth(),
         first = new Date(y, m, 1, 12),
         start = 1 - first.getDay(),
+        projectId = A.calendarProject || "all",
+        allowed = (item) => projectId === "all" || item.projectId === projectId,
+        remote = window.ZMCalendar?.events?.() || [],
         items = (day) => [
           ...meetings()
-            .filter((x) => x.date.slice(0, 10) === day)
-            .map((x) => ({ id: x.id, title: x.title, type: "Meeting" })),
+            .filter((x) => allowed(x) && x.date.slice(0, 10) === day)
+            .map((x) => ({ id: x.id, title: x.title, type: "Meeting", tone: "purple" })),
           ...tasks()
-            .filter((t) => t.due === day)
-            .map((t) => ({ title: t.title, type: label(t) })),
+            .filter((t) => allowed(t) && t.due === day)
+            .map((t) => ({ title: t.title, type: "Deadline", tone: "orange" })),
+          ...remote
+            .filter((x) => allowed(x) && x.date === day)
+            .map((x) => ({ title: x.title, type: "Google Calendar", tone: "blue", eventId: x.id })),
         ];
       const cells = Array.from({ length: 42 }, (_, i) => {
         const x = new Date(y, m, start + i, 12),
@@ -426,12 +434,12 @@
         return `<button class="cal-day${key === A.day ? " selected" : ""}${x.getMonth() !== m ? " outside" : ""}" data-day="${key}"><span>${x.getDate()}</span>${items(key).length ? "<i></i>" : ""}</button>`;
       }).join("");
       box.innerHTML =
-        head("Calendar", "Choose a day for meetings and task deadlines.") +
-        `<section class="ov-card calendar-card"><div class="calendar-toolbar"><button class="secondary" data-month="-1" aria-label="Previous month">‹</button><h2>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><button class="secondary" data-month="1" aria-label="Next month">›</button><button class="secondary" data-today>Today</button></div><div class="calendar-grid calendar-weekdays">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => "<span>" + x + "</span>").join("")}</div><div class="calendar-grid">${cells}</div><div class="calendar-selected"><h3>${e(date(A.day))}</h3><div class="calendar-create"><button class="primary" data-create-meeting>+ Meeting</button><button class="secondary" data-create-task>+ Task</button></div>${
+        head("Calendar", "All meetings, Google Calendar events, and task deadlines in one place.") +
+        `<section class="ov-card calendar-card"><div class="calendar-toolbar"><button class="secondary" data-month="-1" aria-label="Previous month">‹</button><h2>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><select id="calendarProjectFilter" aria-label="Filter calendar by project"><option value="all">All projects</option>${A.data.projects.map(p => `<option value="${e(p.id)}" ${projectId === p.id ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select><button class="secondary" data-month="1" aria-label="Next month">›</button><button class="secondary" data-today>Today</button></div><div class="calendar-grid calendar-weekdays">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => "<span>" + x + "</span>").join("")}</div><div class="calendar-grid">${cells}</div><div class="calendar-selected"><h3>${e(date(A.day))}</h3><div class="calendar-create"><button class="primary" data-create-meeting>+ Meeting</button><button class="secondary" data-create-task>+ Task</button></div>${
           items(A.day)
             .map(
               (x) =>
-                `<button class="calendar-entry" ${x.id ? 'data-open="' + e(x.id) + '"' : 'data-go="tasks"'}><span>${x.type}</span><strong>${e(x.title)}</strong></button>`,
+                `<button class="calendar-entry ${x.tone || ""}" ${x.id ? 'data-open="' + e(x.id) + '"' : x.eventId ? 'data-calendar-event="' + e(x.eventId) + '"' : 'data-go="tasks"'}><span>${x.type}</span><strong>${e(x.title)}</strong></button>`,
             )
             .join("") || empty("Nothing scheduled.")
         }<div class="calendar-import-actions"><button id="icsBtn" class="link-btn">Export calendar (.ics)</button><label class="link-btn">Import calendar (.ics)<input id="icsImportInput" type="file" accept=".ics,text/calendar" hidden></label></div><p class="settings-help">Import a Google Calendar or company calendar .ics file. Re-import skips duplicate events. Recurring series are not expanded automatically; export individual occurrences if needed.</p></div></section>`;
@@ -440,6 +448,10 @@
         const file = event.target.files[0];
         event.target.value = "";
         if (file) A.run(() => A.exports.importCalendar(file));
+      };
+      $("calendarProjectFilter").onchange = (event) => {
+        A.calendarProject = event.target.value;
+        A.renderSection();
       };
     } else if (A.section === "field") {
       const d = A.drafts.field || {},

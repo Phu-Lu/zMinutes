@@ -494,10 +494,26 @@
     const existingIcs = loadCachedEvents().filter((x) => x.source === "ics");
     const merged = [...mapped, ...existingIcs];
     saveCachedEvents(merged);
+    window.ZMCalendar?.refresh?.();
     renderCalendarWidget();
     checkUpcomingReminders();
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
+
+  // Public, read-only bridge for the global month view. The app data itself
+  // remains owned by window.ZM and Google events stay in the existing cache.
+  window.ZMCalendar = {
+    events: loadCachedEvents,
+    refresh: () => window.ZM?.section === "calendar" && window.ZM.renderSection?.(),
+    start: (id, join = false) => {
+      const event = loadCachedEvents().find((item) => item.id === id);
+      if (event) return startMeetingFromEvent(event, join);
+    },
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-calendar-event]");
+    if (button) A.run(() => window.ZMCalendar.start(button.dataset.calendarEvent));
+  });
 
   // ---- Create & Populate Meeting Note from Calendar Event (Atomic Save) ----
   async function startMeetingFromEvent(ev, openCallToo = false) {
