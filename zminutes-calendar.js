@@ -5,6 +5,7 @@
 - - Direct 1-click Join button for Microsoft Teams, Zoom, Google Meet, and Webex
 - - Automatic Project matching by meeting title keywords
 - - Real-time countdown badges & 10-minute / 1-minute in-app + system notifications
+- - In-meeting Calendar menu: Add current meeting or schedule follow-up to Google Calendar, Outlook, or .ics
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -775,6 +776,17 @@
         ".zm-cal-badge.upcoming{background:#fef3c7;color:#b45309}",
         ".zm-cal-badge.past{background:#f1f5f9;color:#64748b}",
 
+        /* In-Meeting Header Calendar Dropdown (opens downward cleanly) */
+        "#zmFollowUpMenu{position:relative;display:inline-block}",
+        "#zmFollowUpMenu>summary{list-style:none;cursor:pointer;user-select:none}",
+        "#zmFollowUpMenu>summary::-webkit-details-marker{display:none}",
+        "#zmFollowUpMenu .zm-cal-drop{position:absolute;right:0;top:calc(100% + 6px);min-width:225px;padding:6px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 10px 28px rgba(15,23,42,0.14);z-index:1200;display:grid;gap:2px}",
+        "#zmFollowUpMenu:not([open]) .zm-cal-drop{display:none}",
+        "#zmFollowUpMenu .zm-cal-drop-label{padding:4px 10px 2px;font-size:10.5px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#94a3b8}",
+        "#zmFollowUpMenu .zm-cal-drop button{width:100%;text-align:left;justify-content:flex-start;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:500;color:#1e293b}",
+        "#zmFollowUpMenu .zm-cal-drop button:hover{background:#f1f5f9;color:#0f172a}",
+        "#zmFollowUpMenu .zm-cal-drop hr{border:0;border-top:1px solid #f1f5f9;margin:4px 0}",
+
         /* Bottom-Right Reminder Toast */
         ".zm-cal-reminder-banner{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:420px;padding:14px 16px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 14px 34px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px}",
         ".zm-cal-reminder-banner[hidden]{display:none}",
@@ -935,16 +947,27 @@
     }
   }
 
-  // ---- Outbound Follow-Up Scheduler inside Meeting Editor ----
-  function getCurrentMeetingSummary() {
-    const title = $("titleInput")?.value?.trim() || "Meeting";
-    const date = ($("dateInput")?.value || new Date().toISOString()).slice(0, 10);
+  // ---- In-Meeting Calendar Export & Follow-Up Scheduler ----
+  function getMeetingCalendarPayload(isFollowUp = false) {
+    const rawTitle = $("titleInput")?.value?.trim() || "Meeting";
+    const title = isFollowUp ? `Follow-up: ${rawTitle}` : rawTitle;
+    const rawDateVal = $("dateInput")?.value?.trim() || "";
     const location = $("locationInput")?.value?.trim() || "";
     const recapText = $("summaryOutput")?.innerText?.trim() || "";
     const noteText = $("noteEditor")?.innerText?.trim() || "";
+
+    let start = rawDateVal ? new Date(rawDateVal) : new Date();
+    if (Number.isNaN(start.getTime())) start = new Date();
+    if (isFollowUp) {
+      start = new Date(Date.now() + 86400000);
+      start.setHours(10, 0, 0, 0);
+    }
+    const end = new Date(start.getTime() + 3600000);
+
+    const dateLabel = start.toISOString().slice(0, 10);
     const body = [
-      `Follow-up from "${title}" (${date})`,
-      location ? `Location/Link: ${location}` : "",
+      isFollowUp ? `Follow-up from "${rawTitle}"` : `Meeting: "${rawTitle}" (${dateLabel})`,
+      location ? `Location / Link: ${location}` : "",
       recapText && !recapText.includes("No recap yet")
         ? `\n--- RECAP ---\n${recapText.slice(0, 1200)}`
         : "",
@@ -952,14 +975,22 @@
     ]
       .filter(Boolean)
       .join("\n");
-    return { title: `Follow-up: ${title}`, date, body };
+
+    const fmtCompact = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    return {
+      title,
+      location,
+      body,
+      start,
+      end,
+      datesParam: `${fmtCompact(start)}/${fmtCompact(end)}`,
+      startIso: start.toISOString(),
+      endIso: end.toISOString(),
+    };
   }
 
-  function downloadFollowUpIcs() {
-    const { title, body } = getCurrentMeetingSummary();
-    const start = new Date(Date.now() + 86400000);
-    start.setHours(10, 0, 0, 0);
-    const end = new Date(start.getTime() + 3600000);
+  function downloadMeetingIcs(isFollowUp = false) {
+    const { title, location, body, start, end } = getMeetingCalendarPayload(isFollowUp);
     const fmtIcs = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     const ics = [
       "BEGIN:VCALENDAR",
@@ -971,54 +1002,103 @@
       `DTSTART:${fmtIcs(start)}`,
       `DTEND:${fmtIcs(end)}`,
       `SUMMARY:${title.replace(/\r?\n/g, " ")}`,
+      location ? `LOCATION:${location.replace(/\r?\n/g, " ")}` : "",
       `DESCRIPTION:${body.replace(/\r?\n/g, "\\n")}`,
       "END:VEVENT",
       "END:VCALENDAR",
-    ].join("\r\n");
+    ]
+      .filter(Boolean)
+      .join("\r\n");
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${title.replace(/[^a-z0-9-_]+/gi, "_")}.ics`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    A.notice(`Downloaded ${a.download}`);
+  }
+
+  function openGoogleCalendarTemplate(isFollowUp = false) {
+    const { title, location, body, datesParam } = getMeetingCalendarPayload(isFollowUp);
+    const params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: title,
+      dates: datesParam,
+      details: body,
+    });
+    if (location) params.set("location", location);
+    window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, "_blank", "noopener");
+  }
+
+  function openOutlookCalendarTemplate(isFollowUp = false) {
+    const { title, location, body, startIso, endIso } = getMeetingCalendarPayload(isFollowUp);
+    const params = new URLSearchParams({
+      path: "/calendar/action/compose",
+      rru: "addevent",
+      subject: title,
+      startdt: startIso,
+      enddt: endIso,
+      body,
+    });
+    if (location) params.set("location", location);
+    window.open(`https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`, "_blank", "noopener");
   }
 
   function injectEditorFollowUpMenu() {
-    const exportRow = document.querySelector(
-      "#editorView .export-row, #editorView .meeting-header .status",
-    );
-    if (!exportRow || $("zmFollowUpMenu")) return;
+    const headerStatus = document.querySelector("#editorView .meeting-header .status");
+    if (!headerStatus || $("zmFollowUpMenu")) return;
+
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
-    menu.className = "mini-menu menu-up";
-    menu.innerHTML = `<summary class="secondary" title="Schedule follow-up meeting or export to Calendar">Calendar ▾</summary><div class="mini-menu-list"><button type="button" class="ghost" id="zmCalOutGoogle">Google Calendar Follow-up</button><button type="button" class="ghost" id="zmCalOutOutlook">Outlook / Teams Follow-up</button><button type="button" class="ghost" id="zmCalOutIcs">Download Follow-up .ics</button></div>`;
-    exportRow.append(menu);
+    menu.innerHTML =
+      `<summary class="secondary" title="Add this meeting or schedule follow-up in Calendar">Calendar ▾</summary>` +
+      `<div class="zm-cal-drop" role="menu">` +
+      `<span class="zm-cal-drop-label">This meeting</span>` +
+      `<button type="button" class="ghost" id="zmCalCurGoogle">Add to Google Calendar</button>` +
+      `<button type="button" class="ghost" id="zmCalCurOutlook">Add to Outlook / Teams</button>` +
+      `<button type="button" class="ghost" id="zmCalCurIcs">Download .ics invite</button>` +
+      `<hr>` +
+      `<span class="zm-cal-drop-label">Follow-up</span>` +
+      `<button type="button" class="ghost" id="zmCalOutGoogle">Google Calendar Follow-up</button>` +
+      `<button type="button" class="ghost" id="zmCalOutOutlook">Outlook / Teams Follow-up</button>` +
+      `<button type="button" class="ghost" id="zmCalOutIcs">Download Follow-up .ics</button>` +
+      `</div>`;
+    headerStatus.append(menu);
 
+    $("zmCalCurGoogle").onclick = () => {
+      menu.open = false;
+      openGoogleCalendarTemplate(false);
+    };
+    $("zmCalCurOutlook").onclick = () => {
+      menu.open = false;
+      openOutlookCalendarTemplate(false);
+    };
+    $("zmCalCurIcs").onclick = () => {
+      menu.open = false;
+      downloadMeetingIcs(false);
+    };
     $("zmCalOutGoogle").onclick = () => {
       menu.open = false;
-      const { title, body } = getCurrentMeetingSummary();
-      const url =
-        "https://calendar.google.com/calendar/render?" +
-        new URLSearchParams({ action: "TEMPLATE", text: title, details: body });
-      window.open(url, "_blank", "noopener");
+      openGoogleCalendarTemplate(true);
     };
     $("zmCalOutOutlook").onclick = () => {
       menu.open = false;
-      const { title, body } = getCurrentMeetingSummary();
-      const url =
-        "https://outlook.office.com/calendar/0/deeplink/compose?" +
-        new URLSearchParams({
-          path: "/calendar/action/compose",
-          rru: "addevent",
-          subject: title,
-          body,
-        });
-      window.open(url, "_blank", "noopener");
+      openOutlookCalendarTemplate(true);
     };
     $("zmCalOutIcs").onclick = () => {
       menu.open = false;
-      downloadFollowUpIcs();
+      downloadMeetingIcs(true);
     };
+
+    if (!document.body.dataset.zmCalMenuOutsideBound) {
+      document.body.dataset.zmCalMenuOutsideBound = "1";
+      document.addEventListener("click", (ev) => {
+        const m = $("zmFollowUpMenu");
+        if (m && m.open && !m.contains(ev.target)) {
+          m.open = false;
+        }
+      });
+    }
   }
 
   function watchViewsAndMount() {
