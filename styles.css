@@ -14,6 +14,10 @@
 .sb-head .brand{font-size:20px}
 .sb-head .brand-mark{width:34px;height:34px;border-radius:11px;font-size:18px}
 .sb-close{display:none;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:#eef4fa;color:#41536b;font-size:24px;cursor:pointer}
+.sb-collapse{display:none;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#5b6d82;cursor:pointer;flex:none}
+.sb-collapse:hover{background:var(--surface-tint);color:var(--brand-ink)}
+.proj-head .chev .ui-icon{width:18px;height:18px;display:block}
+@media (min-width:800px){.sb-collapse{display:grid}.app.sb-collapsed{grid-template-columns:72px minmax(0,1fr)}.app.sb-collapsed .sb-panel{padding:14px 8px}.app.sb-collapsed .sb-head{justify-content:center;flex-direction:column;gap:8px;padding:4px 0 10px}.app.sb-collapsed .brand-text,.app.sb-collapsed .nav-label,.app.sb-collapsed .chev,.app.sb-collapsed .sb-title,.app.sb-collapsed .proj-name,.app.sb-collapsed .new-project-label,.app.sb-collapsed .sb-notes-groups,.app.sb-collapsed .proj-nav{display:none!important}.app.sb-collapsed .nav-item{justify-content:center;padding:0}.app.sb-collapsed .proj-head{justify-content:center;padding:8px 4px}.app.sb-collapsed .new-project{justify-content:center;padding:0!important}.app.sb-collapsed .sb-collapse .ui-icon{transform:rotate(180deg)}}
 .sb-title{margin:6px 8px 0;font:700 11px ui-monospace,monospace;letter-spacing:1.2px;color:#6b7a90;text-transform:uppercase}
 .proj-list{display:grid;gap:6px}
 .proj-head{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
