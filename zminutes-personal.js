@@ -37,6 +37,7 @@
     query = "",
     labelFilter = "",
     collapsedGroups = new Set(),
+    sbGroupsCollapsed = false,
     job = null,
     capture = null,
     checkpointTail = Promise.resolve(),
@@ -286,8 +287,10 @@
   }
   function renderSidebarGroups(groups, activeNotes) {
     const inPersonal = A.section === "personal" && !A.meetingId;
-    sbNotesGroups.classList.toggle("hidden", !inPersonal);
-    if (!inPersonal) return;
+    const showGroups = inPersonal && !sbGroupsCollapsed;
+    sbNotesGroups.classList.toggle("hidden", !showGroups);
+    $("personalNotesNav").setAttribute("aria-expanded", String(showGroups));
+    if (!showGroups) return;
     const uncatCount = activeNotes.filter((n) => !n.labels.length).length;
     sbNotesGroups.innerHTML =
       `<button class="nav-item sb-group-item ${!labelFilter ? "active" : ""}" data-sb-group=""><span class="nav-label">All notes (${activeNotes.length})</span></button>` +
@@ -1180,6 +1183,12 @@
     run(async () => {
       await flush();
       view.classList.remove("personal-open");
+      if (A.section === "personal" && !A.meetingId) {
+        sbGroupsCollapsed = !sbGroupsCollapsed;
+        renderList();
+        return;
+      }
+      sbGroupsCollapsed = false;
       await A.navigate("personal");
     });
   $("pnNew").onclick = () => run(() => createNoteInGroup());
