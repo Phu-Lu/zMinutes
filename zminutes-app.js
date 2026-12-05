@@ -177,11 +177,28 @@
     A.tab = tab;
     A.render();
   };
+  A.collapsedProjects = new Set();
   A.nav = (open) => {
     $("sidebar").classList.toggle("open", open);
     $("scrim").classList.toggle("show", open);
     $("menuBtn").setAttribute("aria-expanded", String(open));
   };
+  A.setSidebarCollapsed = (collapsed) => {
+    const appEl = document.querySelector(".app");
+    if (appEl) appEl.classList.toggle("sb-collapsed", collapsed);
+    const btn = $("sbCollapseBtn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+      btn.setAttribute("aria-label", collapsed ? "Expand navigation" : "Collapse navigation");
+    }
+    try {
+      localStorage.setItem("zminutes-sb-collapsed", collapsed ? "1" : "0");
+    } catch {}
+  };
+  try {
+    if (localStorage.getItem("zminutes-sb-collapsed") === "1") A.setSidebarCollapsed(true);
+  } catch {}
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.target.closest("[data-insert], [data-format], #noteStyleBtn"))
       event.preventDefault();
@@ -368,7 +385,17 @@
         document.getElementById(b.dataset.homeFocus)?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
-      if (b.dataset.project) return A.navigate("overview", b.dataset.project);
+      if (b.dataset.project) {
+        const inProject = !["home", "personal", "settings", "calendar", "tasks"].includes(A.section);
+        if (b.closest("#projectList") && inProject && A.project === b.dataset.project) {
+          if (A.collapsedProjects.has(b.dataset.project)) A.collapsedProjects.delete(b.dataset.project);
+          else A.collapsedProjects.add(b.dataset.project);
+          A.render();
+          return;
+        }
+        A.collapsedProjects.delete(b.dataset.project);
+        return A.navigate("overview", b.dataset.project);
+      }
       if (b.dataset.open)
         return A.open(b.dataset.open, b.dataset.tab || "note");
       if (b.dataset.tab && b.closest(".tabs")) {
@@ -808,6 +835,12 @@
   $("backBtn").onclick = () => A.run(() => A.navigate(A.section));
   $("menuBtn").onclick = () => A.nav(!$("sidebar").classList.contains("open"));
   $("sbClose").onclick = $("scrim").onclick = () => A.nav(false);
+  if ($("sbCollapseBtn")) {
+    $("sbCollapseBtn").onclick = () => {
+      const appEl = document.querySelector(".app");
+      A.setSidebarCollapsed(!appEl?.classList.contains("sb-collapsed"));
+    };
+  }
   $("newProjectBtn").onclick = () =>
     A.run(async () => {
       const name = prompt("Project name");
