@@ -24,6 +24,8 @@
     install: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
     restore: '<path d="M3 4v5h5M4 9a8 8 0 1 1 0 6M12 8v5l3 2"/>',
     import: '<path d="M12 16V3m-4 4 4-4 4 4M4 14v7h16v-7"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m5-10-3 2 3 2"/>',
   };
   const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name] || icons.files}</svg>`;
   document.querySelectorAll("[data-ui-icon]").forEach((node) => { node.innerHTML = icon(node.dataset.uiIcon); });
@@ -81,10 +83,11 @@
   A.render = () => {
     const inProject = !["home", "personal", "settings", "calendar", "tasks"].includes(A.section);
     $("projectList").innerHTML = A.data.projects
-      .map(
-        (p) =>
-          `<div class="proj${inProject && p.id === A.project ? " current open" : ""}"><button class="proj-head" data-project="${e(p.id)}" title="${e(p.name)}" aria-label="${e(p.name)}"><span class="proj-chip">${icon("folder")}</span><span class="proj-name">${e(p.name)}</span></button>${inProject && p.id === A.project ? '<nav class="proj-nav" aria-label="Project navigation">' + sections.map(([id, title]) => `<button class="nav-item${A.section === id ? " active" : ""}" data-go="${id}" title="${title}" aria-label="${title}" ${A.section === id ? 'aria-current="page"' : ''}>${icon(id)}<span class="nav-label">${title}</span></button>`).join("") + "</nav>" : ""}</div>`,
-      )
+      .map((p) => {
+        const isCurrent = inProject && p.id === A.project;
+        const isOpen = isCurrent && !A.collapsedProjects?.has(p.id);
+        return `<div class="proj${isCurrent ? " current" : ""}${isOpen ? " open" : ""}"><button class="proj-head" data-project="${e(p.id)}" title="${e(p.name)}" aria-label="${e(p.name)}" aria-expanded="${isOpen}"><span class="proj-chip">${icon("folder")}</span><span class="proj-name">${e(p.name)}</span><span class="chev" aria-hidden="true">${icon("chevron")}</span></button>${isCurrent ? '<nav class="proj-nav" aria-label="Project navigation">' + sections.map(([id, title]) => `<button class="nav-item${A.section === id ? " active" : ""}" data-go="${id}" title="${title}" aria-label="${title}" ${A.section === id ? 'aria-current="page"' : ''}>${icon(id)}<span class="nav-label">${title}</span></button>`).join("") + "</nav>" : ""}</div>`;
+      })
       .join("");
     $("appHomeNav").classList.toggle("active", A.section === "home");
     $("personalNotesNav").classList.toggle("active", A.section === "personal");
