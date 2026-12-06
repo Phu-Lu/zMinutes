@@ -1,13 +1,22 @@
-/* zMinutes Calendar Integration Module
+/* zMinutes Calendar Integration, Collapsible Workspace & MS Word Toolbar Module
 - Features:
-- - Google Calendar OAuth 2.0 Live Sync (upcoming 7 days)
-- - Offline .ics (iCalendar) file parser for Outlook, Microsoft Teams, Google, and Apple Calendar
+- - Auto-loads zminutes-polish.css stylesheet cleanly
+- - MS Word-style Ribbon Toolbar: Styles dropdown (Normal/H1/H2/H3/Quote/Code), Text Color, Highlight, Clear Formatting, Align Left/Center/Right, Indent/Outdent, Interactive Table Grid Picker (+ Table mini-bar), Insert Link, Horizontal Rule, and Crisp Photo Icon
+- - Collapsible panels (Upcoming Schedule, Meeting Meta, Audio, Transcript, Recap, Solutions) with persistent state
+- - Floating Back-to-Top quick jump button
+- - Google Calendar OAuth 2.0 Live Sync & offline .ics parser
 - - Direct 1-click Join button for Microsoft Teams, Zoom, Google Meet, and Webex
-- - Automatic Project matching by meeting title keywords
-- - Real-time countdown badges & 10-minute / 1-minute in-app + system notifications
-- - In-meeting Calendar menu: Add current meeting or schedule follow-up to Google Calendar, Outlook, or .ics
+- - Real-time countdown badges & 10-minute / 1-minute reminders
+- - In-meeting Calendar dropdown & 1-click Note Link Copy tool
  */
 (() => {
+  if (!document.querySelector('link[href*="zminutes-polish.css"]')) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "zminutes-polish.css?v=196";
+    document.head.append(link);
+  }
+
   const $ = (id) => document.getElementById(id);
   const e = (s) =>
     String(s ?? "").replace(
@@ -40,6 +49,7 @@
   const CAL_TOKEN_EXP_KEY = "zminutes-gcal-token-exp-v1";
   const CAL_ALERTS_KEY = "zminutes-cal-alerts-v1";
   const CAL_NOTIFIED_KEY = "zminutes-cal-notified-v1";
+  const COLLAPSE_STATE_KEY = "zminutes-collapse-state-v1";
 
   let isRenderingWidget = false;
   let showAllEvents = false;
@@ -57,8 +67,915 @@
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
     video:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+    chevronDown:
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+    image:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    alignLeft:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>',
+    alignCenter:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
+    alignRight:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>',
+    outdent:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 8 3 12 7 16"/><line x1="21" y1="6" x2="11" y2="6"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="18" x2="11" y2="18"/></svg>',
+    indent:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8 7 12 3 16"/><line x1="21" y1="6" x2="11" y2="6"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="18" x2="11" y2="18"/></svg>',
+    table:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>',
+    link:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    hr:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"/></svg>',
   };
 
+  /* ------------------------------------------------------------------------
+     MS Word-Style Formatting Ribbon Toolbar
+     ------------------------------------------------------------------------ */
+  const WORD_TEXT_COLORS = [
+    "#0f172a",
+    "#475569",
+    "#dc2626",
+    "#ea580c",
+    "#d97706",
+    "#16a34a",
+    "#0d9488",
+    "#2563eb",
+    "#4f46e5",
+    "#9333ea",
+  ];
+
+  const WORD_HIGHLIGHT_COLORS = [
+    "#fef08a",
+    "#bbf7d0",
+    "#bae6fd",
+    "#fbcfe8",
+    "#e9d5ff",
+  ];
+
+  let activeWordColor = "#dc2626";
+  let activeWordHighlight = "#fef08a";
+  let savedSelection = null; // { editor, range }
+  let activeTableCell = null;
+
+  function findEditorForToolbar(toolbar) {
+    const compose = toolbar?.closest(".notes-compose, .personal-compose, form, section, div");
+    return (
+      compose?.querySelector('[contenteditable="true"]') ||
+      document.querySelector('#noteEditor[contenteditable="true"]') ||
+      document.querySelector('[contenteditable="true"]')
+    );
+  }
+
+  function saveCurrentSelection() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    const editor = el?.closest?.('[contenteditable="true"]');
+    if (editor) {
+      savedSelection = { editor, range: range.cloneRange() };
+    }
+  }
+
+  function restoreEditorSelection(targetEditor) {
+    const editor = targetEditor || savedSelection?.editor || $("noteEditor");
+    if (!editor) return null;
+    editor.focus({ preventScroll: true });
+    if (savedSelection && savedSelection.editor === editor && savedSelection.range) {
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(savedSelection.range);
+      }
+    }
+    return editor;
+  }
+
+  function notifyEditorInput(editor) {
+    if (!editor) return;
+    saveCurrentSelection();
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    syncWordToolbarState();
+  }
+
+  function runWordCommand(editor, cmd, value = null) {
+    const ed = restoreEditorSelection(editor);
+    if (!ed) return;
+    try {
+      document.execCommand("styleWithCSS", false, false);
+    } catch {}
+    document.execCommand(cmd, false, value);
+    notifyEditorInput(ed);
+  }
+
+  function applyBlockStyle(editor, tag) {
+    const ed = restoreEditorSelection(editor);
+    if (!ed) return;
+    const formattedTag = tag.startsWith("<") ? tag : `<${tag}>`;
+    document.execCommand("formatBlock", false, formattedTag);
+    notifyEditorInput(ed);
+  }
+
+  function clearAllFormatting(editor) {
+    const ed = restoreEditorSelection(editor);
+    if (!ed) return;
+    document.execCommand("removeFormat", false, null);
+    document.execCommand("formatBlock", false, "<p>");
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const container = sel.getRangeAt(0).commonAncestorContainer;
+      const el = container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement;
+      const block = el?.closest?.("h1, h2, h3, blockquote, pre, mark, font, span");
+      if (block && ed.contains(block)) {
+        block.removeAttribute("style");
+        block.removeAttribute("color");
+        block.removeAttribute("face");
+      }
+    }
+    notifyEditorInput(ed);
+  }
+
+  function insertTableAtCursor(editor, rows, cols) {
+    const ed = restoreEditorSelection(editor);
+    if (!ed) return;
+    const rCount = Math.max(1, Math.min(8, rows));
+    const cCount = Math.max(1, Math.min(8, cols));
+
+    let headCells = "";
+    for (let c = 0; c < cCount; c++) {
+      headCells += `<th>Header ${c + 1}</th>`;
+    }
+    let bodyRows = "";
+    for (let r = 1; r < rCount; r++) {
+      let tds = "";
+      for (let c = 0; c < cCount; c++) tds += "<td><br></td>";
+      bodyRows += `<tr>${tds}</tr>`;
+    }
+
+    const html = `<table class="zm-word-table"><thead><tr>${headCells}</tr></thead><tbody>${bodyRows}</tbody></table><p><br></p>`;
+    document.execCommand("insertHTML", false, html);
+    notifyEditorInput(ed);
+  }
+
+  function ensureWordPopover() {
+    let pop = $("zmWordPopover");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "zmWordPopover";
+      pop.hidden = true;
+      document.body.append(pop);
+    }
+    return pop;
+  }
+
+  function closeWordPopover() {
+    const pop = $("zmWordPopover");
+    if (pop) pop.hidden = true;
+  }
+
+  function openWordPopover(anchorBtn, renderFn) {
+    const pop = ensureWordPopover();
+    const isSameAnchor = !pop.hidden && pop.dataset.anchorId === anchorBtn.dataset.zmWpId;
+    if (isSameAnchor) {
+      closeWordPopover();
+      return;
+    }
+    if (!anchorBtn.dataset.zmWpId) {
+      anchorBtn.dataset.zmWpId = crypto.randomUUID();
+    }
+    pop.dataset.anchorId = anchorBtn.dataset.zmWpId;
+    pop.innerHTML = "";
+    renderFn(pop);
+    pop.hidden = false;
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const popWidth = pop.offsetWidth || 200;
+    const left = Math.max(8, Math.min(window.innerWidth - popWidth - 8, rect.left));
+    const top = Math.min(window.innerHeight - 60, rect.bottom + 6);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  function detectCurrentBlockLabel(editor) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return "Normal";
+    const node = sel.anchorNode;
+    const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    if (!el || !editor?.contains(el)) return "Normal";
+    const block = el.closest("h1, h2, h3, blockquote, pre, p, div");
+    if (!block || block === editor) return "Normal";
+    const tag = block.tagName;
+    if (tag === "H1") return "Heading 1";
+    if (tag === "H2") return "Heading 2";
+    if (tag === "H3") return "Heading 3";
+    if (tag === "BLOCKQUOTE") return "Quote";
+    if (tag === "PRE") return "Code";
+    return "Normal";
+  }
+
+  function syncWordToolbarState() {
+    document.querySelectorAll(".note-toolbar[data-zm-word-ready='1']").forEach((toolbar) => {
+      const editor = findEditorForToolbar(toolbar);
+      const styleLabel = toolbar.querySelector(".zm-word-style-label");
+      if (styleLabel && editor) {
+        styleLabel.textContent = detectCurrentBlockLabel(editor);
+      }
+
+      const cmdMap = [
+        [".zm-word-align-left", "justifyLeft"],
+        [".zm-word-align-center", "justifyCenter"],
+        [".zm-word-align-right", "justifyRight"],
+      ];
+      cmdMap.forEach(([sel, cmd]) => {
+        const btn = toolbar.querySelector(sel);
+        if (btn) {
+          let active = false;
+          try {
+            active = document.queryCommandState(cmd);
+          } catch {}
+          btn.classList.toggle("is-active", active);
+        }
+      });
+    });
+
+    updateTableMiniBar();
+  }
+
+  function installTableMiniBar() {
+    if ($("zmTableMiniBar")) return;
+    const bar = document.createElement("div");
+    bar.id = "zmTableMiniBar";
+    bar.hidden = true;
+    bar.innerHTML =
+      `<button type="button" data-tbl-act="addRow">+ Row</button>` +
+      `<button type="button" data-tbl-act="addCol">+ Col</button>` +
+      `<button type="button" data-tbl-act="delRow">− Row</button>` +
+      `<button type="button" class="danger" data-tbl-act="delTable">Delete table</button>`;
+    document.body.append(bar);
+
+    bar.addEventListener("mousedown", (ev) => ev.preventDefault());
+    bar.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-tbl-act]");
+      if (!btn || !activeTableCell) return;
+      const table = activeTableCell.closest("table");
+      const row = activeTableCell.closest("tr");
+      const editor = table?.closest('[contenteditable="true"]');
+      if (!table || !row) return;
+
+      const act = btn.dataset.tblAct;
+      if (act === "addRow") {
+        const tbody = table.querySelector("tbody") || table;
+        const colCount = row.children.length || 2;
+        const newRow = document.createElement("tr");
+        for (let i = 0; i < colCount; i++) {
+          const td = document.createElement("td");
+          td.innerHTML = "<br>";
+          newRow.append(td);
+        }
+        if (row.parentElement?.tagName === "THEAD") {
+          tbody.prepend(newRow);
+        } else {
+          row.after(newRow);
+        }
+      } else if (act === "addCol") {
+        const idx = Array.from(row.children).indexOf(activeTableCell);
+        table.querySelectorAll("tr").forEach((tr) => {
+          const isHead = tr.parentElement?.tagName === "THEAD";
+          const cell = document.createElement(isHead ? "th" : "td");
+          cell.innerHTML = isHead ? "Column" : "<br>";
+          const ref = tr.children[idx];
+          if (ref) ref.after(cell);
+          else tr.append(cell);
+        });
+      } else if (act === "delRow") {
+        const allRows = table.querySelectorAll("tr");
+        if (allRows.length <= 1) {
+          table.remove();
+          bar.hidden = true;
+        } else {
+          row.remove();
+        }
+      } else if (act === "delTable") {
+        table.remove();
+        bar.hidden = true;
+      }
+      notifyEditorInput(editor);
+      updateTableMiniBar();
+    });
+  }
+
+  function updateTableMiniBar() {
+    const bar = $("zmTableMiniBar");
+    if (!bar) return;
+    const sel = window.getSelection();
+    const node = sel?.anchorNode;
+    const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    const cell = el?.closest?.('[contenteditable="true"] td, [contenteditable="true"] th');
+    const table = cell?.closest?.("table");
+    if (!cell || !table) {
+      activeTableCell = null;
+      bar.hidden = true;
+      return;
+    }
+    activeTableCell = cell;
+    const rect = table.getBoundingClientRect();
+    bar.hidden = false;
+    const left = Math.max(8, Math.min(window.innerWidth - 260, rect.left));
+    const top = Math.max(8, rect.top - 34);
+    bar.style.left = `${left}px`;
+    bar.style.top = `${top}px`;
+  }
+
+  function makeSep(order) {
+    const sep = document.createElement("span");
+    sep.className = "zm-word-sep";
+    sep.setAttribute("aria-hidden", "true");
+    sep.style.order = String(order);
+    return sep;
+  }
+
+  function makeWordBtn({ title, html, order, className = "", onClick }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.title = title;
+    btn.setAttribute("aria-label", title);
+    btn.innerHTML = html;
+    btn.style.order = String(order);
+    if (className) btn.className = className;
+    btn.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      saveCurrentSelection();
+    });
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      onClick(btn);
+    });
+    return btn;
+  }
+
+  function upgradeWordToolbars() {
+    document.querySelectorAll(".note-toolbar").forEach((toolbar) => {
+      if (toolbar.dataset.zmWordReady === "1") return;
+      toolbar.dataset.zmWordReady = "1";
+
+      const getEd = () => findEditorForToolbar(toolbar);
+
+      // 1. Classify existing native buttons and assign MS Word group order
+      const existing = Array.from(toolbar.children).filter((el) =>
+        el.matches("button, label, .note-photo-button"),
+      );
+
+      existing.forEach((el) => {
+        const meta = `${el.title || ""} ${el.getAttribute("aria-label") || ""} ${el.className || ""}`.toLowerCase();
+        const text = el.textContent.trim();
+
+        el.addEventListener("mousedown", () => saveCurrentSelection());
+
+        if (text === "H2" || /heading|h2/i.test(meta)) {
+          // Replaced by full MS Word "Normal ▾" Styles dropdown
+          el.style.display = "none";
+          el.style.order = "11";
+        } else if (text === "B" || /\bbold\b/i.test(meta)) {
+          el.style.order = "20";
+        } else if (text === "I" || /\bitalic\b/i.test(meta)) {
+          el.style.order = "21";
+        } else if (text === "U" || /\bunderline\b/i.test(meta)) {
+          el.style.order = "22";
+        } else if (text === "S" || /\bstrike/i.test(meta)) {
+          el.style.order = "23";
+        } else if (text === "•" || /bullet|unordered/i.test(meta)) {
+          el.style.order = "30";
+        } else if (text === "1." || /number|ordered/i.test(meta)) {
+          el.style.order = "31";
+        } else if (text === "☑" || /check|task|todo/i.test(meta)) {
+          el.style.order = "32";
+        } else if (text === "↶" || /\bundo\b/i.test(meta)) {
+          el.classList.add("zm-tb-undo");
+          el.style.order = "90";
+        } else if (text === "↷" || /\bredo\b/i.test(meta)) {
+          el.classList.add("zm-tb-redo");
+          el.style.order = "91";
+        } else {
+          // Photo / Image button: fix overlapping glyph while keeping <input type="file">
+          const fileInput = el.querySelector('input[type="file"]');
+          const isPhoto =
+            !!fileInput ||
+            el.classList.contains("note-photo-button") ||
+            /photo|image|picture|ảnh|hình/i.test(meta);
+
+          if (isPhoto) {
+            el.style.order = "43";
+            Array.from(el.childNodes).forEach((node) => {
+              if (node !== fileInput) node.remove();
+            });
+            const iconSpan = document.createElement("span");
+            iconSpan.className = "zm-tb-icon";
+            iconSpan.innerHTML = ICONS.image;
+            el.prepend(iconSpan);
+            if (!el.title) el.title = "Insert image";
+          } else {
+            el.style.order = "44";
+          }
+        }
+      });
+
+      // 2. Group 1: MS Word Styles Dropdown ("Normal ▾")
+      const styleBtn = makeWordBtn({
+        title: "Paragraph style (Normal, Heading 1-3, Quote, Code)",
+        html: `<span class="zm-word-style-label">Normal</span>${ICONS.chevronDown}`,
+        order: 10,
+        className: "zm-word-style-btn",
+        onClick: (btn) => {
+          openWordPopover(btn, (pop) => {
+            const current = detectCurrentBlockLabel(getEd());
+            const styles = [
+              { label: "Normal", tag: "P", preview: 'font-size:13px;font-weight:400;' },
+              { label: "Heading 1", tag: "H1", preview: 'font-size:17px;font-weight:750;' },
+              { label: "Heading 2", tag: "H2", preview: 'font-size:15px;font-weight:700;' },
+              { label: "Heading 3", tag: "H3", preview: 'font-size:13.5px;font-weight:700;' },
+              { label: "Quote", tag: "BLOCKQUOTE", preview: 'font-size:13px;font-style:italic;color:#475569;' },
+              { label: "Code", tag: "PRE", preview: 'font-size:12px;font-family:monospace;' },
+            ];
+            pop.innerHTML = `<div class="zm-wp-title">Text Styles</div>`;
+            styles.forEach((st) => {
+              const item = document.createElement("button");
+              item.type = "button";
+              item.className = `zm-wp-style-item ${current === st.label ? "is-selected" : ""}`;
+              item.innerHTML = `<span style="${st.preview}">${st.label}</span>${current === st.label ? "<span>✓</span>" : ""}`;
+              item.addEventListener("mousedown", (ev) => ev.preventDefault());
+              item.addEventListener("click", () => {
+                applyBlockStyle(getEd(), st.tag);
+                closeWordPopover();
+              });
+              pop.append(item);
+            });
+          });
+        },
+      });
+      toolbar.append(styleBtn, makeSep(19));
+
+      // 3. Group 2: Font Color Split, Highlight Split & Clear Formatting ("Tx")
+      const textColorWrap = document.createElement("span");
+      textColorWrap.className = "zm-word-split";
+      textColorWrap.style.order = "24";
+      textColorWrap.innerHTML =
+        `<button type="button" class="zm-word-color-main" title="Font color"><span style="font-weight:800;font-size:13px;line-height:1;">A</span><span class="zm-word-color-bar" style="background:${activeWordColor}"></span></button>` +
+        `<button type="button" class="zm-word-caret" title="Choose font color">▾</button>`;
+
+      textColorWrap.querySelectorAll("button").forEach((b) =>
+        b.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          saveCurrentSelection();
+        }),
+      );
+      textColorWrap.querySelector(".zm-word-color-main").addEventListener("click", () => {
+        runWordCommand(getEd(), "foreColor", activeWordColor);
+      });
+      textColorWrap.querySelector(".zm-word-caret").addEventListener("click", (caretBtn) => {
+        openWordPopover(caretBtn, (pop) => {
+          pop.innerHTML = `<div class="zm-wp-title">Font Color</div><div class="zm-wp-swatches"></div>`;
+          const grid = pop.querySelector(".zm-wp-swatches");
+          WORD_TEXT_COLORS.forEach((hex) => {
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "zm-wp-swatch";
+            sw.style.background = hex;
+            sw.title = hex;
+            sw.addEventListener("mousedown", (ev) => ev.preventDefault());
+            sw.addEventListener("click", () => {
+              activeWordColor = hex;
+              textColorWrap.querySelector(".zm-word-color-bar").style.background = hex;
+              runWordCommand(getEd(), "foreColor", hex);
+              closeWordPopover();
+            });
+            grid.append(sw);
+          });
+        });
+      });
+
+      const hlWrap = document.createElement("span");
+      hlWrap.className = "zm-word-split";
+      hlWrap.style.order = "25";
+      hlWrap.innerHTML =
+        `<button type="button" class="zm-word-color-main" title="Text highlight color"><span style="font-weight:700;font-size:11.5px;line-height:1;">ab</span><span class="zm-word-hl-bar" style="background:${activeWordHighlight}"></span></button>` +
+        `<button type="button" class="zm-word-caret" title="Choose highlight color">▾</button>`;
+
+      hlWrap.querySelectorAll("button").forEach((b) =>
+        b.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          saveCurrentSelection();
+        }),
+      );
+      hlWrap.querySelector(".zm-word-color-main").addEventListener("click", () => {
+        runWordCommand(getEd(), "hiliteColor", activeWordHighlight);
+      });
+      hlWrap.querySelector(".zm-word-caret").addEventListener("click", (caretBtn) => {
+        openWordPopover(caretBtn, (pop) => {
+          pop.innerHTML = `<div class="zm-wp-title">Text Highlight</div><div class="zm-wp-swatches"></div>`;
+          const grid = pop.querySelector(".zm-wp-swatches");
+          WORD_HIGHLIGHT_COLORS.forEach((hex) => {
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "zm-wp-swatch";
+            sw.style.background = hex;
+            sw.addEventListener("mousedown", (ev) => ev.preventDefault());
+            sw.addEventListener("click", () => {
+              activeWordHighlight = hex;
+              hlWrap.querySelector(".zm-word-hl-bar").style.background = hex;
+              runWordCommand(getEd(), "hiliteColor", hex);
+              closeWordPopover();
+            });
+            grid.append(sw);
+          });
+          const noColorBtn = document.createElement("button");
+          noColorBtn.type = "button";
+          noColorBtn.className = "zm-wp-reset-btn";
+          noColorBtn.textContent = "No Color";
+          noColorBtn.addEventListener("mousedown", (ev) => ev.preventDefault());
+          noColorBtn.addEventListener("click", () => {
+            runWordCommand(getEd(), "hiliteColor", "transparent");
+            closeWordPopover();
+          });
+          pop.append(noColorBtn);
+        });
+      });
+
+      const clearFmtBtn = makeWordBtn({
+        title: "Clear all formatting (Tx)",
+        html: '<span style="font-size:12.5px;font-weight:700;">T<sub style="font-size:9px;">x</sub></span>',
+        order: 26,
+        onClick: () => clearAllFormatting(getEd()),
+      });
+
+      toolbar.append(textColorWrap, hlWrap, clearFmtBtn, makeSep(29));
+
+      // 4. Group 3: Paragraph Alignment & Indentation
+      const alignLeftBtn = makeWordBtn({
+        title: "Align Left",
+        html: ICONS.alignLeft,
+        order: 33,
+        className: "zm-word-align-left",
+        onClick: () => runWordCommand(getEd(), "justifyLeft"),
+      });
+      const alignCenterBtn = makeWordBtn({
+        title: "Center",
+        html: ICONS.alignCenter,
+        order: 34,
+        className: "zm-word-align-center",
+        onClick: () => runWordCommand(getEd(), "justifyCenter"),
+      });
+      const alignRightBtn = makeWordBtn({
+        title: "Align Right",
+        html: ICONS.alignRight,
+        order: 35,
+        className: "zm-word-align-right",
+        onClick: () => runWordCommand(getEd(), "justifyRight"),
+      });
+      const outdentBtn = makeWordBtn({
+        title: "Decrease Indent",
+        html: ICONS.outdent,
+        order: 36,
+        onClick: () => runWordCommand(getEd(), "outdent"),
+      });
+      const indentBtn = makeWordBtn({
+        title: "Increase Indent",
+        html: ICONS.indent,
+        order: 37,
+        onClick: () => runWordCommand(getEd(), "indent"),
+      });
+
+      toolbar.append(alignLeftBtn, alignCenterBtn, alignRightBtn, outdentBtn, indentBtn, makeSep(39));
+
+      // 5. Group 4: Insert Table (Grid Picker), Link & Horizontal Divider
+      const tableBtn = makeWordBtn({
+        title: "Insert Table",
+        html: `${ICONS.table}<span style="font-size:9px;color:#64748b;">▾</span>`,
+        order: 40,
+        className: "zm-word-table-btn",
+        onClick: (btn) => {
+          openWordPopover(btn, (pop) => {
+            pop.innerHTML = `<div class="zm-wp-title" id="zmTblDimLabel">Insert Table (3 × 2)</div><div class="zm-wp-grid"></div>`;
+            const label = pop.querySelector("#zmTblDimLabel");
+            const grid = pop.querySelector(".zm-wp-grid");
+            const maxR = 5;
+            const maxC = 6;
+            const cells = [];
+
+            const highlightCells = (rMax, cMax) => {
+              label.textContent = `Insert Table (${cMax} × ${rMax})`;
+              cells.forEach(({ el, r, c }) => {
+                el.classList.toggle("is-hot", r <= rMax && c <= cMax);
+              });
+            };
+
+            for (let r = 1; r <= maxR; r++) {
+              for (let c = 1; c <= maxC; c++) {
+                const cell = document.createElement("button");
+                cell.type = "button";
+                cell.className = "zm-wp-cell";
+                cell.addEventListener("mouseenter", () => highlightCells(r, c));
+                cell.addEventListener("mousedown", (ev) => ev.preventDefault());
+                cell.addEventListener("click", () => {
+                  insertTableAtCursor(getEd(), r, c);
+                  closeWordPopover();
+                });
+                grid.append(cell);
+                cells.push({ el: cell, r, c });
+              }
+            }
+            highlightCells(2, 3);
+          });
+        },
+      });
+
+      const linkBtn = makeWordBtn({
+        title: "Insert Link",
+        html: ICONS.link,
+        order: 41,
+        onClick: (btn) => {
+          const selectedText = savedSelection?.range?.toString()?.trim() || "";
+          openWordPopover(btn, (pop) => {
+            pop.innerHTML =
+              `<div class="zm-wp-title">Insert Hyperlink</div>` +
+              `<div class="zm-wp-link-form">` +
+              `<input type="text" id="zmWpLinkText" placeholder="Display text (optional)" value="${e(selectedText)}">` +
+              `<input type="url" id="zmWpLinkUrl" placeholder="https://example.com">` +
+              `<button type="button" class="primary" id="zmWpLinkApply" style="height:32px;border-radius:8px;">Insert Link</button>` +
+              `</div>`;
+            const urlInput = pop.querySelector("#zmWpLinkUrl");
+            const textInput = pop.querySelector("#zmWpLinkText");
+            setTimeout(() => urlInput?.focus(), 20);
+
+            const submitLink = () => {
+              let url = urlInput.value.trim();
+              if (!url) return;
+              if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+              const label = textInput.value.trim() || url;
+              const ed = restoreEditorSelection(getEd());
+              if (ed) {
+                const html = `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)}</a>&nbsp;`;
+                document.execCommand("insertHTML", false, html);
+                notifyEditorInput(ed);
+              }
+              closeWordPopover();
+            };
+
+            pop.querySelector("#zmWpLinkApply").addEventListener("click", submitLink);
+            urlInput.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter") {
+                ev.preventDefault();
+                submitLink();
+              }
+            });
+          });
+        },
+      });
+
+      const hrBtn = makeWordBtn({
+        title: "Insert Horizontal Line",
+        html: ICONS.hr,
+        order: 42,
+        onClick: () => {
+          const ed = restoreEditorSelection(getEd());
+          if (!ed) return;
+          document.execCommand("insertHTML", false, "<hr><p><br></p>");
+          notifyEditorInput(ed);
+        },
+      });
+
+      toolbar.append(tableBtn, linkBtn, hrBtn);
+    });
+  }
+
+  function installWordEditorListeners() {
+    if (document.body.dataset.zmWordListenersBound === "1") return;
+    document.body.dataset.zmWordListenersBound = "1";
+
+    document.addEventListener("selectionchange", () => {
+      saveCurrentSelection();
+      syncWordToolbarState();
+    });
+
+    document.addEventListener("click", (ev) => {
+      const pop = $("zmWordPopover");
+      if (pop && !pop.hidden && !pop.contains(ev.target) && !ev.target.closest(".note-toolbar")) {
+        closeWordPopover();
+      }
+    });
+
+    // Tab navigation inside MS Word tables
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Tab") return;
+      const sel = window.getSelection();
+      const node = sel?.anchorNode;
+      const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+      const cell = el?.closest?.('[contenteditable="true"] td, [contenteditable="true"] th');
+      const table = cell?.closest?.("table");
+      if (!cell || !table) return;
+
+      ev.preventDefault();
+      const allCells = Array.from(table.querySelectorAll("th, td"));
+      const idx = allCells.indexOf(cell);
+      const nextIdx = ev.shiftKey ? idx - 1 : idx + 1;
+      if (nextIdx >= 0 && nextIdx < allCells.length) {
+        const target = allCells[nextIdx];
+        const r = document.createRange();
+        r.selectNodeContents(target);
+        r.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Collapsible Sections & Scroll-to-Top Helper
+     ------------------------------------------------------------------------ */
+  function loadCollapseState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(COLLAPSE_STATE_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function isSectionCollapsed(key) {
+    return !!loadCollapseState()[key];
+  }
+
+  function setSectionCollapsed(key, collapsed) {
+    try {
+      const state = loadCollapseState();
+      state[key] = !!collapsed;
+      localStorage.setItem(COLLAPSE_STATE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function makeFoldButton(key, label) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "zm-fold-btn";
+    btn.dataset.zmFoldKey = key;
+    const collapsed = isSectionCollapsed(key);
+    btn.setAttribute("aria-expanded", String(!collapsed));
+    btn.setAttribute("aria-label", collapsed ? `Expand ${label}` : `Collapse ${label}`);
+    btn.title = collapsed ? `Expand ${label}` : `Collapse ${label}`;
+    btn.innerHTML = ICONS.chevronDown;
+    return btn;
+  }
+
+  function bindCollapsibleCard({ key, label, container, headerEl, insertTarget, collapsedClass = "is-collapsed" }) {
+    if (!container || !headerEl) return;
+
+    const applyState = () => {
+      const collapsed = isSectionCollapsed(key);
+      container.classList.toggle(collapsedClass, collapsed);
+      const btn = headerEl.querySelector(`.zm-fold-btn[data-zm-fold-key="${key}"]`);
+      if (btn) {
+        btn.setAttribute("aria-expanded", String(!collapsed));
+        btn.setAttribute("aria-label", collapsed ? `Expand ${label}` : `Collapse ${label}`);
+        btn.title = collapsed ? `Expand ${label}` : `Collapse ${label}`;
+      }
+    };
+
+    if (!headerEl.querySelector(`.zm-fold-btn[data-zm-fold-key="${key}"]`)) {
+      const btn = makeFoldButton(key, label);
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        setSectionCollapsed(key, !isSectionCollapsed(key));
+        applyState();
+      });
+
+      if (insertTarget && insertTarget.parentElement === headerEl) {
+        headerEl.insertBefore(btn, insertTarget);
+      } else {
+        headerEl.append(btn);
+      }
+
+      if (!headerEl.dataset.zmFoldHeaderBound) {
+        headerEl.dataset.zmFoldHeaderBound = "1";
+        headerEl.classList.add("zm-fold-header-clickable");
+        headerEl.addEventListener("click", (ev) => {
+          if (ev.target.closest("button, a, input, select, textarea, summary, label, details")) return;
+          setSectionCollapsed(key, !isSectionCollapsed(key));
+          applyState();
+        });
+      }
+    }
+
+    applyState();
+  }
+
+  function applyWorkspaceCollapsibles() {
+    const meetingHeader = document.querySelector("#editorView .meeting-header");
+    const statusArea = meetingHeader?.querySelector(".status");
+    const moreBtn = $("moreBtn");
+    if (meetingHeader && statusArea) {
+      bindCollapsibleCard({
+        key: "meetingMeta",
+        label: "meeting details",
+        container: meetingHeader,
+        headerEl: statusArea,
+        insertTarget: moreBtn,
+      });
+    }
+
+    const audioSection = document.querySelector("#notePanel .notes-audio");
+    const audioHead = audioSection?.querySelector(".notes-side-head");
+    if (audioSection && audioHead) {
+      bindCollapsibleCard({
+        key: "audio",
+        label: "Audio panel",
+        container: audioSection,
+        headerEl: audioHead,
+      });
+    }
+
+    const transcriptCard = document.querySelector("#notePanel .transcript-card");
+    const transcriptHead = transcriptCard?.querySelector(".card-title");
+    if (transcriptCard && transcriptHead) {
+      bindCollapsibleCard({
+        key: "transcript",
+        label: "Meeting transcript",
+        container: transcriptCard,
+        headerEl: transcriptHead,
+      });
+    }
+
+    const summaryPanel = $("summaryPanel");
+    const recapHead = summaryPanel?.querySelector(":scope > .panel-intro.split");
+    const genSummaryBtn = $("generateSummaryBtn");
+    if (summaryPanel && recapHead && genSummaryBtn) {
+      let actionsWrap = recapHead.querySelector(".zm-recap-head-actions");
+      if (!actionsWrap) {
+        actionsWrap = document.createElement("div");
+        actionsWrap.className = "zm-recap-head-actions";
+        recapHead.append(actionsWrap);
+        actionsWrap.append(genSummaryBtn);
+      }
+      bindCollapsibleCard({
+        key: "recap",
+        label: "Meeting recap",
+        container: summaryPanel,
+        headerEl: actionsWrap,
+        collapsedClass: "is-recap-collapsed",
+      });
+    }
+
+    const solutionPanel = summaryPanel?.querySelector(".solution-panel");
+    const solutionHead = solutionPanel?.querySelector(":scope > .panel-intro.split");
+    const genSolBtn = $("generateSolutionsBtn");
+    if (solutionPanel && solutionHead && genSolBtn) {
+      let actionsWrap = solutionHead.querySelector(".zm-recap-head-actions");
+      if (!actionsWrap) {
+        actionsWrap = document.createElement("div");
+        actionsWrap.className = "zm-recap-head-actions";
+        solutionHead.append(actionsWrap);
+        actionsWrap.append(genSolBtn);
+      }
+      bindCollapsibleCard({
+        key: "solutions",
+        label: "Suggested solutions",
+        container: solutionPanel,
+        headerEl: actionsWrap,
+      });
+    }
+  }
+
+  function installScrollTopButton() {
+    if ($("zmScrollTopBtn")) return;
+    const btn = document.createElement("button");
+    btn.id = "zmScrollTopBtn";
+    btn.type = "button";
+    btn.hidden = true;
+    btn.title = "Back to top";
+    btn.innerHTML = "↑ Top";
+    document.body.append(btn);
+
+    const shell = document.querySelector("main.shell");
+    const getScrollY = () => Math.max(window.scrollY || 0, shell?.scrollTop || 0);
+
+    const updateVisibility = () => {
+      btn.hidden = getScrollY() < 260;
+    };
+
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    if (shell) shell.addEventListener("scroll", updateVisibility, { passive: true });
+
+    btn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (shell && typeof shell.scrollTo === "function") {
+        shell.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Calendar Storage & Alerts
+     ------------------------------------------------------------------------ */
   function loadCachedEvents() {
     try {
       const raw = JSON.parse(localStorage.getItem(CAL_CACHE_KEY) || "[]");
@@ -762,15 +1679,19 @@
       const allEvents = loadCachedEvents();
       const visibleEvents = showAllEvents ? allEvents : allEvents.slice(0, 4);
       const isAlertOn = alertsEnabled();
+      const isScheduleCollapsed = isSectionCollapsed("schedule");
+
+      widget.classList.toggle("is-collapsed", isScheduleCollapsed);
 
       widget.innerHTML =
-        `<div class="zm-cal-head">` +
+        `<div class="zm-cal-head zm-fold-header-clickable">` +
         `<div class="zm-cal-title-wrap">${ICONS.calendar}<h2>Upcoming schedule</h2>${allEvents.length ? `<span class="zm-cal-count">${allEvents.length}</span>` : ""}</div>` +
         `<div class="zm-cal-actions">` +
         `<button id="zmCalAlertBtn" type="button" class="zm-cal-tool-btn ${isAlertOn ? "is-alert-on" : ""}" title="Toggle 10-minute and 1-minute meeting reminders">${isAlertOn ? ICONS.bell + " Alerts on" : ICONS.bellOff + " Alerts off"}</button>` +
         `<label class="zm-cal-tool-btn" title="Import .ics calendar invite from Outlook, Teams, Gmail, or Apple Calendar">${ICONS.upload} Import .ics<input id="zmCalIcsInput" type="file" accept=".ics,text/calendar" hidden></label>` +
         `<button id="zmCalSyncBtn" type="button" class="zm-cal-tool-btn" title="Sync upcoming meetings from Google Calendar">${ICONS.sync} Sync</button>` +
         `${allEvents.length ? `<button id="zmCalClearBtn" type="button" class="link-btn zm-cal-clear-btn" title="Clear schedule list">Clear</button>` : ""}` +
+        `<button id="zmCalFoldBtn" type="button" class="zm-fold-btn" aria-expanded="${!isScheduleCollapsed}" title="${isScheduleCollapsed ? "Expand schedule" : "Collapse schedule"}">${ICONS.chevronDown}</button>` +
         `</div></div>` +
         (allEvents.length
           ? `<div class="zm-cal-list">${visibleEvents
@@ -803,6 +1724,27 @@
               : "")
           : `<p class="zm-cal-empty">No upcoming invites queued. Import an <code>.ics</code> file or click <strong>Sync</strong> to pull from Google Calendar.</p>`);
 
+      const toggleScheduleFold = () => {
+        setSectionCollapsed("schedule", !isSectionCollapsed("schedule"));
+        renderCalendarWidget();
+      };
+
+      const calHead = widget.querySelector(".zm-cal-head");
+      if (calHead) {
+        calHead.onclick = (ev) => {
+          if (ev.target.closest("button, a, input, label")) return;
+          toggleScheduleFold();
+        };
+      }
+
+      const foldBtn = $("zmCalFoldBtn");
+      if (foldBtn) {
+        foldBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          toggleScheduleFold();
+        };
+      }
+
       const alertBtn = $("zmCalAlertBtn");
       if (alertBtn) alertBtn.onclick = () => A.run(toggleAlertsPermission);
 
@@ -820,6 +1762,7 @@
           }
           const merged = [...parsed, ...loadCachedEvents()];
           saveCachedEvents(merged);
+          setSectionCollapsed("schedule", false);
           renderCalendarWidget();
           checkUpcomingReminders();
           if (parsed.length === 1) {
@@ -985,7 +1928,13 @@
       `<button type="button" class="ghost" id="zmCalOutOutlook">Outlook / Teams Follow-up</button>` +
       `<button type="button" class="ghost" id="zmCalOutIcs">Download Follow-up .ics</button>` +
       `</div>`;
-    headerStatus.append(menu);
+
+    const moreBtn = $("moreBtn");
+    if (moreBtn && moreBtn.parentElement === headerStatus) {
+      headerStatus.insertBefore(menu, moreBtn);
+    } else {
+      headerStatus.append(menu);
+    }
 
     $("zmCalCurGoogle").onclick = () => {
       menu.open = false;
@@ -1023,14 +1972,20 @@
     }
   }
 
+  function applyAllEnhancements() {
+    renderCalendarWidget();
+    injectEditorFollowUpMenu();
+    applyWorkspaceCollapsibles();
+    upgradeWordToolbars();
+  }
+
   function bindZmRenderHook() {
     const zm = window.ZM;
     if (!zm || typeof zm.render !== "function" || zm.render.__zmCalWrapped) return;
     const origRender = zm.render;
     const wrapped = function (...args) {
       const res = origRender.apply(this, args);
-      renderCalendarWidget();
-      injectEditorFollowUpMenu();
+      applyAllEnhancements();
       return res;
     };
     wrapped.__zmCalWrapped = true;
@@ -1040,12 +1995,19 @@
   function bootCalendarModule() {
     preloadGoogleGis();
     bindZmRenderHook();
-    renderCalendarWidget();
-    injectEditorFollowUpMenu();
+    installWordEditorListeners();
+    installTableMiniBar();
+    applyAllEnhancements();
+    installScrollTopButton();
     checkUpcomingReminders();
   }
 
   window.addEventListener("zminutes:ready", bootCalendarModule);
+  document.addEventListener("click", (ev) => {
+    if (ev.target.closest(".tab, .nav-item, .meeting-card")) {
+      requestAnimationFrame(applyAllEnhancements);
+    }
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootCalendarModule, { once: true });
