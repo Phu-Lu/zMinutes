@@ -1,5 +1,5 @@
 /* ==========================================================================
-   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v203)
+   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v204)
    ========================================================================== */
 
 :root {
@@ -99,13 +99,13 @@ body {
 /* --------------------------------------------------------------------------
    1. Sidebar Navigation Polish
    -------------------------------------------------------------------------- */
-.sb .sb-panel {
+:is(#_, html) :is(#__, body) .sb .sb-panel {
   background: var(--zm-surface);
   border-right: 1px solid var(--zm-border);
 }
 
-.sb .nav-item,
-.sb .proj-list button {
+:is(#_, html) :is(#__, body) .sb .nav-item,
+:is(#_, html) :is(#__, body) .sb .proj-list button {
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
@@ -113,21 +113,21 @@ body {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-.sb .nav-item:hover,
-.sb .proj-list button:hover {
+:is(#_, html) :is(#__, body) .sb .nav-item:hover,
+:is(#_, html) :is(#__, body) .sb .proj-list button:hover {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
 }
 
-.sb .nav-item.active,
-.sb .nav-item[aria-current="page"],
-.sb .proj-list button.active {
+:is(#_, html) :is(#__, body) .sb .nav-item.active,
+:is(#_, html) :is(#__, body) .sb .nav-item[aria-current="page"],
+:is(#_, html) :is(#__, body) .sb .proj-list button.active {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
   font-weight: 650;
 }
 
-.sb .sb-title {
+:is(#_, html) :is(#__, body) .sb .sb-title {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -139,7 +139,7 @@ body {
 /* --------------------------------------------------------------------------
    2. Sleek Topbar
    -------------------------------------------------------------------------- */
-.app .topbar {
+:is(#_, html) :is(#__, body) .app .topbar {
   height: 52px;
   padding: 0 4px;
   background: transparent;
@@ -154,13 +154,13 @@ body {
   display: none;
 }
 
-.topbar .crumbs {
+:is(#_, html) :is(#__, body) .topbar .crumbs {
   font-size: 13px;
   font-weight: 500;
   color: var(--zm-text-muted);
 }
 
-.topbar .top-actions {
+:is(#_, html) :is(#__, body) .topbar .top-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -222,7 +222,7 @@ body {
   background: var(--zm-accent-hover);
 }
 
-.topbar .top-more > summary {
+:is(#_, html) :is(#__, body) .topbar .top-more > summary {
   list-style: none;
   width: 32px;
   height: 32px;
@@ -234,7 +234,7 @@ body {
   cursor: pointer;
 }
 
-.topbar .top-more > summary:hover {
+:is(#_, html) :is(#__, body) .topbar .top-more > summary:hover {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
 }
@@ -556,7 +556,7 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   5. MS Word-Style Formatting Ribbon Toolbar (Strict Single-Row Lock)
+   5. MS Word-Style Formatting Ribbon Toolbar (Strict 2-ID Single-Row Lock)
    -------------------------------------------------------------------------- */
 #notePanel .notes-writing {
   background: var(--zm-surface);
@@ -566,8 +566,8 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#notePanel .notes-compose,
-.zm-word-compose {
+:is(#_, html) :is(#__, body) .notes-compose,
+:is(#_, html) :is(#__, body) .zm-word-compose {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--zm-border);
@@ -576,11 +576,8 @@ body {
   overflow: visible;
 }
 
-#notePanel .note-toolbar,
-#notesView .note-toolbar,
-.notes-compose .note-toolbar,
-main.shell .note-toolbar,
-main.shell .zm-word-toolbar {
+:is(#_, html) :is(#__, body) .note-toolbar,
+:is(#_, html) :is(#__, body) .zm-word-toolbar {
   position: sticky;
   top: 0;
   z-index: 25;
@@ -601,16 +598,16 @@ main.shell .zm-word-toolbar {
   backdrop-filter: blur(8px);
 }
 
-main.shell .note-toolbar::-webkit-scrollbar,
-main.shell .zm-word-toolbar::-webkit-scrollbar {
+:is(#_, html) :is(#__, body) .note-toolbar::-webkit-scrollbar,
+:is(#_, html) :is(#__, body) .zm-word-toolbar::-webkit-scrollbar {
   display: none;
 }
 
 /* Inline Audio / Auto-Transcribe Strip inside Personal Notes Toolbar */
-main.shell .note-toolbar .record-strip,
-main.shell .zm-word-toolbar .record-strip,
-main.shell .note-toolbar > div:first-child:has(button),
-main.shell .zm-word-toolbar > div:first-child:has(button) {
+:is(#_, html) :is(#__, body) .note-toolbar .record-strip,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip,
+:is(#_, html) :is(#__, body) .note-toolbar > div:first-child:has(button),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > div:first-child:has(button) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -622,25 +619,28 @@ main.shell .zm-word-toolbar > div:first-child:has(button) {
   flex-shrink: 0 !important;
 }
 
-main.shell .note-toolbar .record-strip button,
-main.shell .zm-word-toolbar .record-strip button {
+:is(#_, html) :is(#__, body) .note-toolbar .record-strip button,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip button {
   width: auto !important;
   min-width: 0 !important;
+  max-width: none !important;
   height: 24px !important;
   padding: 0 9px !important;
   border-radius: 999px !important;
   font-size: 11.5px !important;
   white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
 
-main.shell .note-toolbar label:has(input[type="checkbox"]),
-main.shell .zm-word-toolbar label:has(input[type="checkbox"]) {
+:is(#_, html) :is(#__, body) .note-toolbar label:has(input[type="checkbox"]),
+:is(#_, html) :is(#__, body) .zm-word-toolbar label:has(input[type="checkbox"]) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
   gap: 4px !important;
   width: auto !important;
   min-width: 0 !important;
+  max-width: none !important;
   height: 24px !important;
   padding: 0 4px !important;
   font-size: 11.5px !important;
@@ -649,12 +649,11 @@ main.shell .zm-word-toolbar label:has(input[type="checkbox"]) {
   flex-shrink: 0 !important;
 }
 
-main.shell .note-toolbar > button,
-main.shell .note-toolbar > .note-photo-button,
-main.shell .note-toolbar .zm-word-split > button,
-main.shell .zm-word-toolbar > button,
-main.shell .zm-word-toolbar > .note-photo-button,
-main.shell .zm-word-toolbar .zm-word-split > button {
+/* Standard 24x24px Formatting Buttons */
+:is(#_, html) :is(#__, body) .note-toolbar > button,
+:is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button {
   position: relative;
   display: inline-flex !important;
   flex-direction: row !important;
@@ -664,6 +663,7 @@ main.shell .zm-word-toolbar .zm-word-split > button {
   width: 24px !important;
   height: 24px !important;
   min-width: 24px !important;
+  max-width: 24px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 1px solid transparent;
@@ -679,42 +679,42 @@ main.shell .zm-word-toolbar .zm-word-split > button {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
-main.shell .note-toolbar > button::before,
-main.shell .note-toolbar > button::after,
-main.shell .note-toolbar .note-photo-button::before,
-main.shell .note-toolbar .note-photo-button::after,
-main.shell .zm-word-toolbar > button::before,
-main.shell .zm-word-toolbar > button::after {
+:is(#_, html) :is(#__, body) .note-toolbar > button::before,
+:is(#_, html) :is(#__, body) .note-toolbar > button::after,
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button::before,
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button::after,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button::before,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button::after {
   content: none !important;
 }
 
-main.shell .note-toolbar > button:hover,
-main.shell .note-toolbar .note-photo-button:hover,
-main.shell .note-toolbar .zm-word-split > button:hover,
-main.shell .zm-word-toolbar > button:hover,
-main.shell .zm-word-toolbar .zm-word-split > button:hover {
+:is(#_, html) :is(#__, body) .note-toolbar > button:hover,
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button:hover,
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button:hover,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button:hover,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button:hover {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
   border-color: var(--zm-border);
 }
 
-main.shell .note-toolbar > button.active,
-main.shell .note-toolbar > button.is-active,
-main.shell .note-toolbar > button[aria-pressed="true"],
-main.shell .note-toolbar .zm-word-split > button.is-active,
-main.shell .zm-word-toolbar > button.active,
-main.shell .zm-word-toolbar > button.is-active,
-main.shell .zm-word-toolbar > button[aria-pressed="true"],
-main.shell .zm-word-toolbar .zm-word-split > button.is-active {
+:is(#_, html) :is(#__, body) .note-toolbar > button.active,
+:is(#_, html) :is(#__, body) .note-toolbar > button.is-active,
+:is(#_, html) :is(#__, body) .note-toolbar > button[aria-pressed="true"],
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button.is-active,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button.active,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button.is-active,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button[aria-pressed="true"],
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button.is-active {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
   border-color: #c7d2fe;
 }
 
-main.shell .note-toolbar svg,
-main.shell .note-toolbar .zm-tb-icon,
-main.shell .zm-word-toolbar svg,
-main.shell .zm-word-toolbar .zm-tb-icon {
+:is(#_, html) :is(#__, body) .note-toolbar svg,
+:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-icon,
+:is(#_, html) :is(#__, body) .zm-word-toolbar svg,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-icon {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -725,8 +725,8 @@ main.shell .zm-word-toolbar .zm-tb-icon {
 }
 
 /* Word Ribbon Group Dividers */
-main.shell .note-toolbar .zm-word-sep,
-main.shell .zm-word-toolbar .zm-word-sep {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-sep,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-sep {
   width: 1px !important;
   height: 15px !important;
   margin: 0 2px !important;
@@ -735,8 +735,8 @@ main.shell .zm-word-toolbar .zm-word-sep {
 }
 
 /* Word Styles Dropdown Button ("Normal ▾") — Forced Single Horizontal Row */
-main.shell .note-toolbar .zm-word-style-btn,
-main.shell .zm-word-toolbar .zm-word-style-btn {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -744,10 +744,12 @@ main.shell .zm-word-toolbar .zm-word-style-btn {
   flex-wrap: nowrap !important;
   white-space: nowrap !important;
   width: auto !important;
-  min-width: 74px !important;
+  min-width: 72px !important;
+  max-width: none !important;
   height: 24px !important;
   padding: 0 7px !important;
   gap: 4px !important;
+  flex-shrink: 0 !important;
   background: var(--zm-surface) !important;
   border: 1px solid var(--zm-border) !important;
   border-radius: 6px;
@@ -756,46 +758,59 @@ main.shell .zm-word-toolbar .zm-word-style-btn {
   color: var(--zm-text) !important;
 }
 
-main.shell .note-toolbar .zm-word-style-btn:hover,
-main.shell .zm-word-toolbar .zm-word-style-btn:hover {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:hover,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:hover {
   border-color: #cbd5e1 !important;
   background: var(--zm-surface-hover) !important;
 }
 
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn span,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn span {
+  display: inline !important;
+  white-space: nowrap !important;
+}
+
 /* Word Split Color / Highlight Controls */
-main.shell .note-toolbar .zm-word-split,
-main.shell .zm-word-toolbar .zm-word-split {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
   flex-wrap: nowrap !important;
   gap: 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
   border-radius: 6px;
   flex-shrink: 0 !important;
 }
 
-main.shell .note-toolbar .zm-word-split:hover,
-main.shell .zm-word-toolbar .zm-word-split:hover {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split:hover,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split:hover {
   background: var(--zm-surface-subtle);
 }
 
-main.shell .note-toolbar .zm-word-split .zm-word-color-main,
-main.shell .zm-word-toolbar .zm-word-split .zm-word-color-main {
-  width: 22px !important;
-  min-width: 22px !important;
-  height: 24px !important;
-  padding: 0 !important;
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main {
   display: inline-flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 24px !important;
+  padding: 0 !important;
   gap: 1px !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
 }
 
-main.shell .note-toolbar .zm-word-split .zm-word-caret,
-main.shell .zm-word-toolbar .zm-word-split .zm-word-caret {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 12px !important;
   min-width: 12px !important;
   max-width: 12px !important;
@@ -827,8 +842,8 @@ main.shell .zm-word-toolbar .zm-word-split .zm-word-caret {
 }
 
 /* Table Button ("Grid ▾") — Forced Single Horizontal Row */
-main.shell .note-toolbar .zm-word-table-btn,
-main.shell .zm-word-toolbar .zm-word-table-btn {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -837,15 +852,17 @@ main.shell .zm-word-toolbar .zm-word-table-btn {
   white-space: nowrap !important;
   width: auto !important;
   min-width: 32px !important;
+  max-width: none !important;
   height: 24px !important;
   padding: 0 5px !important;
   gap: 2px !important;
   font-size: 11px !important;
+  flex-shrink: 0 !important;
 }
 
 /* Right-aligned Undo / Redo on the exact same single line */
-main.shell .note-toolbar .zm-tb-undo,
-main.shell .zm-word-toolbar .zm-tb-undo {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-undo,
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-undo {
   margin-left: auto !important;
 }
 
@@ -1023,7 +1040,7 @@ main.shell .zm-word-toolbar .zm-tb-undo {
 
 /* Word-grade Rich Document Styles inside BOTH Meeting Notes & Personal Notes */
 #notePanel .note-editor-shell,
-.zm-word-editor-surface {
+:is(#_, html) :is(#__, body) .zm-word-editor-surface {
   min-height: 350px;
   padding: 16px 18px;
   font-size: 14.5px;
@@ -1343,14 +1360,12 @@ main.shell .zm-word-toolbar .zm-tb-undo {
 /* --------------------------------------------------------------------------
    5C. Personal Notes Tab — Compact Notes Sidebar List & Title/Editor Card
    -------------------------------------------------------------------------- */
-main.shell section:not(#editorView):has(.zm-word-compose),
-main.shell > div:not(#editorView):has(.zm-word-compose) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) {
   gap: 14px;
 }
 
 /* Left Notes List Column */
-main.shell section:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)),
-main.shell > div:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -1359,10 +1374,8 @@ main.shell > div:not(#editorView):has(.zm-word-compose) > div:first-child:not(:h
   align-self: start;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) input[type="search"],
-main.shell section:not(#editorView):has(.zm-word-compose) input[placeholder*="Search" i],
-main.shell > div:not(#editorView):has(.zm-word-compose) input[type="search"],
-main.shell > div:not(#editorView):has(.zm-word-compose) input[placeholder*="Search" i] {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"],
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i] {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1371,24 +1384,15 @@ main.shell > div:not(#editorView):has(.zm-word-compose) input[placeholder*="Sear
   font-size: 13px;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) input[type="search"]:focus,
-main.shell section:not(#editorView):has(.zm-word-compose) input[placeholder*="Search" i]:focus,
-main.shell > div:not(#editorView):has(.zm-word-compose) input[type="search"]:focus,
-main.shell > div:not(#editorView):has(.zm-word-compose) input[placeholder*="Search" i]:focus {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"]:focus,
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i]:focus {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .note-card,
-main.shell section:not(#editorView):has(.zm-word-compose) .note-item,
-main.shell section:not(#editorView):has(.zm-word-compose) .personal-note-item,
-main.shell section:not(#editorView):has(.zm-word-compose) .meeting-card,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-card,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-item,
-main.shell > div:not(#editorView):has(.zm-word-compose) .personal-note-item,
-main.shell > div:not(#editorView):has(.zm-word-compose) .meeting-card {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card) {
   border: 1px solid transparent;
   border-bottom: 1px solid var(--zm-border-subtle);
   border-radius: 8px;
@@ -1399,51 +1403,33 @@ main.shell > div:not(#editorView):has(.zm-word-compose) .meeting-card {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .note-card:hover,
-main.shell section:not(#editorView):has(.zm-word-compose) .note-item:hover,
-main.shell section:not(#editorView):has(.zm-word-compose) .personal-note-item:hover,
-main.shell section:not(#editorView):has(.zm-word-compose) .meeting-card:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-card:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-item:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .personal-note-item:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .meeting-card:hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card):hover {
   background: var(--zm-surface-subtle);
   transform: none;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .note-card.active,
-main.shell section:not(#editorView):has(.zm-word-compose) .note-item.active,
-main.shell section:not(#editorView):has(.zm-word-compose) .personal-note-item.active,
-main.shell section:not(#editorView):has(.zm-word-compose) .meeting-card.active,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-card.active,
-main.shell > div:not(#editorView):has(.zm-word-compose) .note-item.active,
-main.shell > div:not(#editorView):has(.zm-word-compose) .personal-note-item.active,
-main.shell > div:not(#editorView):has(.zm-word-compose) .meeting-card.active {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card).active {
   background: var(--zm-accent-soft);
   border-color: #c7d2fe;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .delete-btn,
-main.shell > div:not(#editorView):has(.zm-word-compose) .delete-btn {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn {
   opacity: 0.35;
   border-radius: 6px;
   transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) *:hover > .delete-btn,
-main.shell > div:not(#editorView):has(.zm-word-compose) *:hover > .delete-btn {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) *:hover > .delete-btn {
   opacity: 1;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .delete-btn:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .delete-btn:hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:hover {
   background: #fee2e2;
   color: #dc2626;
 }
 
 /* Right Note Title, Metadata & Editor Wrapper */
-main.shell section:not(#editorView):has(.zm-word-compose) .title-input,
-main.shell > div:not(#editorView):has(.zm-word-compose) .title-input {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input {
   font-size: 20px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -1454,23 +1440,18 @@ main.shell > div:not(#editorView):has(.zm-word-compose) .title-input {
   background: transparent;
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .title-input:hover,
-main.shell > div:not(#editorView):has(.zm-word-compose) .title-input:hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:hover {
   background: var(--zm-surface-subtle);
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .title-input:focus,
-main.shell > div:not(#editorView):has(.zm-word-compose) .title-input:focus {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:focus {
   outline: none;
   background: var(--zm-surface);
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
-main.shell section:not(#editorView):has(.zm-word-compose) .meta-row select,
-main.shell section:not(#editorView):has(.zm-word-compose) .meta-row input,
-main.shell > div:not(#editorView):has(.zm-word-compose) .meta-row select,
-main.shell > div:not(#editorView):has(.zm-word-compose) .meta-row input {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .meta-row :is(select, input) {
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1951,25 +1932,22 @@ main.shell > div:not(#editorView):has(.zm-word-compose) .meta-row input {
 }
 
 /* --------------------------------------------------------------------------
-   7. Tasks, Projects & Settings Views — Unified Compact Card System
+   7. Tasks, Projects & Settings Views — Unified Compact Card System (2-ID)
    -------------------------------------------------------------------------- */
-#tasksView,
-#projectsView,
-#settingsView,
-main.shell section[data-section="tasks"],
-main.shell section[data-section="projects"],
-main.shell section[data-section="settings"] {
+:is(#_, html) #tasksView,
+:is(#_, html) #projectsView,
+:is(#_, html) #settingsView,
+:is(#_, html) :is(#__, body) section[data-section="tasks"],
+:is(#_, html) :is(#__, body) section[data-section="projects"],
+:is(#_, html) :is(#__, body) section[data-section="settings"] {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-#tasksView .section-head,
-#projectsView .section-head,
-#settingsView .section-head,
-#tasksView .panel-intro,
-#projectsView .panel-intro,
-#settingsView .panel-intro {
+:is(#_, html) #tasksView :is(.section-head, .panel-intro),
+:is(#_, html) #projectsView :is(.section-head, .panel-intro),
+:is(#_, html) #settingsView :is(.section-head, .panel-intro) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1978,12 +1956,9 @@ main.shell section[data-section="settings"] {
   margin-bottom: 4px;
 }
 
-#tasksView .section-head h1,
-#tasksView .section-head h2,
-#projectsView .section-head h1,
-#projectsView .section-head h2,
-#settingsView .section-head h1,
-#settingsView .section-head h2 {
+:is(#_, html) #tasksView :is(.section-head, .panel-intro) :is(h1, h2),
+:is(#_, html) #projectsView :is(.section-head, .panel-intro) :is(h1, h2),
+:is(#_, html) #settingsView :is(.section-head, .panel-intro) :is(h1, h2) {
   font-size: 18px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -1991,19 +1966,9 @@ main.shell section[data-section="settings"] {
   margin: 0;
 }
 
-#tasksView input[type="text"],
-#tasksView input[type="search"],
-#tasksView input[type="date"],
-#tasksView select,
-#projectsView input[type="text"],
-#projectsView input[type="search"],
-#projectsView select,
-#settingsView input[type="text"],
-#settingsView input[type="password"],
-#settingsView input[type="url"],
-#settingsView input[type="number"],
-#settingsView select,
-#settingsView textarea {
+:is(#_, html) #tasksView :is(input[type="text"], input[type="search"], input[type="date"], select),
+:is(#_, html) #projectsView :is(input[type="text"], input[type="search"], select),
+:is(#_, html) #settingsView :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], select, textarea) {
   height: 34px;
   padding: 0 11px;
   border-radius: 8px;
@@ -2014,31 +1979,24 @@ main.shell section[data-section="settings"] {
   transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
-#settingsView textarea {
+:is(#_, html) #settingsView textarea {
   height: auto;
   min-height: 76px;
   padding: 8px 11px;
   line-height: 1.5;
 }
 
-#tasksView input:focus,
-#tasksView select:focus,
-#projectsView input:focus,
-#projectsView select:focus,
-#settingsView input:focus,
-#settingsView select:focus,
-#settingsView textarea:focus {
+:is(#_, html) #tasksView :is(input, select):focus,
+:is(#_, html) #projectsView :is(input, select):focus,
+:is(#_, html) #settingsView :is(input, select, textarea):focus {
   outline: none;
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
-#tasksView button.primary,
-#projectsView button.primary,
-#settingsView button.primary,
-#tasksView button.secondary,
-#projectsView button.secondary,
-#settingsView button.secondary {
+:is(#_, html) #tasksView :is(button.primary, button.secondary),
+:is(#_, html) #projectsView :is(button.primary, button.secondary),
+:is(#_, html) #settingsView :is(button.primary, button.secondary) {
   height: 34px;
   padding: 0 13px;
   border-radius: 8px;
@@ -2051,9 +2009,7 @@ main.shell section[data-section="settings"] {
 }
 
 /* --- 7A. Tasks View (#tasksView) --- */
-#tasksView .task-filters,
-#tasksView .filter-bar,
-#tasksView .tabs {
+:is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2064,9 +2020,7 @@ main.shell section[data-section="settings"] {
   flex-wrap: wrap;
 }
 
-#tasksView .task-filters button,
-#tasksView .filter-bar button,
-#tasksView .tabs .tab {
+:is(#_, html) #tasksView :is(.task-filters button, .filter-bar button, .tabs .tab) {
   height: 30px;
   padding: 0 11px;
   border-radius: 7px;
@@ -2078,16 +2032,13 @@ main.shell section[data-section="settings"] {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-#tasksView .task-filters button.active,
-#tasksView .filter-bar button.active,
-#tasksView .tabs .tab.active {
+:is(#_, html) #tasksView :is(.task-filters button.active, .filter-bar button.active, .tabs .tab.active) {
   background: var(--zm-surface);
   color: var(--zm-accent);
   box-shadow: var(--zm-shadow-xs);
 }
 
-#tasksView .task-list,
-#tasksView ul {
+:is(#_, html) #tasksView :is(.task-list, ul) {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -2101,14 +2052,11 @@ main.shell section[data-section="settings"] {
   list-style: none;
 }
 
-#tasksView .task-list:empty,
-#tasksView ul:empty {
+:is(#_, html) #tasksView :is(.task-list, ul):empty {
   display: none;
 }
 
-#tasksView .task-item,
-#tasksView .task-row,
-#tasksView li {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2122,19 +2070,15 @@ main.shell section[data-section="settings"] {
   transition: background 0.12s ease;
 }
 
-#tasksView .task-item:last-child,
-#tasksView .task-row:last-child,
-#tasksView li:last-child {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li):last-child {
   border-bottom: none;
 }
 
-#tasksView .task-item:hover,
-#tasksView .task-row:hover,
-#tasksView li:hover {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li):hover {
   background: var(--zm-surface-hover);
 }
 
-#tasksView input[type="checkbox"] {
+:is(#_, html) #tasksView input[type="checkbox"] {
   width: 16px;
   height: 16px;
   accent-color: var(--zm-accent);
@@ -2142,21 +2086,19 @@ main.shell section[data-section="settings"] {
   flex-shrink: 0;
 }
 
-#tasksView .task-meta,
-#tasksView small,
-#tasksView .badge {
+:is(#_, html) #tasksView :is(.task-meta, small, .badge) {
   font-size: 11.5px;
   color: var(--zm-text-muted);
 }
 
-#tasksView .badge {
+:is(#_, html) #tasksView .badge {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--zm-surface-subtle);
   font-weight: 600;
 }
 
-#tasksView .delete-btn {
+:is(#_, html) #tasksView .delete-btn {
   width: 28px;
   height: 28px;
   border-radius: 6px;
@@ -2165,21 +2107,17 @@ main.shell section[data-section="settings"] {
   transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-#tasksView li:hover .delete-btn,
-#tasksView .task-item:hover .delete-btn,
-#tasksView .task-row:hover .delete-btn {
+:is(#_, html) #tasksView :is(li, .task-item, .task-row):hover .delete-btn {
   opacity: 1;
 }
 
-#tasksView .delete-btn:hover {
+:is(#_, html) #tasksView .delete-btn:hover {
   background: #fee2e2;
   color: #dc2626;
 }
 
 /* --- 7B. Projects View (#projectsView) --- */
-#projectsView .project-create,
-#projectsView .add-row,
-#projectsView form {
+:is(#_, html) #projectsView :is(.project-create, .add-row, form) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2191,18 +2129,13 @@ main.shell section[data-section="settings"] {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#projectsView .project-grid,
-#projectsView .projects-grid,
-#projectsView .project-list {
+:is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
 }
 
-#projectsView .project-card,
-#projectsView .proj-card,
-#projectsView .project-list > div,
-#projectsView .project-list > li {
+:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2215,43 +2148,33 @@ main.shell section[data-section="settings"] {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-#projectsView .project-card:hover,
-#projectsView .proj-card:hover,
-#projectsView .project-list > div:hover,
-#projectsView .project-list > li:hover {
+:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li):hover {
   border-color: #cbd5e1;
   box-shadow: var(--zm-shadow-sm);
   transform: translateY(-1px);
 }
 
-#projectsView .project-card strong,
-#projectsView .proj-card strong,
-#projectsView .project-card h3,
-#projectsView .proj-card h3 {
+:is(#_, html) #projectsView :is(.project-card, .proj-card) :is(strong, h3) {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--zm-text);
   margin: 0;
 }
 
-#projectsView .project-card small,
-#projectsView .proj-card small {
+:is(#_, html) #projectsView :is(.project-card, .proj-card) small {
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
 /* --- 7C. Settings View (#settingsView) --- */
-#settingsView .settings-grid {
+:is(#_, html) #settingsView .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 14px;
   align-items: start;
 }
 
-#settingsView .settings-card,
-#settingsView .card,
-#settingsView section,
-#settingsView details {
+:is(#_, html) #settingsView :is(.settings-card, .card, section, details) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -2259,12 +2182,12 @@ main.shell section[data-section="settings"] {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#settingsView details {
+:is(#_, html) #settingsView details {
   padding: 0;
   overflow: hidden;
 }
 
-#settingsView details > summary {
+:is(#_, html) #settingsView details > summary {
   list-style: none;
   padding: 13px 16px;
   font-size: 14px;
@@ -2279,45 +2202,42 @@ main.shell section[data-section="settings"] {
   user-select: none;
 }
 
-#settingsView details > summary::-webkit-details-marker {
+:is(#_, html) #settingsView details > summary::-webkit-details-marker {
   display: none;
 }
 
-#settingsView details > summary::after {
+:is(#_, html) #settingsView details > summary::after {
   content: "▾";
   font-size: 12px;
   color: var(--zm-text-muted);
   transition: transform 0.16s ease;
 }
 
-#settingsView details:not([open]) > summary::after {
+:is(#_, html) #settingsView details:not([open]) > summary::after {
   transform: rotate(-90deg);
 }
 
-#settingsView details[open] > summary {
+:is(#_, html) #settingsView details[open] > summary {
   border-bottom: 1px solid var(--zm-border-subtle);
 }
 
-#settingsView details > :not(summary) {
+:is(#_, html) #settingsView details > :not(summary) {
   margin-left: 16px;
   margin-right: 16px;
 }
 
-#settingsView details > :last-child {
+:is(#_, html) #settingsView details > :last-child {
   margin-bottom: 16px;
 }
 
-#settingsView .settings-card h2,
-#settingsView .settings-card h3,
-#settingsView .card h2,
-#settingsView .card h3 {
+:is(#_, html) #settingsView :is(.settings-card, .card) :is(h2, h3) {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--zm-text);
   margin: 0 0 6px;
 }
 
-#settingsView label {
+:is(#_, html) #settingsView label {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2326,7 +2246,7 @@ main.shell section[data-section="settings"] {
   color: var(--zm-text-secondary);
 }
 
-#settingsView label:has(input[type="checkbox"]) {
+:is(#_, html) #settingsView label:has(input[type="checkbox"]) {
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -2334,16 +2254,14 @@ main.shell section[data-section="settings"] {
   cursor: pointer;
 }
 
-#settingsView input[type="checkbox"] {
+:is(#_, html) #settingsView input[type="checkbox"] {
   width: 16px;
   height: 16px;
   accent-color: var(--zm-accent);
   cursor: pointer;
 }
 
-#settingsView .hint,
-#settingsView small,
-#settingsView p {
+:is(#_, html) #settingsView :is(.hint, small, p) {
   font-size: 12.5px;
   color: var(--zm-text-muted);
   line-height: 1.5;
@@ -2356,14 +2274,13 @@ main.shell section[data-section="settings"] {
   #homeView .meeting-card .delete-btn,
   #zmCalendarWidget .zm-cal-remove,
   #tasksView .delete-btn,
-  main.shell section:not(#editorView):has(.zm-word-compose) .delete-btn,
-  main.shell > div:not(#editorView):has(.zm-word-compose) .delete-btn {
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn {
     opacity: 0.72;
   }
 }
 
 @media (max-width: 768px) {
-  .app .topbar {
+  :is(#_, html) :is(#__, body) .app .topbar {
     height: auto;
     min-height: 48px;
     padding: 6px 2px;
@@ -2371,7 +2288,7 @@ main.shell section[data-section="settings"] {
     margin-bottom: 10px;
   }
 
-  .topbar .crumbs {
+  :is(#_, html) :is(#__, body) .topbar .crumbs {
     font-size: 12px;
     max-width: 44vw;
     overflow: hidden;
@@ -2553,53 +2470,53 @@ main.shell section[data-section="settings"] {
     border-radius: 12px;
   }
 
-  main.shell .note-toolbar,
-  main.shell .zm-word-toolbar {
+  :is(#_, html) :is(#__, body) .note-toolbar,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar {
     padding: 6px !important;
     gap: 3px !important;
   }
 
-  main.shell .note-toolbar > button,
-  main.shell .note-toolbar > .note-photo-button,
-  main.shell .note-toolbar .zm-word-split > button,
-  main.shell .zm-word-toolbar > button,
-  main.shell .zm-word-toolbar > .note-photo-button,
-  main.shell .zm-word-toolbar .zm-word-split > button {
+  :is(#_, html) :is(#__, body) .note-toolbar > button,
+  :is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar > button,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button {
     width: 32px !important;
     min-width: 32px !important;
+    max-width: 32px !important;
     height: 32px !important;
   }
 
-  main.shell .note-toolbar .zm-word-style-btn,
-  main.shell .zm-word-toolbar .zm-word-style-btn {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn {
     height: 32px !important;
     min-width: 78px !important;
     padding: 0 8px !important;
   }
 
-  main.shell .note-toolbar .zm-word-split .zm-word-color-main,
-  main.shell .zm-word-toolbar .zm-word-split .zm-word-color-main {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main {
     width: 28px !important;
     min-width: 28px !important;
+    max-width: 28px !important;
     height: 32px !important;
   }
 
-  main.shell .note-toolbar .zm-word-split .zm-word-caret,
-  main.shell .zm-word-toolbar .zm-word-split .zm-word-caret {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret {
     width: 15px !important;
     min-width: 15px !important;
     max-width: 15px !important;
     height: 32px !important;
   }
 
-  main.shell .note-toolbar .zm-word-table-btn,
-  main.shell .zm-word-toolbar .zm-word-table-btn {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn,
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn {
     height: 32px !important;
     padding: 0 8px !important;
   }
 
   #notePanel .note-editor-shell,
-  .zm-word-editor-surface {
+  :is(#_, html) :is(#__, body) .zm-word-editor-surface {
     min-height: 250px;
     padding: 12px;
     font-size: 15px;
@@ -2622,15 +2539,13 @@ main.shell section[data-section="settings"] {
   }
 
   /* Personal Notes Tab: Stack Compact Note List Above Editor */
-  main.shell section:not(#editorView):has(.zm-word-compose),
-  main.shell > div:not(#editorView):has(.zm-word-compose) {
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
 
-  main.shell section:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)),
-  main.shell > div:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)) {
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)) {
     width: 100%;
     max-height: 220px;
     overflow-y: auto;
@@ -2646,45 +2561,35 @@ main.shell section[data-section="settings"] {
     border-radius: 12px;
   }
 
-  #tasksView .task-filters,
-  #tasksView .filter-bar,
-  #tasksView .tabs {
+  :is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs) {
     display: flex;
     width: 100%;
     overflow-x: auto;
   }
 
-  #tasksView .task-item,
-  #tasksView .task-row,
-  #tasksView li {
+  :is(#_, html) #tasksView :is(.task-item, .task-row, li) {
     padding: 10px 12px;
     gap: 10px;
   }
 
-  #tasksView input[type="checkbox"],
-  #settingsView input[type="checkbox"] {
+  :is(#_, html) #tasksView input[type="checkbox"],
+  :is(#_, html) #settingsView input[type="checkbox"] {
     width: 20px;
     height: 20px;
   }
 
-  #projectsView .project-create,
-  #projectsView .add-row,
-  #projectsView form {
+  :is(#_, html) #projectsView :is(.project-create, .add-row, form) {
     flex-direction: column;
     align-items: stretch;
   }
 
-  #projectsView .project-grid,
-  #projectsView .projects-grid,
-  #projectsView .project-list,
-  #settingsView .settings-grid {
+  :is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list),
+  :is(#_, html) #settingsView .settings-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }
 
-  #settingsView .settings-card,
-  #settingsView .card,
-  #settingsView section {
+  :is(#_, html) #settingsView :is(.settings-card, .card, section) {
     padding: 12px 14px;
   }
 
@@ -2711,7 +2616,7 @@ main.shell section[data-section="settings"] {
     grid-template-columns: 1fr;
   }
 
-  .topbar .crumbs {
+  :is(#_, html) :is(#__, body) .topbar .crumbs {
     display: none;
   }
 
