@@ -110,7 +110,6 @@
     } catch {}
   }
 
-  // ---- Audio Chime for Upcoming Meeting Reminders ----
   function playReminderChime() {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -135,7 +134,6 @@
     } catch {}
   }
 
-  // ---- Video Call URL & Provider Detection (Teams / Zoom / Meet / Webex) ----
   function detectJoinInfo(text, location, hangoutLink) {
     if (hangoutLink) return { url: hangoutLink, label: "Join Meet" };
     const combined = `${location || ""}\n${text || ""}`;
@@ -159,7 +157,6 @@
     return { url: "", label: "" };
   }
 
-  // ---- iCalendar (.ics) Parser ----
   function unfoldIcs(raw) {
     return String(raw || "").replace(/\r?\n[ \t]/g, "");
   }
@@ -315,7 +312,6 @@
     return events;
   }
 
-  // ---- Google Calendar API Sync ----
   function findGoogleClientId() {
     const fromInput = $("driveClientId")?.value?.trim() || $("googleClientId")?.value?.trim();
     if (fromInput && fromInput.includes(".apps.googleusercontent.com")) return fromInput;
@@ -500,22 +496,21 @@
     A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
-  // Public, read-only bridge for the global month view. The app data itself
-  // remains owned by window.ZM and Google events stay in the existing cache.
   window.ZMCalendar = {
     events: loadCachedEvents,
+    renderWidget: renderCalendarWidget,
     refresh: () => window.ZM?.section === "calendar" && window.ZM.renderSection?.(),
     start: (id, join = false) => {
       const event = loadCachedEvents().find((item) => item.id === id);
       if (event) return startMeetingFromEvent(event, join);
     },
   };
+
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-calendar-event]");
     if (button) A.run(() => window.ZMCalendar.start(button.dataset.calendarEvent));
   });
 
-  // ---- Create & Populate Meeting Note from Calendar Event (Atomic Save) ----
   async function startMeetingFromEvent(ev, openCallToo = false) {
     if (openCallToo && ev.joinUrl) {
       window.open(ev.joinUrl, "_blank", "noopener");
@@ -578,7 +573,6 @@
     );
   }
 
-  // ---- Smart Date & Status Formatting ----
   function formatSmartDate(dateStr) {
     if (!dateStr) return "";
     const parts = String(dateStr).split("-").map(Number);
@@ -727,93 +721,7 @@
     return true;
   }
 
-  // ---- Mount Calendar Widget below KPI cards inside #appHomeView ----
   function ensureCalendarWidget() {
-    if (!document.getElementById("zmCalSelfStyles")) {
-      const st = document.createElement("style");
-      st.id = "zmCalSelfStyles";
-      st.textContent = [
-        /* Clean Topbar Polish */
-        ".app .topbar{height:52px!important;padding:0 4px!important;background:transparent!important;border-bottom:1px solid rgba(15,23,42,0.06);margin-bottom:8px}",
-        ".shell.zm-is-home .topbar #crumbs,.shell.zm-is-home .topbar #newMeetingBtn,.shell:has(#appHomeView:not(.hidden)) .topbar #crumbs,.shell:has(#appHomeView:not(.hidden)) .topbar #newMeetingBtn{display:none!important}",
-        ".topbar .crumbs{font-size:13px;color:#64748b}",
-        ".topbar .top-actions{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:auto}",
-        ".topbar #syncBtn{height:32px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:#475569;display:inline-flex;align-items:center;gap:6px}",
-        ".topbar #syncBtn:hover{background:rgba(15,23,42,0.05);color:#0f172a}",
-        ".topbar #syncTopStatus:not([hidden]){display:inline-flex!important;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:600;letter-spacing:0}",
-        ".topbar #syncTopStatus:not([hidden])::before{content:'';width:6px;height:6px;border-radius:50%;background:#f59e0b}",
-        ".topbar #newMeetingBtn{height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;box-shadow:none;display:inline-flex;align-items:center;gap:5px}",
-        ".topbar .top-more>summary{list-style:none;width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#475569;cursor:pointer}",
-        ".topbar .top-more>summary:hover{background:rgba(15,23,42,0.05);color:#0f172a}",
-
-        /* Sleek Linear/Notion Agenda Widget */
-        "#zmCalendarWidget.zm-cal-widget{width:100%;box-sizing:border-box;margin:20px 0 24px;padding:0;border-radius:14px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,0.03);overflow:hidden}",
-        "#zmCalendarWidget .zm-cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#fafbfc;border-bottom:1px solid #e2e8f0}",
-        "#zmCalendarWidget .zm-cal-title-wrap{display:inline-flex;align-items:center;gap:8px;color:#0f172a}",
-        "#zmCalendarWidget .zm-cal-title-wrap svg{color:#64748b;flex-shrink:0}",
-        "#zmCalendarWidget .zm-cal-head h2{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-0.01em;color:#0f172a}",
-        "#zmCalendarWidget .zm-cal-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:11.5px;font-weight:700}",
-        "#zmCalendarWidget .zm-cal-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}",
-        "#zmCalendarWidget .zm-cal-tool-btn{height:30px;padding:0 10px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .15s,border-color .15s}",
-        "#zmCalendarWidget .zm-cal-tool-btn:hover{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}",
-        "#zmCalendarWidget .zm-cal-tool-btn.is-alert-on{color:#15803d;background:#f0fdf4;border-color:#bbf7d0}",
-        "#zmCalendarWidget .zm-cal-clear-btn{height:30px;padding:0 8px;font-size:12px;color:#64748b}",
-        "#zmCalendarWidget .zm-cal-clear-btn:hover{color:#dc2626}",
-
-        /* Single-Row Agenda List */
-        "#zmCalendarWidget .zm-cal-list{display:flex;flex-direction:column}",
-        "#zmCalendarWidget .zm-cal-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 16px;border-bottom:1px solid #f1f5f9;transition:background .12s;flex-wrap:wrap}",
-        "#zmCalendarWidget .zm-cal-row:last-child{border-bottom:none}",
-        "#zmCalendarWidget .zm-cal-row:hover{background:#f8fafc}",
-        "#zmCalendarWidget .zm-cal-row.is-urgent{background:#fafaff}",
-        "#zmCalendarWidget .zm-cal-row-left{display:flex;align-items:center;gap:14px;min-width:0;flex:1;flex-wrap:wrap}",
-        "#zmCalendarWidget .zm-cal-when{min-width:136px;font-size:12.5px;font-weight:600;color:#475569;font-variant-numeric:tabular-nums;white-space:nowrap}",
-        "#zmCalendarWidget .zm-cal-when.is-today{color:#4f46e5}",
-        "#zmCalendarWidget .zm-cal-info{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}",
-        "#zmCalendarWidget .zm-cal-ev-title{font-size:13.5px;font-weight:650;color:#0f172a}",
-        "#zmCalendarWidget .zm-cal-meta{font-size:12px;color:#94a3b8;white-space:nowrap}",
-        "#zmCalendarWidget .zm-cal-row-btns{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}",
-        "#zmCalendarWidget .zm-cal-join-btn{height:30px;padding:0 10px;border-radius:8px;background:#eef2ff;color:#4f46e5;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px}",
-        "#zmCalendarWidget .zm-cal-join-btn:hover{background:#e0e7ff}",
-        "#zmCalendarWidget .zm-cal-start{height:30px;padding:0 11px;border-radius:8px;font-size:12px;font-weight:600;box-shadow:none}",
-        "#zmCalendarWidget .zm-cal-remove{width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;opacity:0.35;text-decoration:none;font-size:16px;line-height:1;transition:opacity .15s,background .15s,color .15s}",
-        "#zmCalendarWidget .zm-cal-row:hover .zm-cal-remove{opacity:1}",
-        "#zmCalendarWidget .zm-cal-remove:hover{background:#fee2e2;color:#dc2626}",
-        "#zmCalendarWidget .zm-cal-more-bar{padding:8px 16px;background:#fafbfc;border-top:1px solid #f1f5f9;text-align:center}",
-        "#zmCalendarWidget .zm-cal-more-btn{font-size:12px;font-weight:600;color:#4f46e5;background:none;border:0;cursor:pointer;padding:2px 8px}",
-        "#zmCalendarWidget .zm-cal-more-btn:hover{text-decoration:underline}",
-        "#zmCalendarWidget .zm-cal-empty{margin:0;padding:16px;font-size:13px;color:#64748b}",
-
-        /* Status Badges */
-        ".zm-cal-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#eef2ff;color:#4f46e5}",
-        ".zm-cal-badge.live{background:#dcfce7;color:#15803d}",
-        ".zm-live-dot{width:6px;height:6px;border-radius:50%;background:#16a34a;display:inline-block}",
-        ".zm-cal-badge.soon{background:#fee2e2;color:#b91c1c}",
-        ".zm-cal-badge.upcoming{background:#fef3c7;color:#b45309}",
-        ".zm-cal-badge.past{background:#f1f5f9;color:#64748b}",
-
-        /* In-Meeting Header Calendar Dropdown (opens downward cleanly) */
-        "#zmFollowUpMenu{position:relative;display:inline-block}",
-        "#zmFollowUpMenu>summary{list-style:none;cursor:pointer;user-select:none}",
-        "#zmFollowUpMenu>summary::-webkit-details-marker{display:none}",
-        "#zmFollowUpMenu .zm-cal-drop{position:absolute;right:0;top:calc(100% + 6px);min-width:225px;padding:6px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 10px 28px rgba(15,23,42,0.14);z-index:1200;display:grid;gap:2px}",
-        "#zmFollowUpMenu:not([open]) .zm-cal-drop{display:none}",
-        "#zmFollowUpMenu .zm-cal-drop-label{padding:4px 10px 2px;font-size:10.5px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#94a3b8}",
-        "#zmFollowUpMenu .zm-cal-drop button{width:100%;text-align:left;justify-content:flex-start;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:500;color:#1e293b}",
-        "#zmFollowUpMenu .zm-cal-drop button:hover{background:#f1f5f9;color:#0f172a}",
-        "#zmFollowUpMenu .zm-cal-drop hr{border:0;border-top:1px solid #f1f5f9;margin:4px 0}",
-
-        /* Bottom-Right Reminder Toast */
-        ".zm-cal-reminder-banner{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:420px;padding:14px 16px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 14px 34px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px}",
-        ".zm-cal-reminder-banner[hidden]{display:none}",
-        ".zm-rem-text{display:grid;gap:3px;font-size:13.5px}",
-        ".zm-rem-text span{font-size:12px;color:#94a3b8}",
-        ".zm-rem-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".zm-rem-join{display:inline-flex;align-items:center;gap:5px}",
-      ].join("");
-      document.head.append(st);
-    }
-
     const home = document.getElementById("appHomeView");
     const shell = document.querySelector("main.shell");
     const visible = isViewVisible(home);
@@ -827,7 +735,6 @@
       widget.className = "zm-cal-widget";
     }
 
-    // Đặt ngay dưới hàng 4 thẻ KPI trong #appHomeView
     const kpiRow =
       home.children[1] && home.children[1].id !== "zmCalendarWidget"
         ? home.children[1]
@@ -963,7 +870,6 @@
     }
   }
 
-  // ---- In-Meeting Calendar Export & Follow-Up Scheduler ----
   function getMeetingCalendarPayload(isFollowUp = false) {
     const rawTitle = $("titleInput")?.value?.trim() || "Meeting";
     const title = isFollowUp ? `Follow-up: ${rawTitle}` : rawTitle;
@@ -1117,47 +1023,28 @@
     }
   }
 
-  function watchViewsAndMount() {
-    const home = $("appHomeView");
-    if (home && !home.dataset.calAttrWatched) {
-      home.dataset.calAttrWatched = "1";
-      const attrObs = new MutationObserver(() => {
-        if (isRenderingWidget) return;
-        const w = ensureCalendarWidget();
-        if (w && !w.firstChild) renderCalendarWidget();
-      });
-      attrObs.observe(home, {
-        attributes: true,
-        attributeFilter: ["class", "hidden", "style"],
-        childList: true,
-      });
-    }
-
-    const shell = document.querySelector("main.shell");
-    if (shell && !shell.dataset.calShellWatched) {
-      shell.dataset.calShellWatched = "1";
-      const shellObs = new MutationObserver(() => {
-        if (!isRenderingWidget) {
-          const w = ensureCalendarWidget();
-          if (w && !w.firstChild) renderCalendarWidget();
-          injectEditorFollowUpMenu();
-        }
-      });
-      shellObs.observe(shell, { childList: true });
-    }
+  function bindZmRenderHook() {
+    const zm = window.ZM;
+    if (!zm || typeof zm.render !== "function" || zm.render.__zmCalWrapped) return;
+    const origRender = zm.render;
+    const wrapped = function (...args) {
+      const res = origRender.apply(this, args);
+      renderCalendarWidget();
+      injectEditorFollowUpMenu();
+      return res;
+    };
+    wrapped.__zmCalWrapped = true;
+    zm.render = wrapped;
   }
 
   function bootCalendarModule() {
     preloadGoogleGis();
-    watchViewsAndMount();
+    bindZmRenderHook();
     renderCalendarWidget();
     injectEditorFollowUpMenu();
     checkUpcomingReminders();
   }
 
-  $("appHomeNav")?.addEventListener("click", () => setTimeout(bootCalendarModule, 50));
-  $("backBtn")?.addEventListener("click", () => setTimeout(bootCalendarModule, 50));
-  window.addEventListener("hashchange", () => setTimeout(bootCalendarModule, 50));
   window.addEventListener("zminutes:ready", bootCalendarModule);
 
   if (document.readyState === "loading") {
@@ -1166,193 +1053,126 @@
     bootCalendarModule();
   }
 
-  setTimeout(bootCalendarModule, 400);
-
-  const bootPoll = setInterval(() => {
-    bootCalendarModule();
-    if (window.ZM?.ready && $("zmCalendarWidget")?.firstChild) {
-      clearInterval(bootPoll);
-    }
-  }, 300);
-
-  setInterval(() => {
-    const w = ensureCalendarWidget();
-    if (w && !w.firstChild) renderCalendarWidget();
-    injectEditorFollowUpMenu();
-  }, 1000);
-
   setInterval(checkUpcomingReminders, 30000);
 })();
+
 // ---- Copy/Paste Website Links & 1-Click Hover Copy Button in Notes ----
-  (function installNoteLinkCopyTools() {
-    if (window.__zmNoteLinkToolsInstalled) return;
-    window.__zmNoteLinkToolsInstalled = true;
+(function installNoteLinkCopyTools() {
+  if (window.__zmNoteLinkToolsInstalled) return;
+  window.__zmNoteLinkToolsInstalled = true;
 
-    if (!document.getElementById("zmLinkFixStyle")) {
-      const style = document.createElement("style");
-      style.id = "zmLinkFixStyle";
-      style.textContent = `
-        [contenteditable="true"],
-        [contenteditable="true"] *,
-        #noteEditor,
-        #noteEditor *,
-        #summaryOutput,
-        #summaryOutput * {
-          -webkit-user-select: text !important;
-          user-select: text !important;
-        }
-        [contenteditable="true"] a,
-        #noteEditor a,
-        #summaryOutput a {
-          color: #4f46e5;
-          text-decoration: underline;
-          cursor: pointer;
-        }
-        #zmQuickCopyLinkBtn {
-          position: fixed;
-          z-index: 10000;
-          height: 24px;
-          padding: 0 8px;
-          border-radius: 6px;
-          border: 1px solid #cbd5e1;
-          background: #0f172a;
-          color: #ffffff;
-          font-size: 11.5px;
-          font-weight: 600;
-          line-height: 22px;
-          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          transition: opacity 0.12s ease, transform 0.12s ease;
-        }
-        #zmQuickCopyLinkBtn[hidden] {
-          display: none;
-        }
-        #zmQuickCopyLinkBtn:hover {
-          background: #312e81;
-          border-color: #4f46e5;
-        }
-      `;
-      document.head.append(style);
-    }
+  document.addEventListener(
+    "paste",
+    (ev) => {
+      const target = ev.target?.closest?.('[contenteditable="true"]');
+      if (!target) return;
 
-    // 1. Giữ nguyên định dạng thẻ <a> khi dán URL vào Note
-    document.addEventListener(
-      "paste",
-      (ev) => {
-        const target = ev.target?.closest?.('[contenteditable="true"]');
-        if (!target) return;
+      const text = (ev.clipboardData || window.clipboardData)?.getData("text/plain") || "";
+      const trimmed = text.trim();
+      if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return;
 
-        const text = (ev.clipboardData || window.clipboardData)?.getData("text/plain") || "";
-        const trimmed = text.trim();
-        if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return;
-
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-
-        const sel = window.getSelection();
-        if (!sel || !sel.rangeCount) return;
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-
-        const link = document.createElement("a");
-        link.href = trimmed;
-        link.textContent = trimmed;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-
-        const space = document.createTextNode("\u00A0");
-        range.insertNode(space);
-        range.insertNode(link);
-
-        range.setStartAfter(space);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-
-        target.dispatchEvent(new Event("input", { bubbles: true }));
-      },
-      true,
-    );
-
-    // 2. Nút Copy nổi bên cạnh link khi di chuột vào
-    const copyBtn = document.createElement("button");
-    copyBtn.id = "zmQuickCopyLinkBtn";
-    copyBtn.type = "button";
-    copyBtn.hidden = true;
-    copyBtn.textContent = "Copy";
-    document.body.append(copyBtn);
-
-    let hoveredHref = "";
-    let hideTimer = null;
-
-    function positionCopyBtn(anchor) {
-      const rect = anchor.getBoundingClientRect();
-      copyBtn.hidden = false;
-      const btnWidth = copyBtn.offsetWidth || 54;
-      const left = Math.min(window.innerWidth - btnWidth - 8, rect.right + 6);
-      const top = Math.max(8, rect.top + (rect.height - 24) / 2);
-      copyBtn.style.left = `${Math.max(8, left)}px`;
-      copyBtn.style.top = `${top}px`;
-    }
-
-    document.addEventListener("mouseover", (ev) => {
-      const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
-      if (!anchor || !anchor.href) return;
-      clearTimeout(hideTimer);
-      hoveredHref = anchor.href;
-      copyBtn.textContent = "Copy";
-      positionCopyBtn(anchor);
-    });
-
-    document.addEventListener("mouseout", (ev) => {
-      const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
-      if (!anchor) return;
-      if (ev.relatedTarget === copyBtn || copyBtn.contains(ev.relatedTarget)) return;
-      hideTimer = setTimeout(() => {
-        copyBtn.hidden = true;
-      }, 220);
-    });
-
-    copyBtn.addEventListener("mouseenter", () => {
-      clearTimeout(hideTimer);
-    });
-
-    copyBtn.addEventListener("mouseleave", () => {
-      hideTimer = setTimeout(() => {
-        copyBtn.hidden = true;
-      }, 180);
-    });
-
-    copyBtn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      ev.stopPropagation();
-      if (!hoveredHref) return;
-      try {
-        await navigator.clipboard.writeText(hoveredHref);
-      } catch {
-        const tmp = document.createElement("textarea");
-        tmp.value = hoveredHref;
-        document.body.append(tmp);
-        tmp.select();
-        document.execCommand("copy");
-        tmp.remove();
-      }
-      copyBtn.textContent = "Copied ✓";
-      A.notice("Copied link to clipboard.");
-      setTimeout(() => {
-        copyBtn.hidden = true;
-      }, 900);
-    });
+      ev.stopImmediatePropagation();
 
-    // 3. Giữ Ctrl / Cmd + Click vào link để mở tab mới
-    document.addEventListener("click", (ev) => {
-      const a = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a');
-      if (a && (ev.ctrlKey || ev.metaKey)) {
-        ev.preventDefault();
-        window.open(a.href, "_blank", "noopener,noreferrer");
-      }
-    });
-  })();
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+
+      const link = document.createElement("a");
+      link.href = trimmed;
+      link.textContent = trimmed;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+
+      const space = document.createTextNode("\u00A0");
+      range.insertNode(space);
+      range.insertNode(link);
+
+      range.setStartAfter(space);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    true,
+  );
+
+  const copyBtn = document.createElement("button");
+  copyBtn.id = "zmQuickCopyLinkBtn";
+  copyBtn.type = "button";
+  copyBtn.hidden = true;
+  copyBtn.textContent = "Copy";
+  document.body.append(copyBtn);
+
+  let hoveredHref = "";
+  let hideTimer = null;
+
+  function positionCopyBtn(anchor) {
+    const rect = anchor.getBoundingClientRect();
+    copyBtn.hidden = false;
+    const btnWidth = copyBtn.offsetWidth || 54;
+    const left = Math.min(window.innerWidth - btnWidth - 8, rect.right + 6);
+    const top = Math.max(8, rect.top + (rect.height - 24) / 2);
+    copyBtn.style.left = `${Math.max(8, left)}px`;
+    copyBtn.style.top = `${top}px`;
+  }
+
+  document.addEventListener("mouseover", (ev) => {
+    const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
+    if (!anchor || !anchor.href) return;
+    clearTimeout(hideTimer);
+    hoveredHref = anchor.href;
+    copyBtn.textContent = "Copy";
+    positionCopyBtn(anchor);
+  });
+
+  document.addEventListener("mouseout", (ev) => {
+    const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
+    if (!anchor) return;
+    if (ev.relatedTarget === copyBtn || copyBtn.contains(ev.relatedTarget)) return;
+    hideTimer = setTimeout(() => {
+      copyBtn.hidden = true;
+    }, 220);
+  });
+
+  copyBtn.addEventListener("mouseenter", () => {
+    clearTimeout(hideTimer);
+  });
+
+  copyBtn.addEventListener("mouseleave", () => {
+    hideTimer = setTimeout(() => {
+      copyBtn.hidden = true;
+    }, 180);
+  });
+
+  copyBtn.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!hoveredHref) return;
+    try {
+      await navigator.clipboard.writeText(hoveredHref);
+    } catch {
+      const tmp = document.createElement("textarea");
+      tmp.value = hoveredHref;
+      document.body.append(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+    }
+    copyBtn.textContent = "Copied ✓";
+    if (typeof window.ZM?.notice === "function") window.ZM.notice("Copied link to clipboard.");
+    setTimeout(() => {
+      copyBtn.hidden = true;
+    }, 900);
+  });
+
+  document.addEventListener("click", (ev) => {
+    const a = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a');
+    if (a && (ev.ctrlKey || ev.metaKey)) {
+      ev.preventDefault();
+      window.open(a.href, "_blank", "noopener,noreferrer");
+    }
+  });
+})();
