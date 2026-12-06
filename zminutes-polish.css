@@ -1,5 +1,5 @@
 /* ==========================================================================
-   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v202)
+   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v203)
    ========================================================================== */
 
 :root {
@@ -556,7 +556,7 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   5. MS Word-Style Formatting Ribbon Toolbar (Single-Row Compact Fit)
+   5. MS Word-Style Formatting Ribbon Toolbar (Strict Single-Row Lock)
    -------------------------------------------------------------------------- */
 #notePanel .notes-writing {
   background: var(--zm-surface);
@@ -576,109 +576,148 @@ body {
   overflow: visible;
 }
 
-.note-toolbar,
-.zm-word-toolbar {
+#notePanel .note-toolbar,
+#notesView .note-toolbar,
+.notes-compose .note-toolbar,
+main.shell .note-toolbar,
+main.shell .zm-word-toolbar {
   position: sticky;
   top: 0;
   z-index: 25;
   display: flex !important;
-  align-items: center;
+  flex-direction: row !important;
+  align-items: center !important;
   flex-wrap: nowrap !important;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  gap: 2px;
-  padding: 5px 8px;
-  border-top: 0;
-  border-bottom: 1px solid var(--zm-border);
-  border-radius: 10px 10px 0 0;
-  background: rgba(248, 250, 252, 0.96);
+  gap: 2px !important;
+  padding: 5px 8px !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--zm-border) !important;
+  border-radius: 10px 10px 0 0 !important;
+  background: rgba(248, 250, 252, 0.96) !important;
   backdrop-filter: blur(8px);
 }
 
-.note-toolbar::-webkit-scrollbar,
-.zm-word-toolbar::-webkit-scrollbar {
+main.shell .note-toolbar::-webkit-scrollbar,
+main.shell .zm-word-toolbar::-webkit-scrollbar {
   display: none;
 }
 
-.note-toolbar > button,
-.note-toolbar > label,
-.note-toolbar > .note-photo-button,
-.note-toolbar .zm-word-split > button,
-.zm-word-toolbar > button,
-.zm-word-toolbar > label,
-.zm-word-toolbar > .note-photo-button,
-.zm-word-toolbar .zm-word-split > button {
+/* Inline Audio / Auto-Transcribe Strip inside Personal Notes Toolbar */
+main.shell .note-toolbar .record-strip,
+main.shell .zm-word-toolbar .record-strip,
+main.shell .note-toolbar > div:first-child:has(button),
+main.shell .zm-word-toolbar > div:first-child:has(button) {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  margin: 0 2px 0 0 !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+main.shell .note-toolbar .record-strip button,
+main.shell .zm-word-toolbar .record-strip button {
+  width: auto !important;
+  min-width: 0 !important;
+  height: 24px !important;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+}
+
+main.shell .note-toolbar label:has(input[type="checkbox"]),
+main.shell .zm-word-toolbar label:has(input[type="checkbox"]) {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 24px !important;
+  padding: 0 4px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+main.shell .note-toolbar > button,
+main.shell .note-toolbar > .note-photo-button,
+main.shell .note-toolbar .zm-word-split > button,
+main.shell .zm-word-toolbar > button,
+main.shell .zm-word-toolbar > .note-photo-button,
+main.shell .zm-word-toolbar .zm-word-split > button {
   position: relative;
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  padding: 0;
-  margin: 0;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 0 !important;
+  margin: 0 !important;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--zm-text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 650;
-  line-height: 1;
+  line-height: 1 !important;
   overflow: hidden;
   cursor: pointer;
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
-.note-toolbar > button::before,
-.note-toolbar > button::after,
-.note-toolbar > label::before,
-.note-toolbar > label::after,
-.note-toolbar .note-photo-button::before,
-.note-toolbar .note-photo-button::after,
-.zm-word-toolbar > button::before,
-.zm-word-toolbar > button::after,
-.zm-word-toolbar > label::before,
-.zm-word-toolbar > label::after {
+main.shell .note-toolbar > button::before,
+main.shell .note-toolbar > button::after,
+main.shell .note-toolbar .note-photo-button::before,
+main.shell .note-toolbar .note-photo-button::after,
+main.shell .zm-word-toolbar > button::before,
+main.shell .zm-word-toolbar > button::after {
   content: none !important;
 }
 
-.note-toolbar > button:hover,
-.note-toolbar > label:hover,
-.note-toolbar .note-photo-button:hover,
-.note-toolbar .zm-word-split > button:hover,
-.zm-word-toolbar > button:hover,
-.zm-word-toolbar > label:hover,
-.zm-word-toolbar .zm-word-split > button:hover {
+main.shell .note-toolbar > button:hover,
+main.shell .note-toolbar .note-photo-button:hover,
+main.shell .note-toolbar .zm-word-split > button:hover,
+main.shell .zm-word-toolbar > button:hover,
+main.shell .zm-word-toolbar .zm-word-split > button:hover {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
   border-color: var(--zm-border);
 }
 
-.note-toolbar > button.active,
-.note-toolbar > button.is-active,
-.note-toolbar > button[aria-pressed="true"],
-.note-toolbar .zm-word-split > button.is-active,
-.zm-word-toolbar > button.active,
-.zm-word-toolbar > button.is-active,
-.zm-word-toolbar > button[aria-pressed="true"],
-.zm-word-toolbar .zm-word-split > button.is-active {
+main.shell .note-toolbar > button.active,
+main.shell .note-toolbar > button.is-active,
+main.shell .note-toolbar > button[aria-pressed="true"],
+main.shell .note-toolbar .zm-word-split > button.is-active,
+main.shell .zm-word-toolbar > button.active,
+main.shell .zm-word-toolbar > button.is-active,
+main.shell .zm-word-toolbar > button[aria-pressed="true"],
+main.shell .zm-word-toolbar .zm-word-split > button.is-active {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
   border-color: #c7d2fe;
 }
 
-.note-toolbar svg,
-.note-toolbar .zm-tb-icon,
-.zm-word-toolbar svg,
-.zm-word-toolbar .zm-tb-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+main.shell .note-toolbar svg,
+main.shell .note-toolbar .zm-tb-icon,
+main.shell .zm-word-toolbar svg,
+main.shell .zm-word-toolbar .zm-tb-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 14px;
   height: 14px;
   flex-shrink: 0;
@@ -686,26 +725,29 @@ body {
 }
 
 /* Word Ribbon Group Dividers */
-.note-toolbar .zm-word-sep,
-.zm-word-toolbar .zm-word-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 3px;
+main.shell .note-toolbar .zm-word-sep,
+main.shell .zm-word-toolbar .zm-word-sep {
+  width: 1px !important;
+  height: 15px !important;
+  margin: 0 2px !important;
   background: var(--zm-border);
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
 }
 
 /* Word Styles Dropdown Button ("Normal ▾") — Forced Single Horizontal Row */
-.note-toolbar .zm-word-style-btn,
-.zm-word-toolbar .zm-word-style-btn {
+main.shell .note-toolbar .zm-word-style-btn,
+main.shell .zm-word-toolbar .zm-word-style-btn {
+  display: inline-flex !important;
   flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
   white-space: nowrap !important;
   width: auto !important;
-  min-width: 82px !important;
-  height: 26px;
+  min-width: 74px !important;
+  height: 24px !important;
   padding: 0 7px !important;
-  gap: 5px;
-  justify-content: space-between !important;
+  gap: 4px !important;
   background: var(--zm-surface) !important;
   border: 1px solid var(--zm-border) !important;
   border-radius: 6px;
@@ -714,46 +756,54 @@ body {
   color: var(--zm-text) !important;
 }
 
-.note-toolbar .zm-word-style-btn:hover,
-.zm-word-toolbar .zm-word-style-btn:hover {
+main.shell .note-toolbar .zm-word-style-btn:hover,
+main.shell .zm-word-toolbar .zm-word-style-btn:hover {
   border-color: #cbd5e1 !important;
   background: var(--zm-surface-hover) !important;
 }
 
-/* Word Split Color / Highlight / Table Controls */
-.note-toolbar .zm-word-split,
-.zm-word-toolbar .zm-word-split {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
+/* Word Split Color / Highlight Controls */
+main.shell .note-toolbar .zm-word-split,
+main.shell .zm-word-toolbar .zm-word-split {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
   border-radius: 6px;
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
 }
 
-.note-toolbar .zm-word-split:hover,
-.zm-word-toolbar .zm-word-split:hover {
+main.shell .note-toolbar .zm-word-split:hover,
+main.shell .zm-word-toolbar .zm-word-split:hover {
   background: var(--zm-surface-subtle);
 }
 
-.note-toolbar .zm-word-split .zm-word-color-main,
-.zm-word-toolbar .zm-word-split .zm-word-color-main {
-  width: 24px;
-  min-width: 24px;
-  height: 26px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+main.shell .note-toolbar .zm-word-split .zm-word-color-main,
+main.shell .zm-word-toolbar .zm-word-split .zm-word-color-main {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  display: inline-flex !important;
   flex-direction: column !important;
-  gap: 1px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
 }
 
-.note-toolbar .zm-word-split .zm-word-caret,
-.zm-word-toolbar .zm-word-split .zm-word-caret {
-  width: 13px;
-  min-width: 13px;
-  height: 26px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  font-size: 9px;
+main.shell .note-toolbar .zm-word-split .zm-word-caret,
+main.shell .zm-word-toolbar .zm-word-split .zm-word-caret {
+  width: 12px !important;
+  min-width: 12px !important;
+  max-width: 12px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  font-size: 9px !important;
   color: var(--zm-text-muted);
 }
 
@@ -776,21 +826,27 @@ body {
   border: 1px solid #eab308;
 }
 
-.note-toolbar .zm-word-table-btn,
-.zm-word-toolbar .zm-word-table-btn {
+/* Table Button ("Grid ▾") — Forced Single Horizontal Row */
+main.shell .note-toolbar .zm-word-table-btn,
+main.shell .zm-word-toolbar .zm-word-table-btn {
+  display: inline-flex !important;
   flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
   white-space: nowrap !important;
   width: auto !important;
-  height: 26px;
-  padding: 0 6px !important;
-  gap: 3px;
-  font-size: 12px !important;
+  min-width: 32px !important;
+  height: 24px !important;
+  padding: 0 5px !important;
+  gap: 2px !important;
+  font-size: 11px !important;
 }
 
-/* Right-aligned Undo / Redo on the same single line */
-.note-toolbar .zm-tb-undo,
-.zm-word-toolbar .zm-tb-undo {
-  margin-left: auto;
+/* Right-aligned Undo / Redo on the exact same single line */
+main.shell .note-toolbar .zm-tb-undo,
+main.shell .zm-word-toolbar .zm-tb-undo {
+  margin-left: auto !important;
 }
 
 /* Floating Word Popover (Styles, Color Swatches, Table Grid, Link Box) */
@@ -1908,7 +1964,6 @@ main.shell section[data-section="settings"] {
   gap: 14px;
 }
 
-/* Unified Section Headers across Tasks, Projects & Settings */
 #tasksView .section-head,
 #projectsView .section-head,
 #settingsView .section-head,
@@ -1936,7 +1991,6 @@ main.shell section[data-section="settings"] {
   margin: 0;
 }
 
-/* Consistent Inputs, Selects & Action Buttons inside Tasks, Projects & Settings */
 #tasksView input[type="text"],
 #tasksView input[type="search"],
 #tasksView input[type="date"],
@@ -2299,7 +2353,6 @@ main.shell section[data-section="settings"] {
    8. Mobile & Touch PWA Optimization (@media max-width: 768px & 480px)
    -------------------------------------------------------------------------- */
 @media (hover: none) and (pointer: coarse) {
-  /* Reveal subtle delete/remove controls on touch screens without hover */
   #homeView .meeting-card .delete-btn,
   #zmCalendarWidget .zm-cal-remove,
   #tasksView .delete-btn,
@@ -2310,7 +2363,6 @@ main.shell section[data-section="settings"] {
 }
 
 @media (max-width: 768px) {
-  /* Topbar: compact spacing, safe-area support & single-line crumbs */
   .app .topbar {
     height: auto;
     min-height: 48px;
@@ -2501,49 +2553,48 @@ main.shell section[data-section="settings"] {
     border-radius: 12px;
   }
 
-  .note-toolbar,
-  .zm-word-toolbar {
-    padding: 6px;
-    gap: 3px;
+  main.shell .note-toolbar,
+  main.shell .zm-word-toolbar {
+    padding: 6px !important;
+    gap: 3px !important;
   }
 
-  .note-toolbar > button,
-  .note-toolbar > label,
-  .note-toolbar > .note-photo-button,
-  .note-toolbar .zm-word-split > button,
-  .zm-word-toolbar > button,
-  .zm-word-toolbar > label,
-  .zm-word-toolbar > .note-photo-button,
-  .zm-word-toolbar .zm-word-split > button {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
+  main.shell .note-toolbar > button,
+  main.shell .note-toolbar > .note-photo-button,
+  main.shell .note-toolbar .zm-word-split > button,
+  main.shell .zm-word-toolbar > button,
+  main.shell .zm-word-toolbar > .note-photo-button,
+  main.shell .zm-word-toolbar .zm-word-split > button {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
   }
 
-  .note-toolbar .zm-word-style-btn,
-  .zm-word-toolbar .zm-word-style-btn {
-    height: 32px;
+  main.shell .note-toolbar .zm-word-style-btn,
+  main.shell .zm-word-toolbar .zm-word-style-btn {
+    height: 32px !important;
     min-width: 78px !important;
     padding: 0 8px !important;
   }
 
-  .note-toolbar .zm-word-split .zm-word-color-main,
-  .zm-word-toolbar .zm-word-split .zm-word-color-main {
-    width: 28px;
-    min-width: 28px;
-    height: 32px;
+  main.shell .note-toolbar .zm-word-split .zm-word-color-main,
+  main.shell .zm-word-toolbar .zm-word-split .zm-word-color-main {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 32px !important;
   }
 
-  .note-toolbar .zm-word-split .zm-word-caret,
-  .zm-word-toolbar .zm-word-split .zm-word-caret {
-    width: 15px;
-    min-width: 15px;
-    height: 32px;
+  main.shell .note-toolbar .zm-word-split .zm-word-caret,
+  main.shell .zm-word-toolbar .zm-word-split .zm-word-caret {
+    width: 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
+    height: 32px !important;
   }
 
-  .note-toolbar .zm-word-table-btn,
-  .zm-word-toolbar .zm-word-table-btn {
-    height: 32px;
+  main.shell .note-toolbar .zm-word-table-btn,
+  main.shell .zm-word-toolbar .zm-word-table-btn {
+    height: 32px !important;
     padding: 0 8px !important;
   }
 
