@@ -1,5 +1,5 @@
 /* ==========================================================================
-   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Views (v200)
+   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & All Views (v201)
    ========================================================================== */
 
 :root {
@@ -1892,4 +1892,405 @@ main.shell > div:not(#editorView):has(.zm-word-compose) .meta-row input {
 #zmQuickCopyLinkBtn:hover {
   background: #312e81;
   border-color: var(--zm-accent);
+}
+
+/* --------------------------------------------------------------------------
+   7. Tasks, Projects & Settings Views — Unified Compact Card System
+   -------------------------------------------------------------------------- */
+#tasksView,
+#projectsView,
+#settingsView,
+main.shell section[data-section="tasks"],
+main.shell section[data-section="projects"],
+main.shell section[data-section="settings"] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Unified Section Headers across Tasks, Projects & Settings */
+#tasksView .section-head,
+#projectsView .section-head,
+#settingsView .section-head,
+#tasksView .panel-intro,
+#projectsView .panel-intro,
+#settingsView .panel-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+#tasksView .section-head h1,
+#tasksView .section-head h2,
+#projectsView .section-head h1,
+#projectsView .section-head h2,
+#settingsView .section-head h1,
+#settingsView .section-head h2 {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--zm-text);
+  margin: 0;
+}
+
+/* Consistent Inputs, Selects & Action Buttons inside Tasks, Projects & Settings */
+#tasksView input[type="text"],
+#tasksView input[type="search"],
+#tasksView input[type="date"],
+#tasksView select,
+#projectsView input[type="text"],
+#projectsView input[type="search"],
+#projectsView select,
+#settingsView input[type="text"],
+#settingsView input[type="password"],
+#settingsView input[type="url"],
+#settingsView input[type="number"],
+#settingsView select,
+#settingsView textarea {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--zm-border);
+  background: var(--zm-surface);
+  color: var(--zm-text);
+  font-size: 13px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+#settingsView textarea {
+  height: auto;
+  min-height: 76px;
+  padding: 8px 11px;
+  line-height: 1.5;
+}
+
+#tasksView input:focus,
+#tasksView select:focus,
+#projectsView input:focus,
+#projectsView select:focus,
+#settingsView input:focus,
+#settingsView select:focus,
+#settingsView textarea:focus {
+  outline: none;
+  border-color: var(--zm-accent);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+#tasksView button.primary,
+#projectsView button.primary,
+#settingsView button.primary,
+#tasksView button.secondary,
+#projectsView button.secondary,
+#settingsView button.secondary {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* --- 7A. Tasks View (#tasksView) --- */
+#tasksView .task-filters,
+#tasksView .filter-bar,
+#tasksView .tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--zm-surface-subtle);
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+#tasksView .task-filters button,
+#tasksView .filter-bar button,
+#tasksView .tabs .tab {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--zm-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#tasksView .task-filters button.active,
+#tasksView .filter-bar button.active,
+#tasksView .tabs .tab.active {
+  background: var(--zm-surface);
+  color: var(--zm-accent);
+  box-shadow: var(--zm-shadow-xs);
+}
+
+#tasksView .task-list,
+#tasksView ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--zm-surface);
+  border: 1px solid var(--zm-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--zm-shadow-xs);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+#tasksView .task-list:empty,
+#tasksView ul:empty {
+  display: none;
+}
+
+#tasksView .task-item,
+#tasksView .task-row,
+#tasksView li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--zm-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13.5px;
+  transition: background 0.12s ease;
+}
+
+#tasksView .task-item:last-child,
+#tasksView .task-row:last-child,
+#tasksView li:last-child {
+  border-bottom: none;
+}
+
+#tasksView .task-item:hover,
+#tasksView .task-row:hover,
+#tasksView li:hover {
+  background: var(--zm-surface-hover);
+}
+
+#tasksView input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--zm-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#tasksView .task-meta,
+#tasksView small,
+#tasksView .badge {
+  font-size: 11.5px;
+  color: var(--zm-text-muted);
+}
+
+#tasksView .badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--zm-surface-subtle);
+  font-weight: 600;
+}
+
+#tasksView .delete-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--zm-text-muted);
+  opacity: 0.35;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+#tasksView li:hover .delete-btn,
+#tasksView .task-item:hover .delete-btn,
+#tasksView .task-row:hover .delete-btn {
+  opacity: 1;
+}
+
+#tasksView .delete-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* --- 7B. Projects View (#projectsView) --- */
+#projectsView .project-create,
+#projectsView .add-row,
+#projectsView form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--zm-surface);
+  border: 1px solid var(--zm-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: var(--zm-shadow-xs);
+}
+
+#projectsView .project-grid,
+#projectsView .projects-grid,
+#projectsView .project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+#projectsView .project-card,
+#projectsView .proj-card,
+#projectsView .project-list > div,
+#projectsView .project-list > li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--zm-surface);
+  border: 1px solid var(--zm-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--zm-shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+#projectsView .project-card:hover,
+#projectsView .proj-card:hover,
+#projectsView .project-list > div:hover,
+#projectsView .project-list > li:hover {
+  border-color: #cbd5e1;
+  box-shadow: var(--zm-shadow-sm);
+  transform: translateY(-1px);
+}
+
+#projectsView .project-card strong,
+#projectsView .proj-card strong,
+#projectsView .project-card h3,
+#projectsView .proj-card h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--zm-text);
+  margin: 0;
+}
+
+#projectsView .project-card small,
+#projectsView .proj-card small {
+  font-size: 12px;
+  color: var(--zm-text-muted);
+}
+
+/* --- 7C. Settings View (#settingsView) --- */
+#settingsView .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+#settingsView .settings-card,
+#settingsView .card,
+#settingsView section,
+#settingsView details {
+  background: var(--zm-surface);
+  border: 1px solid var(--zm-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--zm-shadow-xs);
+}
+
+#settingsView details {
+  padding: 0;
+  overflow: hidden;
+}
+
+#settingsView details > summary {
+  list-style: none;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--zm-text);
+  background: #fafbfc;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  user-select: none;
+}
+
+#settingsView details > summary::-webkit-details-marker {
+  display: none;
+}
+
+#settingsView details > summary::after {
+  content: "▾";
+  font-size: 12px;
+  color: var(--zm-text-muted);
+  transition: transform 0.16s ease;
+}
+
+#settingsView details:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+
+#settingsView details[open] > summary {
+  border-bottom: 1px solid var(--zm-border-subtle);
+}
+
+#settingsView details > :not(summary) {
+  margin-left: 16px;
+  margin-right: 16px;
+}
+
+#settingsView details > :last-child {
+  margin-bottom: 16px;
+}
+
+#settingsView .settings-card h2,
+#settingsView .settings-card h3,
+#settingsView .card h2,
+#settingsView .card h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--zm-text);
+  margin: 0 0 6px;
+}
+
+#settingsView label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--zm-text-secondary);
+}
+
+#settingsView label:has(input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#settingsView input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--zm-accent);
+  cursor: pointer;
+}
+
+#settingsView .hint,
+#settingsView small,
+#settingsView p {
+  font-size: 12.5px;
+  color: var(--zm-text-muted);
+  line-height: 1.5;
 }
