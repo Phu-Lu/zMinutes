@@ -1,7 +1,8 @@
 /* zMinutes Calendar Integration, Collapsible Workspace & MS Word Toolbar Module
 - Features:
 - - Auto-loads zminutes-polish.css stylesheet cleanly
-- - MS Word-style Ribbon Toolbar: Styles dropdown (Normal/H1/H2/H3/Quote/Code), Text Color, Highlight, Clear Formatting, Align Left/Center/Right, Indent/Outdent, Interactive Table Grid Picker (+ Table mini-bar), Insert Link, Horizontal Rule, and Crisp Photo Icon
+- - MS Word-style Ribbon Toolbar for BOTH Meeting Notes AND Personal Notes (MutationObserver auto-attach)
+- - Styles dropdown (Normal/H1/H2/H3/Quote/Code), Text Color, Highlight, Clear Formatting, Align Left/Center/Right, Indent/Outdent, Interactive Table Grid Picker (+ Table mini-bar), Insert Link, Horizontal Rule, and Crisp Photo Icon
 - - Collapsible panels (Upcoming Schedule, Meeting Meta, Audio, Transcript, Recap, Solutions) with persistent state
 - - Floating Back-to-Top quick jump button
 - - Google Calendar OAuth 2.0 Live Sync & offline .ics parser
@@ -13,7 +14,7 @@
   if (!document.querySelector('link[href*="zminutes-polish.css"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "zminutes-polish.css?v=196";
+    link.href = "zminutes-polish.css?v=197";
     document.head.append(link);
   }
 
@@ -53,6 +54,7 @@
 
   let isRenderingWidget = false;
   let showAllEvents = false;
+  let enhanceScheduled = false;
 
   const ICONS = {
     calendar:
@@ -90,7 +92,7 @@
   };
 
   /* ------------------------------------------------------------------------
-     MS Word-Style Formatting Ribbon Toolbar
+     MS Word-Style Formatting Ribbon Toolbar (Meeting Notes + Personal Notes)
      ------------------------------------------------------------------------ */
   const WORD_TEXT_COLORS = [
     "#0f172a",
@@ -118,13 +120,60 @@
   let savedSelection = null; // { editor, range }
   let activeTableCell = null;
 
-  function findEditorForToolbar(toolbar) {
-    const compose = toolbar?.closest(".notes-compose, .personal-compose, form, section, div");
-    return (
-      compose?.querySelector('[contenteditable="true"]') ||
-      document.querySelector('#noteEditor[contenteditable="true"]') ||
-      document.querySelector('[contenteditable="true"]')
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.hidden || el.closest("[hidden], .hidden")) return false;
+    return el.getClientRects().length > 0;
+  }
+
+  function findAllFormattingToolbars() {
+    const found = new Set(
+      document.querySelectorAll(".note-toolbar, .personal-note-toolbar, [data-note-toolbar]"),
     );
+
+    // Also auto-detect any formatting bar paired with a [contenteditable="true"] (e.g. Personal Notes)
+    document.querySelectorAll('[contenteditable="true"]').forEach((ed) => {
+      let cur = ed.parentElement;
+      for (let depth = 0; depth < 3 && cur && cur !== document.body; depth++) {
+        const bars = cur.querySelectorAll("div, header, nav, [role='toolbar']");
+        bars.forEach((bar) => {
+          if (bar.contains(ed) || ed.contains(bar)) return;
+          const btns = bar.querySelectorAll("button, label");
+          if (btns.length >= 4 && btns.length <= 25) {
+            const labels = Array.from(btns).map((b) => b.textContent.trim());
+            if (labels.includes("B") && (labels.includes("I") || labels.includes("U"))) {
+              found.add(bar);
+            }
+          }
+        });
+        cur = cur.parentElement;
+      }
+    });
+
+    return Array.from(found);
+  }
+
+  function findEditorForToolbar(toolbar) {
+    if (!toolbar) return null;
+    // Walk up parentElement until we find the nearest shared wrapper containing a [contenteditable="true"]
+    let cur = toolbar.parentElement;
+    while (cur && cur !== document.body) {
+      const candidates = Array.from(cur.querySelectorAll('[contenteditable="true"]')).filter(
+        (el) => !toolbar.contains(el),
+      );
+      if (candidates.length === 1) return candidates[0];
+      if (candidates.length > 1) {
+        const visible = candidates.find((el) => isElementVisible(el));
+        if (visible) return visible;
+        return candidates[0];
+      }
+      cur = cur.parentElement;
+    }
+
+    const visibleEditor = Array.from(document.querySelectorAll('[contenteditable="true"]')).find(
+      (el) => isElementVisible(el),
+    );
+    return visibleEditor || $("noteEditor");
   }
 
   function saveCurrentSelection() {
@@ -143,12 +192,18 @@
     const editor = targetEditor || savedSelection?.editor || $("noteEditor");
     if (!editor) return null;
     editor.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    if (!sel) return editor;
+
     if (savedSelection && savedSelection.editor === editor && savedSelection.range) {
-      const sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        sel.addRange(savedSelection.range);
-      }
+      sel.removeAllRanges();
+      sel.addRange(savedSelection.range);
+    } else if (!sel.rangeCount || !editor.contains(sel.anchorNode)) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
     }
     return editor;
   }
@@ -276,7 +331,8 @@
   }
 
   function syncWordToolbarState() {
-    document.querySelectorAll(".note-toolbar[data-zm-word-ready='1']").forEach((toolbar) => {
+    document.querySelectorAll("[data-zm-word-ready='1']").forEach((toolbar) => {
+      if (!isElementVisible(toolbar)) return;
       const editor = findEditorForToolbar(toolbar);
       const styleLabel = toolbar.querySelector(".zm-word-style-label");
       if (styleLabel && editor) {
@@ -374,7 +430,7 @@
     const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
     const cell = el?.closest?.('[contenteditable="true"] td, [contenteditable="true"] th');
     const table = cell?.closest?.("table");
-    if (!cell || !table) {
+    if (!cell || !table || !isElementVisible(table)) {
       activeTableCell = null;
       bar.hidden = true;
       return;
@@ -416,11 +472,19 @@
   }
 
   function upgradeWordToolbars() {
-    document.querySelectorAll(".note-toolbar").forEach((toolbar) => {
+    findAllFormattingToolbars().forEach((toolbar) => {
       if (toolbar.dataset.zmWordReady === "1") return;
       toolbar.dataset.zmWordReady = "1";
+      toolbar.classList.add("zm-word-toolbar");
 
       const getEd = () => findEditorForToolbar(toolbar);
+      const linkedEditor = getEd();
+      if (linkedEditor) {
+        linkedEditor.classList.add("zm-word-editor-surface");
+        if (linkedEditor.parentElement && !linkedEditor.parentElement.classList.contains("notes-compose")) {
+          linkedEditor.parentElement.classList.add("zm-word-compose");
+        }
+      }
 
       // 1. Classify existing native buttons and assign MS Word group order
       const existing = Array.from(toolbar.children).filter((el) =>
@@ -434,7 +498,6 @@
         el.addEventListener("mousedown", () => saveCurrentSelection());
 
         if (text === "H2" || /heading|h2/i.test(meta)) {
-          // Replaced by full MS Word "Normal ▾" Styles dropdown
           el.style.display = "none";
           el.style.order = "11";
         } else if (text === "B" || /\bbold\b/i.test(meta)) {
@@ -458,7 +521,6 @@
           el.classList.add("zm-tb-redo");
           el.style.order = "91";
         } else {
-          // Photo / Image button: fix overlapping glyph while keeping <input type="file">
           const fileInput = el.querySelector('input[type="file"]');
           const isPhoto =
             !!fileInput ||
@@ -491,12 +553,12 @@
           openWordPopover(btn, (pop) => {
             const current = detectCurrentBlockLabel(getEd());
             const styles = [
-              { label: "Normal", tag: "P", preview: 'font-size:13px;font-weight:400;' },
-              { label: "Heading 1", tag: "H1", preview: 'font-size:17px;font-weight:750;' },
-              { label: "Heading 2", tag: "H2", preview: 'font-size:15px;font-weight:700;' },
-              { label: "Heading 3", tag: "H3", preview: 'font-size:13.5px;font-weight:700;' },
-              { label: "Quote", tag: "BLOCKQUOTE", preview: 'font-size:13px;font-style:italic;color:#475569;' },
-              { label: "Code", tag: "PRE", preview: 'font-size:12px;font-family:monospace;' },
+              { label: "Normal", tag: "P", preview: "font-size:13px;font-weight:400;" },
+              { label: "Heading 1", tag: "H1", preview: "font-size:17px;font-weight:750;" },
+              { label: "Heading 2", tag: "H2", preview: "font-size:15px;font-weight:700;" },
+              { label: "Heading 3", tag: "H3", preview: "font-size:13.5px;font-weight:700;" },
+              { label: "Quote", tag: "BLOCKQUOTE", preview: "font-size:13px;font-style:italic;color:#475569;" },
+              { label: "Code", tag: "PRE", preview: "font-size:12px;font-family:monospace;" },
             ];
             pop.innerHTML = `<div class="zm-wp-title">Text Styles</div>`;
             styles.forEach((st) => {
@@ -760,7 +822,7 @@
 
     document.addEventListener("click", (ev) => {
       const pop = $("zmWordPopover");
-      if (pop && !pop.hidden && !pop.contains(ev.target) && !ev.target.closest(".note-toolbar")) {
+      if (pop && !pop.hidden && !pop.contains(ev.target) && !ev.target.closest(".zm-word-toolbar, .note-toolbar")) {
         closeWordPopover();
       }
     });
@@ -1979,13 +2041,37 @@
     upgradeWordToolbars();
   }
 
+  function scheduleEnhancements() {
+    if (enhanceScheduled) return;
+    enhanceScheduled = true;
+    requestAnimationFrame(() => {
+      enhanceScheduled = false;
+      applyAllEnhancements();
+    });
+  }
+
+  function installDomObserver() {
+    if (window.__zmDomObserverInstalled) return;
+    window.__zmDomObserverInstalled = true;
+    const target = document.querySelector("main.shell") || document.body;
+    const obs = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.addedNodes && m.addedNodes.length > 0) {
+          scheduleEnhancements();
+          break;
+        }
+      }
+    });
+    obs.observe(target, { childList: true, subtree: true });
+  }
+
   function bindZmRenderHook() {
     const zm = window.ZM;
     if (!zm || typeof zm.render !== "function" || zm.render.__zmCalWrapped) return;
     const origRender = zm.render;
     const wrapped = function (...args) {
       const res = origRender.apply(this, args);
-      applyAllEnhancements();
+      scheduleEnhancements();
       return res;
     };
     wrapped.__zmCalWrapped = true;
@@ -1997,16 +2083,15 @@
     bindZmRenderHook();
     installWordEditorListeners();
     installTableMiniBar();
+    installDomObserver();
     applyAllEnhancements();
     installScrollTopButton();
     checkUpcomingReminders();
   }
 
   window.addEventListener("zminutes:ready", bootCalendarModule);
-  document.addEventListener("click", (ev) => {
-    if (ev.target.closest(".tab, .nav-item, .meeting-card")) {
-      requestAnimationFrame(applyAllEnhancements);
-    }
+  document.addEventListener("click", () => {
+    scheduleEnhancements();
   });
 
   if (document.readyState === "loading") {
