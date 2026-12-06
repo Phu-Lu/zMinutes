@@ -1,5 +1,5 @@
 /* ==========================================================================
-   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & All Views (v201)
+   zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v202)
    ========================================================================== */
 
 :root {
@@ -2293,4 +2293,380 @@ main.shell section[data-section="settings"] {
   font-size: 12.5px;
   color: var(--zm-text-muted);
   line-height: 1.5;
+}
+
+/* --------------------------------------------------------------------------
+   8. Mobile & Touch PWA Optimization (@media max-width: 768px & 480px)
+   -------------------------------------------------------------------------- */
+@media (hover: none) and (pointer: coarse) {
+  /* Reveal subtle delete/remove controls on touch screens without hover */
+  #homeView .meeting-card .delete-btn,
+  #zmCalendarWidget .zm-cal-remove,
+  #tasksView .delete-btn,
+  main.shell section:not(#editorView):has(.zm-word-compose) .delete-btn,
+  main.shell > div:not(#editorView):has(.zm-word-compose) .delete-btn {
+    opacity: 0.72;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Topbar: compact spacing, safe-area support & single-line crumbs */
+  .app .topbar {
+    height: auto;
+    min-height: 48px;
+    padding: 6px 2px;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .topbar .crumbs {
+    font-size: 12px;
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar #syncBtn,
+  .topbar #newMeetingBtn {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  /* Prevent mobile browser auto-zoom on input/select focus (16px threshold) */
+  #homeView #searchInput,
+  #editorView .meta-row input,
+  #editorView .meta-row select,
+  #agendaPanel input[type="text"],
+  #peoplePanel input[type="text"],
+  #fieldNotesPanel input[type="text"],
+  #fieldNotesPanel textarea,
+  #fieldNotesPanel select,
+  #tasksView input[type="text"],
+  #tasksView input[type="search"],
+  #tasksView input[type="date"],
+  #tasksView select,
+  #projectsView input[type="text"],
+  #projectsView input[type="search"],
+  #projectsView select,
+  #settingsView input[type="text"],
+  #settingsView input[type="password"],
+  #settingsView input[type="url"],
+  #settingsView input[type="number"],
+  #settingsView select,
+  #settingsView textarea,
+  #zmWordPopover .zm-wp-link-form input {
+    font-size: 16px;
+    min-height: 36px;
+  }
+
+  /* Home Dashboard KPIs & Compact Meetings List */
+  #appHomeView .home-kpis,
+  #appHomeView .kpi-grid,
+  #appHomeView .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #appHomeView .kpi-card,
+  #appHomeView .stat-card {
+    padding: 11px 12px;
+  }
+
+  #homeView .section-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #homeView #searchInput {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #homeView .meeting-card .card-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+
+  #homeView .meeting-card .meeting-date {
+    min-width: 0;
+    font-size: 11.5px;
+  }
+
+  #homeView .meeting-card .arrow {
+    display: none;
+  }
+
+  /* Upcoming Schedule Widget (#zmCalendarWidget) */
+  #zmCalendarWidget .zm-cal-head {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  #zmCalendarWidget .zm-cal-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  #zmCalendarWidget .zm-cal-tool-btn {
+    height: 32px;
+    font-size: 12px;
+  }
+
+  #zmCalendarWidget .zm-cal-row {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  #zmCalendarWidget .zm-cal-row-left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+  }
+
+  #zmCalendarWidget .zm-cal-when {
+    min-width: 0;
+    font-size: 11.5px;
+  }
+
+  #zmCalendarWidget .zm-cal-row-btns {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+
+  #zmCalendarWidget .zm-cal-join-btn,
+  #zmCalendarWidget .zm-cal-start {
+    height: 32px;
+  }
+
+  /* Meeting Room Header & Full-Width Swipeable Segmented Tabs */
+  #editorView .meeting-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  #editorView .meeting-header > div:first-child {
+    min-width: 0;
+    width: 100%;
+  }
+
+  #editorView .title-input {
+    font-size: 18px;
+    padding: 4px 6px;
+  }
+
+  #editorView .meta-row {
+    width: 100%;
+    gap: 6px;
+  }
+
+  #editorView .meta-row input,
+  #editorView .meta-row select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  #editorView .meeting-header .status {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  #editorView .tabs {
+    display: flex;
+    width: 100%;
+    scrollbar-width: none;
+  }
+
+  #editorView .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #editorView .tabs .tab {
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+
+  /* MS Word Ribbon Toolbar & Editor on Touch Screens */
+  #notePanel .notes-writing {
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .note-toolbar,
+  .zm-word-toolbar {
+    padding: 6px;
+    gap: 3px;
+  }
+
+  .note-toolbar > button,
+  .note-toolbar > label,
+  .note-toolbar > .note-photo-button,
+  .note-toolbar .zm-word-split > button,
+  .zm-word-toolbar > button,
+  .zm-word-toolbar > label,
+  .zm-word-toolbar > .note-photo-button,
+  .zm-word-toolbar .zm-word-split > button {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+  }
+
+  .note-toolbar .zm-word-style-btn,
+  .zm-word-toolbar .zm-word-style-btn {
+    height: 32px;
+    min-width: 78px !important;
+    padding: 0 8px !important;
+  }
+
+  .note-toolbar .zm-word-split .zm-word-color-main,
+  .zm-word-toolbar .zm-word-split .zm-word-color-main {
+    width: 28px;
+    min-width: 28px;
+    height: 32px;
+  }
+
+  .note-toolbar .zm-word-split .zm-word-caret,
+  .zm-word-toolbar .zm-word-split .zm-word-caret {
+    width: 15px;
+    min-width: 15px;
+    height: 32px;
+  }
+
+  .note-toolbar .zm-word-table-btn,
+  .zm-word-toolbar .zm-word-table-btn {
+    height: 32px;
+    padding: 0 8px !important;
+  }
+
+  #notePanel .note-editor-shell,
+  .zm-word-editor-surface {
+    min-height: 250px;
+    padding: 12px;
+    font-size: 15px;
+  }
+
+  /* Constrain Floating Word Popovers & Table MiniBar inside Mobile Viewport */
+  #zmWordPopover {
+    max-width: calc(100vw - 20px);
+  }
+
+  #zmWordPopover .zm-wp-link-form {
+    min-width: 0;
+    width: min(280px, calc(100vw - 40px));
+  }
+
+  #zmTableMiniBar {
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+    left: 10px !important;
+  }
+
+  /* Personal Notes Tab: Stack Compact Note List Above Editor */
+  main.shell section:not(#editorView):has(.zm-word-compose),
+  main.shell > div:not(#editorView):has(.zm-word-compose) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  main.shell section:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)),
+  main.shell > div:not(#editorView):has(.zm-word-compose) > div:first-child:not(:has(.zm-word-compose)) {
+    width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 10px;
+  }
+
+  /* 4 Meeting Panels, Tasks, Projects & Settings */
+  #agendaPanel,
+  #peoplePanel,
+  #fieldNotesPanel,
+  #summaryPanel {
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  #tasksView .task-filters,
+  #tasksView .filter-bar,
+  #tasksView .tabs {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  #tasksView .task-item,
+  #tasksView .task-row,
+  #tasksView li {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  #tasksView input[type="checkbox"],
+  #settingsView input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  #projectsView .project-create,
+  #projectsView .add-row,
+  #projectsView form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #projectsView .project-grid,
+  #projectsView .projects-grid,
+  #projectsView .project-list,
+  #settingsView .settings-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  #settingsView .settings-card,
+  #settingsView .card,
+  #settingsView section {
+    padding: 12px 14px;
+  }
+
+  /* Safe-Area Insets for Floating Reminder Toast & Back-to-Top Button */
+  #zmScrollTopBtn {
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    height: 36px;
+  }
+
+  .zm-cal-reminder-banner {
+    left: 12px;
+    right: 12px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  #appHomeView .home-kpis,
+  #appHomeView .kpi-grid,
+  #appHomeView .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar .crumbs {
+    display: none;
+  }
+
+  #zmFollowUpMenu .zm-cal-drop {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 24px);
+  }
 }
