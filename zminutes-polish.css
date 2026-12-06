@@ -1,0 +1,694 @@
+/* ==========================================================================
+   zMinutes Polish Layer — Topbar, Schedule Widget & Linear-Style Meeting List
+   ========================================================================== */
+
+/* 1. Sleek Topbar */
+.app .topbar {
+  height: 52px;
+  padding: 0 4px;
+  background: transparent;
+  border-bottom: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+  margin-bottom: 12px;
+}
+
+.shell.zm-is-home .topbar #crumbs,
+.shell.zm-is-home .topbar #newMeetingBtn,
+.shell:has(#appHomeView:not(.hidden)) .topbar #crumbs,
+.shell:has(#appHomeView:not(.hidden)) .topbar #newMeetingBtn {
+  display: none;
+}
+
+.topbar .crumbs {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.topbar .top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.topbar #syncBtn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted, #475569);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar #syncBtn:hover {
+  background: var(--surface-hover, rgba(15, 23, 42, 0.05));
+  color: var(--text, #0f172a);
+}
+
+.topbar #syncTopStatus:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.topbar #syncTopStatus:not([hidden])::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+
+.topbar #newMeetingBtn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.topbar .top-more > summary {
+  list-style: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #475569);
+  cursor: pointer;
+}
+
+.topbar .top-more > summary:hover {
+  background: var(--surface-hover, rgba(15, 23, 42, 0.05));
+  color: var(--text, #0f172a);
+}
+
+/* 2. Compact Section Header & Linear-Style Meeting List (#homeView) */
+#homeView .section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+#homeView .section-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#homeView #searchInput {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  min-width: 210px;
+}
+
+#homeView #heroNewBtn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+#homeView .meeting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+#homeView .meeting-list:empty {
+  display: none;
+}
+
+#homeView .meeting-card {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle, #f1f5f9);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  transition: background 0.12s ease;
+}
+
+#homeView .meeting-card:last-child {
+  border-bottom: none;
+}
+
+#homeView .meeting-card:hover {
+  background: var(--surface-subtle, #f8fafc);
+  transform: none;
+}
+
+#homeView .meeting-card .card-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px;
+  text-align: left;
+  min-width: 0;
+}
+
+#homeView .meeting-card .meeting-date {
+  min-width: 132px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#homeView .meeting-card .meeting-info {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+#homeView .meeting-card .meeting-info strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text, #0f172a);
+}
+
+#homeView .meeting-card .meeting-info small {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+}
+
+#homeView .meeting-card .arrow {
+  color: var(--text-muted, #94a3b8);
+  font-size: 13px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+#homeView .meeting-card:hover .arrow {
+  color: var(--accent, #4f46e5);
+  transform: translateX(2px);
+}
+
+#homeView .meeting-card .delete-btn {
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  border-radius: 6px;
+  color: var(--text-muted, #94a3b8);
+  opacity: 0.35;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+#homeView .meeting-card:hover .delete-btn {
+  opacity: 1;
+}
+
+#homeView .meeting-card .delete-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* 3. Upcoming Schedule Widget (#zmCalendarWidget) */
+#zmCalendarWidget.zm-cal-widget {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 20px 0 24px;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+}
+
+#zmCalendarWidget .zm-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--surface-subtle, #fafbfc);
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+#zmCalendarWidget .zm-cal-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text, #0f172a);
+}
+
+#zmCalendarWidget .zm-cal-title-wrap svg {
+  color: var(--text-muted, #64748b);
+  flex-shrink: 0;
+}
+
+#zmCalendarWidget .zm-cal-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text, #0f172a);
+}
+
+#zmCalendarWidget .zm-cal-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: var(--accent, #4f46e5);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+#zmCalendarWidget .zm-cal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#zmCalendarWidget .zm-cal-tool-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface, #ffffff);
+  color: var(--text, #334155);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+#zmCalendarWidget .zm-cal-tool-btn:hover {
+  background: var(--surface-hover, #f1f5f9);
+  border-color: #cbd5e1;
+}
+
+#zmCalendarWidget .zm-cal-tool-btn.is-alert-on {
+  color: #15803d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+#zmCalendarWidget .zm-cal-clear-btn {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+#zmCalendarWidget .zm-cal-clear-btn:hover {
+  color: #dc2626;
+}
+
+#zmCalendarWidget .zm-cal-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#zmCalendarWidget .zm-cal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle, #f1f5f9);
+  transition: background 0.12s;
+  flex-wrap: wrap;
+}
+
+#zmCalendarWidget .zm-cal-row:last-child {
+  border-bottom: none;
+}
+
+#zmCalendarWidget .zm-cal-row:hover {
+  background: var(--surface-subtle, #f8fafc);
+}
+
+#zmCalendarWidget .zm-cal-row.is-urgent {
+  background: #fafaff;
+}
+
+#zmCalendarWidget .zm-cal-row-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+#zmCalendarWidget .zm-cal-when {
+  min-width: 136px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted, #475569);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#zmCalendarWidget .zm-cal-when.is-today {
+  color: var(--accent, #4f46e5);
+}
+
+#zmCalendarWidget .zm-cal-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+#zmCalendarWidget .zm-cal-ev-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text, #0f172a);
+}
+
+#zmCalendarWidget .zm-cal-meta {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+}
+
+#zmCalendarWidget .zm-cal-row-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+#zmCalendarWidget .zm-cal-join-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #eef2ff;
+  color: var(--accent, #4f46e5);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#zmCalendarWidget .zm-cal-join-btn:hover {
+  background: #e0e7ff;
+}
+
+#zmCalendarWidget .zm-cal-start {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#zmCalendarWidget .zm-cal-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #94a3b8);
+  opacity: 0.35;
+  text-decoration: none;
+  font-size: 16px;
+  line-height: 1;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+#zmCalendarWidget .zm-cal-row:hover .zm-cal-remove {
+  opacity: 1;
+}
+
+#zmCalendarWidget .zm-cal-remove:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+#zmCalendarWidget .zm-cal-more-bar {
+  padding: 8px 16px;
+  background: var(--surface-subtle, #fafbfc);
+  border-top: 1px solid var(--border-subtle, #f1f5f9);
+  text-align: center;
+}
+
+#zmCalendarWidget .zm-cal-more-btn {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent, #4f46e5);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 2px 8px;
+}
+
+#zmCalendarWidget .zm-cal-more-btn:hover {
+  text-decoration: underline;
+}
+
+#zmCalendarWidget .zm-cal-empty {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+/* Badges */
+.zm-cal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #eef2ff;
+  color: var(--accent, #4f46e5);
+}
+
+.zm-cal-badge.live {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.zm-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+  display: inline-block;
+}
+
+.zm-cal-badge.soon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.zm-cal-badge.upcoming {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.zm-cal-badge.past {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+/* In-Meeting Calendar Dropdown */
+#zmFollowUpMenu {
+  position: relative;
+  display: inline-block;
+}
+
+#zmFollowUpMenu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+#zmFollowUpMenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+#zmFollowUpMenu .zm-cal-drop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 225px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  z-index: 1200;
+  display: grid;
+  gap: 2px;
+}
+
+#zmFollowUpMenu:not([open]) .zm-cal-drop {
+  display: none;
+}
+
+#zmFollowUpMenu .zm-cal-drop-label {
+  padding: 4px 10px 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, #94a3b8);
+}
+
+#zmFollowUpMenu .zm-cal-drop button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text, #1e293b);
+}
+
+#zmFollowUpMenu .zm-cal-drop button:hover {
+  background: var(--surface-hover, #f1f5f9);
+}
+
+#zmFollowUpMenu .zm-cal-drop hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle, #f1f5f9);
+  margin: 4px 0;
+}
+
+/* Reminder Toast & Note Link Copy Button */
+.zm-cal-reminder-banner {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  max-width: 420px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zm-cal-reminder-banner[hidden] {
+  display: none;
+}
+
+.zm-rem-text {
+  display: grid;
+  gap: 3px;
+  font-size: 13.5px;
+}
+
+.zm-rem-text span {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.zm-rem-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zm-rem-join {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+[contenteditable="true"],
+[contenteditable="true"] *,
+#noteEditor,
+#noteEditor *,
+#summaryOutput,
+#summaryOutput * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[contenteditable="true"] a,
+#noteEditor a,
+#summaryOutput a {
+  color: var(--accent, #4f46e5);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#zmQuickCopyLinkBtn {
+  position: fixed;
+  z-index: 10000;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 22px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+#zmQuickCopyLinkBtn[hidden] {
+  display: none;
+}
+
+#zmQuickCopyLinkBtn:hover {
+  background: #312e81;
+  border-color: var(--accent, #4f46e5);
+}
