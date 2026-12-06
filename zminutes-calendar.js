@@ -1183,3 +1183,176 @@
 
   setInterval(checkUpcomingReminders, 30000);
 })();
+// ---- Copy/Paste Website Links & 1-Click Hover Copy Button in Notes ----
+  (function installNoteLinkCopyTools() {
+    if (window.__zmNoteLinkToolsInstalled) return;
+    window.__zmNoteLinkToolsInstalled = true;
+
+    if (!document.getElementById("zmLinkFixStyle")) {
+      const style = document.createElement("style");
+      style.id = "zmLinkFixStyle";
+      style.textContent = `
+        [contenteditable="true"],
+        [contenteditable="true"] *,
+        #noteEditor,
+        #noteEditor *,
+        #summaryOutput,
+        #summaryOutput * {
+          -webkit-user-select: text !important;
+          user-select: text !important;
+        }
+        [contenteditable="true"] a,
+        #noteEditor a,
+        #summaryOutput a {
+          color: #4f46e5;
+          text-decoration: underline;
+          cursor: pointer;
+        }
+        #zmQuickCopyLinkBtn {
+          position: fixed;
+          z-index: 10000;
+          height: 24px;
+          padding: 0 8px;
+          border-radius: 6px;
+          border: 1px solid #cbd5e1;
+          background: #0f172a;
+          color: #ffffff;
+          font-size: 11.5px;
+          font-weight: 600;
+          line-height: 22px;
+          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          transition: opacity 0.12s ease, transform 0.12s ease;
+        }
+        #zmQuickCopyLinkBtn[hidden] {
+          display: none;
+        }
+        #zmQuickCopyLinkBtn:hover {
+          background: #312e81;
+          border-color: #4f46e5;
+        }
+      `;
+      document.head.append(style);
+    }
+
+    // 1. Giữ nguyên định dạng thẻ <a> khi dán URL vào Note
+    document.addEventListener(
+      "paste",
+      (ev) => {
+        const target = ev.target?.closest?.('[contenteditable="true"]');
+        if (!target) return;
+
+        const text = (ev.clipboardData || window.clipboardData)?.getData("text/plain") || "";
+        const trimmed = text.trim();
+        if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return;
+
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+
+        const link = document.createElement("a");
+        link.href = trimmed;
+        link.textContent = trimmed;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        const space = document.createTextNode("\u00A0");
+        range.insertNode(space);
+        range.insertNode(link);
+
+        range.setStartAfter(space);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+
+        target.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      true,
+    );
+
+    // 2. Nút Copy nổi bên cạnh link khi di chuột vào
+    const copyBtn = document.createElement("button");
+    copyBtn.id = "zmQuickCopyLinkBtn";
+    copyBtn.type = "button";
+    copyBtn.hidden = true;
+    copyBtn.textContent = "Copy";
+    document.body.append(copyBtn);
+
+    let hoveredHref = "";
+    let hideTimer = null;
+
+    function positionCopyBtn(anchor) {
+      const rect = anchor.getBoundingClientRect();
+      copyBtn.hidden = false;
+      const btnWidth = copyBtn.offsetWidth || 54;
+      const left = Math.min(window.innerWidth - btnWidth - 8, rect.right + 6);
+      const top = Math.max(8, rect.top + (rect.height - 24) / 2);
+      copyBtn.style.left = `${Math.max(8, left)}px`;
+      copyBtn.style.top = `${top}px`;
+    }
+
+    document.addEventListener("mouseover", (ev) => {
+      const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
+      if (!anchor || !anchor.href) return;
+      clearTimeout(hideTimer);
+      hoveredHref = anchor.href;
+      copyBtn.textContent = "Copy";
+      positionCopyBtn(anchor);
+    });
+
+    document.addEventListener("mouseout", (ev) => {
+      const anchor = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a, #summaryOutput a');
+      if (!anchor) return;
+      if (ev.relatedTarget === copyBtn || copyBtn.contains(ev.relatedTarget)) return;
+      hideTimer = setTimeout(() => {
+        copyBtn.hidden = true;
+      }, 220);
+    });
+
+    copyBtn.addEventListener("mouseenter", () => {
+      clearTimeout(hideTimer);
+    });
+
+    copyBtn.addEventListener("mouseleave", () => {
+      hideTimer = setTimeout(() => {
+        copyBtn.hidden = true;
+      }, 180);
+    });
+
+    copyBtn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!hoveredHref) return;
+      try {
+        await navigator.clipboard.writeText(hoveredHref);
+      } catch {
+        const tmp = document.createElement("textarea");
+        tmp.value = hoveredHref;
+        document.body.append(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        tmp.remove();
+      }
+      copyBtn.textContent = "Copied ✓";
+      A.notice("Copied link to clipboard.");
+      setTimeout(() => {
+        copyBtn.hidden = true;
+      }, 900);
+    });
+
+    // 3. Giữ Ctrl / Cmd + Click vào link để mở tab mới
+    document.addEventListener("click", (ev) => {
+      const a = ev.target?.closest?.('[contenteditable="true"] a, #noteEditor a');
+      if (a && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        window.open(a.href, "_blank", "noopener,noreferrer");
+      }
+    });
+  })();
