@@ -1249,3 +1249,18 @@ body .note-callout[data-note-kind="important"]::before {
 .zm-cal-join-btn{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--surface-tint);color:var(--brand-ink);font-size:12.5px;font-weight:650;text-decoration:none;white-space:nowrap}
 .zm-cal-join-btn:hover{background:var(--brand-soft)}
 .zm-rem-join{min-height:34px!important;padding:4px 12px!important;font-size:12.5px!important;background:var(--t-surface, #fff)!important;color:var(--t-text, #1e1b4b)!important;font-weight:700!important}
+
+/* Recap → action items review */
+.action-review { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--t-accent, #7360f2); border-radius: var(--t-radius, 12px); background: var(--t-accent-soft, #f3f0ff); }
+.action-review h3 { margin: 0 0 2px; font-size: 15px; }
+.action-review p { margin: 0 0 10px; color: var(--t-text-muted, #5f6470); font-size: 13px; }
+.action-review-list { display: grid; gap: 6px; margin-bottom: 10px; }
+.action-review-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 150px 150px; gap: 6px; align-items: center; }
+.action-review-row input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.action-review-row input:not([type="checkbox"]) { min-width: 0; padding: 7px 9px; font: inherit; font-size: 14px; }
+.action-review-row:has(input[type="checkbox"]:not(:checked)) input:not([type="checkbox"]) { opacity: .5; }
+@media (max-width: 640px) {
+  .action-review-row { grid-template-columns: auto 1fr 1fr; }
+  .action-review-row .ar-title { grid-column: 2 / -1; }
+  .action-review-row .ar-owner { grid-column: 2; }
+}

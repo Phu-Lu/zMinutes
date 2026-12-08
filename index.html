@@ -1,223 +1,224 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#7360f2" />
-  <meta name="description" content="A private, local-first meeting notebook." />
-  <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
-  <script>try{var t=localStorage.getItem('zminutes-theme');if(t==='retro95'||t==='terminal')document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="manifest" href="manifest.webmanifest?v=84" />
-  <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
-  <link rel="stylesheet" href="zminutes-tokens.css?v=84" />
-  <link rel="stylesheet" href="styles.css?v=84" />
-  <link rel="stylesheet" href="zminutes-v2.css?v=84" />
-  <link rel="stylesheet" href="zminutes-layout.css?v=84" />
-  <link rel="stylesheet" href="zminutes-ui.css?v=84" />
-  <link rel="stylesheet" href="zminutes-polish.css?v=84" />
-  <link rel="stylesheet" href="zminutes-format.css?v=84" />
-  <link rel="stylesheet" href="zminutes-settings.css?v=84" />
-  <link rel="stylesheet" href="zminutes-search.css?v=84" />
-  <link rel="stylesheet" href="zminutes-themes.css?v=84" />
-  <title>zMinutes</title>
-</head>
-<body>
-  <div id="bootScreen" role="status"><p id="bootStatus">Opening your workspace…</p><button id="bootRetry" hidden>Retry</button></div>
-  <script>
-    (() => {
-      const show = message => {
-        if (window.ZM?.ready) return;
-        document.getElementById('bootStatus').textContent = message;
-        const button = document.getElementById('bootRetry');
-        button.hidden = false;
-        button.onclick = () => location.reload();
-      };
-      window.addEventListener('error', event => show('Startup interrupted. Check your connection and retry. Your saved data has not been cleared.'), true);
-      setTimeout(() => show('Opening is taking longer than expected. Close other zMinutes tabs, then retry. Do not clear browser data.'), 15000);
-    })();
-  </script>
-  <div class="app" inert>
-  <aside id="sidebar" class="sb" aria-label="Projects navigation">
-    <div class="sb-panel">
-      <div class="sb-head"><div class="brand"><span class="brand-mark">z</span><span class="brand-text">zMinutes</span></div><button id="sbCollapseBtn" class="sb-collapse" type="button" aria-label="Collapse navigation" aria-expanded="true" title="Collapse sidebar"><span data-ui-icon="sidebar"></span></button><button id="sbClose" class="sb-close" aria-label="Close navigation"><span data-ui-icon="close"></span></button></div>
-      <button id="appHomeNav" class="nav-item" title="Home"><span data-ui-icon="home"></span><span class="nav-label">Home</span></button>
-      <button id="personalNotesNav" class="nav-item" title="Personal Notes"><span data-ui-icon="notebook"></span><span class="nav-label">Notes</span></button>
-      <button id="calendarNav" class="nav-item" title="Calendar"><span data-ui-icon="calendar"></span><span class="nav-label">Calendar</span></button>
-      <button id="tasksNav" class="nav-item" title="Tasks"><span data-ui-icon="tasks"></span><span class="nav-label">Tasks</span></button>
-      <p class="sb-title">Projects</p>
-      <div id="projectList" class="proj-list"></div>
-      <button id="newProjectBtn" class="new-project" aria-label="New project" title="New project"><span data-ui-icon="plus"></span><span class="new-project-label">New project</span></button>
-      <button id="settingsNavBtn" class="nav-item settings-nav" type="button" title="Settings"><span data-ui-icon="settings"></span><span class="nav-label">Settings</span></button>
-    </div>
-  </aside>
-  <div id="scrim" class="scrim"></div>
-  <main class="shell">
-    <header class="topbar">
-      <div class="top-left"><button id="menuBtn" class="menu-btn" aria-label="Open navigation" aria-expanded="false"><span data-ui-icon="menu"></span></button>
-      <button id="backBtn" class="icon ghost hidden" aria-label="Back"><span data-ui-icon="back"></span></button>
-      <div class="brand top-brand"><span class="brand-mark">z</span><span>zMinutes</span></div><nav id="crumbs" class="crumbs" aria-label="Breadcrumb"></nav></div>
-      <div class="top-actions">
-        <button id="syncBtn" class="ghost top-sync" title="Sync through Google Drive" aria-label="Sync through Google Drive"><span data-ui-icon="sync"></span><span class="action-label">Sync</span></button>
-        <span id="syncTopStatus" class="top-sync-status" role="status" aria-live="polite" hidden></span>
-        <button id="searchBtn" class="ghost top-search" type="button" title="Search (Ctrl+K)" aria-label="Search and commands (Ctrl+K)" aria-keyshortcuts="Control+K"><span data-ui-icon="search"></span><span class="action-label">Search</span><kbd class="top-search-kbd">Ctrl K</kbd></button>
-        <button id="newMeetingBtn" class="primary" title="Create a new meeting" aria-label="New meeting"><span data-ui-icon="plus"></span><span class="action-label">New meeting</span></button>
-        <details class="top-more"><summary aria-label="More app actions" title="More app actions"><span data-ui-icon="more"></span></summary>
-          <div class="top-more-menu">
-            <button id="aiSettingsBtn" class="ghost" type="button"><span data-ui-icon="settings"></span>Settings</button>
-            <button id="installBtn" class="ghost" type="button" aria-label="Install app"><span data-ui-icon="install"></span>Install app</button>
-            <hr>
-            <button id="backupBtn" class="ghost"><span data-ui-icon="install"></span>Download backup</button>
-            <button id="restoreBtn" class="ghost"><span data-ui-icon="restore"></span>Restore backup</button>
-            <input id="restoreInput" type="file" accept=".zminutes.json,application/json" hidden>
-            <button id="importMeetingBtn" class="ghost"><span data-ui-icon="import"></span>Import meeting</button>
-            <input id="importMeetingInput" type="file" accept=".meeting.json,application/json" hidden>
-            <span id="syncState" class="sync-state" role="status">Local data</span>
-          </div>
-        </details>
-      </div>
-    </header>
-    <section id="aiJobPanel" class="ai-job-panel" aria-label="AI request progress" hidden>
-      <div class="ai-job-row"><span id="aiJobStatusHost" role="status" aria-live="polite"></span><div id="aiJobActions"><button id="dismissAiJobBtn" class="ghost" type="button" hidden>Dismiss</button></div></div>
-      <progress id="aiJobProgress" aria-label="AI request progress"></progress>
-      <details id="aiTranscriptPreview" hidden><summary>Transcript preview · not saved until complete</summary><div id="aiTranscriptPreviewText" tabindex="0"></div></details>
-    </section>
-    <div id="installNotice" class="install-notice hidden" role="status" aria-live="polite"></div>
-    <div id="appNotice" class="install-notice" role="status" hidden></div><button id="retrySaveBtn" class="link-btn" hidden>Retry pending saves</button>
-    <div id="notificationIssues" aria-label="Unresolved data issues"></div>
-    <div id="recordingBanner" class="install-notice" hidden><span id="recordingBannerText"></span> <button id="globalStopBtn" class="secondary">Stop and save</button></div>
-    <section id="liveDraftPanel" class="live-draft-panel" hidden aria-label="Live transcript">
-      <div class="ai-job-row"><span id="liveDraftStatus" role="status"></span><label class="live-draft-option"><input id="liveTranslateEnabled" type="checkbox"> Translate live</label><button id="stopLiveBtn" class="secondary" type="button">Stop live</button><button id="dismissLiveBtn" class="ghost" type="button" hidden>Dismiss</button></div>
-      <div id="liveDraftText" tabindex="0"></div>
-    </section>
-
-    <section id="appHomeView" class="view"></section>
-    <section id="overviewView" class="view hidden"></section>
-
-    <section id="homeView" class="view hidden">
-      <div id="meetingsHead"></div>
-      <div class="section-head">
-        <div><h2>Meetings</h2><p id="meetingCount" class="muted">No meetings yet</p></div>
-        <div class="section-head-actions">
-          <input id="searchInput" type="search" placeholder="Search meetings…" />
-          <button id="heroNewBtn" class="primary">+ New meeting</button>
-        </div>
-      </div>
-      <div id="meetingList" class="meeting-list"></div>
-    </section>
-
-    <section id="editorView" class="view hidden">
-      <div class="meeting-header"><div><input id="titleInput" class="title-input" placeholder="Untitled meeting" /><div class="meta-row"><input id="dateInput" type="datetime-local" /><input id="locationInput" placeholder="Location / Online" /><select id="projectPicker" class="project-picker" aria-label="Project"></select></div></div><div class="status"><span id="saveState">Saved</span><button id="moreBtn" class="ghost" aria-label="Delete current meeting">•••</button></div></div>
-      <nav class="tabs" aria-label="Meeting content" role="tablist"><button type="button" class="tab active" role="tab" aria-selected="true" data-tab="note">Notes</button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="agenda">Agenda <span id="agendaBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="stakeholders">People <span id="stakeholderBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="field">Field notes <span id="photoBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="summary">Recap</button></nav>
-      <div id="notePanel" class="panel notes-workspace">
-        <section class="notes-writing" aria-label="Meeting notes">
-          <div class="notes-writing-head"><div><p class="notes-kicker">YOUR WORKSPACE</p><h2>Meeting notes</h2><p>Capture the conversation as it happens.</p></div><span class="notes-local-label">Saved on this device</span></div>
-          <div class="notes-compose">
-            <div id="noteToolbar" aria-label="Format notes"></div>
-            <input id="noteImageInput" type="file" accept="image/*" hidden>
-            <div id="noteEditor" class="note-editor-shell"></div>
-          </div>
-          <p id="noteMigrationStatus" class="settings-help" role="status"></p>
-          <div class="quick-actions" role="toolbar" aria-label="Note shortcuts"><button type="button" class="quick" data-insert="decision">◇ Decision</button><button type="button" class="quick" data-insert="task">✓ Action item</button><button type="button" class="quick" data-insert="important">! Important</button></div>
-        </section>
-        <aside class="notes-context" aria-label="Audio and transcript">
-          <section class="notes-audio"><div class="notes-side-head"><h2>Audio</h2><span>Record, then transcribe</span></div>
-            <div class="record-strip"><div><span id="recordDot" class="record-dot"></span><strong id="recordLabel">Not recording</strong><span id="recordTimer">00:00</span></div><div class="record-actions"><button id="recordBtn" class="record-btn" aria-label="Record audio">● <span>Record</span></button><details class="mini-menu"><summary aria-label="More audio actions" title="More audio actions">⋯</summary><div class="mini-menu-list"><label class="audio-upload">↑ Import audio<input id="audioFileInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm" hidden></label></div></details></div></div><p id="recordStatus" class="record-status" role="status" aria-live="polite"></p>
-            <div class="live-option-row"><label class="live-draft-option"><input id="meetingAudioEnabled" type="checkbox"> Include meeting audio</label><label class="live-draft-option"><input id="liveDraftEnabled" type="checkbox"> Live draft</label><details class="mini-menu hint-box"><summary aria-label="About these options" title="About these options">ⓘ</summary><div class="mini-menu-list hint-body"><p id="meetingAudioHint" class="settings-help">Captures other people's voices (Teams, Zoom, Meet) on PC. In the share dialog, pick the meeting tab or Entire screen and tick "Share audio".</p><p id="liveCloudHint" class="settings-help">Optional: sends audio every 20 seconds using your transcription model and key. May increase API costs. Off for each new recording.</p></div></details><button id="liveCloudHelpBtn" class="link-btn" type="button">Cloud transcription permission</button></div><audio id="audioPlayback" controls hidden></audio><div class="settings-actions notes-audio-actions"><button id="cancelAiBtn" class="secondary" hidden>Cancel AI request</button></div><div id="recordingList" class="recording-list"></div>
-          </section>
-          <div class="transcript-card"><div class="card-title"><span>◌</span><strong>Meeting transcript</strong><small id="transcriptStatus">Recording is stored locally</small></div><p id="transcriptText" class="transcript-hint">Each recorded segment is added in order. Review or move text into Notes while the meeting is in progress.</p><pre id="transcriptCombined" class="transcript-combined"></pre><details id="manualTranscript" class="manual-transcript"><summary id="manualTranscriptLabel">Add text</summary><label>Additional transcript<textarea id="transcriptInput" class="transcript-input" placeholder="Type or paste additional transcript here…"></textarea></label></details><div class="transcript-actions"><button id="copyTranscriptBtn" type="button" class="secondary">Copy</button><button id="addTranscriptToNotesBtn" type="button" class="secondary">Add to Notes</button><details class="mini-menu"><summary aria-label="More transcript actions" title="More transcript actions">⋯</summary><div class="mini-menu-list"><button id="transcriptRecapBtn" class="ghost" type="button">✦ Create recap from transcript</button></div></details></div><div class="transcript-actions transcript-translate"><span class="translation-source" aria-label="Source language detected automatically">From: <strong id="detectedLanguage">Detect language</strong></span><label class="translation-target">To<select id="translationLanguage" aria-label="Translate to language"><option value="">Choose language</option><option>Vietnamese</option><option>English</option><option>Korean</option><option>Chinese (Simplified)</option><option>Chinese (Traditional)</option><option>Japanese</option><option>Arabic</option><option>Bengali</option><option>Burmese</option><option>Czech</option><option>Danish</option><option>Dutch</option><option>Filipino</option><option>Finnish</option><option>French</option><option>German</option><option>Greek</option><option>Hebrew</option><option>Hindi</option><option>Hungarian</option><option>Indonesian</option><option>Italian</option><option>Khmer</option><option>Lao</option><option>Malay</option><option>Norwegian</option><option>Persian</option><option>Polish</option><option>Portuguese</option><option>Romanian</option><option>Russian</option><option>Spanish</option><option>Swahili</option><option>Swedish</option><option>Tamil</option><option>Telugu</option><option>Thai</option><option>Turkish</option><option>Ukrainian</option><option>Urdu</option><option value="custom">Other language…</option></select><input id="customTranslationLanguage" aria-label="Other target language" placeholder="Enter a language" maxlength="60" autocomplete="off" hidden /></label><button id="translateTranscriptBtn" type="button" class="secondary">Translate</button></div><p id="transcriptActionStatus" class="transcript-action-status" role="status" aria-live="polite"></p><div id="translationPanel" class="translation-panel" hidden><strong>Translation draft · review before use</strong><pre id="translationOutput"></pre><div class="transcript-actions"><button id="copyTranslationBtn" type="button" class="secondary">Copy translation</button><button id="addTranslationToNotesBtn" type="button" class="secondary">Add translation to Notes</button></div></div></div>
-        </aside>
-      </div>
-      <div id="agendaPanel" class="panel hidden"><div class="panel-intro"><h2>Questions & agenda</h2><p>Prepare ahead of time, or add a question while you meet.</p></div><form id="agendaForm" class="add-row"><input id="agendaInput" placeholder="Example: Can we agree on the design deadline?" autocomplete="off"/><button class="primary" type="submit">Add</button></form><div class="agenda-tools"><label class="upload-list"><input id="agendaUpload" type="file" accept=".txt,.csv,text/plain,text/csv" />↑ Import question list</label><small>One question per line. Supports .txt and .csv.</small></div><div id="agendaList" class="check-list"></div></div>
-      <div id="fieldPanel" class="panel hidden"><div class="panel-intro"><h2>Field notes</h2><p>Take a photo or attach one, then annotate it on the spot.</p></div><div class="photo-actions"><label class="photo-choice"><input id="photoCameraInput" type="file" accept="image/*" capture="environment" /><span class="camera-icon">⌁</span><strong>Take photo</strong><small>Open your camera</small></label><label class="photo-choice"><input id="photoInput" type="file" accept="image/*" multiple /><span class="camera-icon">▧</span><strong>Choose from device</strong><small>Upload saved images</small></label></div><div id="photoList" class="photo-grid"></div></div>
-      <div id="stakeholdersPanel" class="panel hidden"><div class="panel-intro"><h2>Stakeholders</h2><p>Track who joined this meeting and their role.</p></div><form id="stakeholderForm" class="add-row"><input id="stakeholderName" required placeholder="Name" autocomplete="off"><input id="stakeholderRole" placeholder="Role / organization" autocomplete="off"><button class="primary" type="submit">Add person</button></form><div id="stakeholderList" class="stakeholder-list"></div></div>
-      <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini or OpenAI)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
-    </section>
-    <p id="recapKind" class="settings-help"></p><button id="redoOnlineBtn" class="text-button" type="button" hidden>Redo online</button>
-    <section id="placeholderView" class="view hidden"></section>
-    <section id="settingsView" class="view hidden">
-      <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Everything here applies to this browser on this device.</p></div>
-      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
-        <button type="button" role="tab" id="settingsTab-general" class="settings-tab" data-settings-tab="general" aria-controls="settings-general" aria-selected="true">General</button>
-        <button type="button" role="tab" id="settingsTab-ai" class="settings-tab" data-settings-tab="ai" aria-controls="settings-ai" aria-selected="false">AI</button>
-        <button type="button" role="tab" id="settingsTab-sync" class="settings-tab" data-settings-tab="sync" aria-controls="settings-sync" aria-selected="false">Sync</button>
-        <button type="button" role="tab" id="settingsTab-data" class="settings-tab" data-settings-tab="data" aria-controls="settings-data" aria-selected="false">Data <span id="settingsDataBadge" class="badge" hidden></span></button>
-      </div>
-      <div class="settings-panels">
-      <div id="settings-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general" data-settings-panel="general">
-        <section class="settings-card appearance-card"><div class="settings-card-head"><div><h2>Appearance</h2><p>Pick a look. Notes and sync are not affected.</p></div></div><div id="themePicker" class="theme-picker" role="group" aria-label="Theme"></div></section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Reminders</h2><p>Upcoming meetings and unfinished tasks, while zMinutes is open.</p></div></div><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><details class="settings-more"><summary>Details</summary><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></details></section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 84</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
-      </div>
-      <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
-        <section id="aiModeCard" class="settings-card ai-mode-card"><div class="settings-card-head"><div><h2>Online or offline</h2><p>Where recaps, translations and suggestions are written.</p></div><span id="localAiStatus" class="settings-status">Not downloaded</span></div>
-          <div class="ai-mode-options" role="radiogroup" aria-label="AI mode"><label class="ai-mode"><input type="radio" name="aiMode" value="online" checked><span><strong>Online</strong><small>Use the provider below.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="auto"><span><strong>Auto</strong><small>Online when it works; the offline model when there is no connection or the online call fails.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="offline"><span><strong>Offline</strong><small>Always the model on this device. Nothing leaves it.</small></span></label></div>
-          <div class="settings-grid"><label>Offline model<select id="localModel"></select></label></div>
-          <p id="localModelInfo" class="settings-help"></p>
-          <div class="settings-actions local-model-actions"><button id="downloadModelBtn" class="secondary" type="button">Download model</button><button id="cancelModelBtn" class="secondary" type="button" hidden>Cancel</button><button id="deleteModelBtn" class="secondary" type="button" hidden>Delete model</button><progress id="localModelProgress" max="1" value="0" hidden></progress></div>
-          <p id="localModelStatus" class="settings-help" role="status" aria-live="polite"></p>
-          <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Live transcription still needs an online provider.</p></details>
-        </section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Online provider</h2><p>Which online AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
-          <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
-            <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
-          </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
-        </section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Transcription</h2><p>Turns recordings into text. Optional.</p></div></div>
-          <div class="ai-setting-grid settings-grid"><label class="transcription-select">Provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label></div>
-          <p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p>
-          <label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label>
-          <details class="settings-more"><summary>Details</summary><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key can be left blank when it uses the same provider key.</p></details>
-        </section>
-        <div class="settings-savebar"><div class="settings-actions"><button id="saveAiSettingsBtn" class="primary" type="button">Save AI settings</button><button id="clearAiKeysBtn" class="secondary" type="button">Clear saved keys</button><span id="aiSaveStatus" role="status">Changes are saved on this device.</span></div><p class="settings-help">API keys stay in this browser: not synced, not exported. Anyone using this browser profile may be able to read them.</p></div>
-      </div>
-      <div id="settings-sync" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-sync" data-settings-panel="sync" hidden>
-        <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Projects, meetings, tasks and notes between PC and phone.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
-          <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
-          <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button></div>
-          <label class="drive-audio-toggle"><input id="syncAudioToggle" type="checkbox" checked> Also sync audio recordings (in the background, after notes)</label>
-          <p id="driveTransferStatus" class="settings-help" role="status"></p>
-          <div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Data → Recover missing data. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
-          <details class="settings-more"><summary>How to set up</summary><p class="settings-help">Syncs automatically while the app is open; AI keys are never synced. Set this up once on each browser: in Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p></details>
-        </section>
-      </div>
-      <div id="settings-data" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-data" data-settings-panel="data" hidden>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Backup and files</h2><p>Copies you keep yourself.</p></div></div><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button></div></section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Recover missing data</h2><p>Adds missing items back without replacing existing ones.</p></div></div><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p class="settings-help">Before syncing again, update both devices to this build.</p><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
-        <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
-        <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Edits made on two devices are merged automatically, field by field. When both changed the same field, the newest edit is used and the replaced version is listed here so you can restore it.</p><div id="conflictList"></div><h3 class="conflict-copies-title">Replaced versions</h3><div id="conflictCopies"><p class="settings-help">None.</p></div></details>
-      </div>
-      </div>
-    </section>
-  </main>
-  </div>
-  <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
-  <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
-  <script src="zminutes-model.js?v=84"></script>
-  <script src="zminutes-repository.js?v=84"></script>
-  <script src="zminutes-app.js?v=84"></script>
-  <script src="zminutes-feedback.js?v=84"></script>
-  <script src="zminutes-icons-retro.js?v=84"></script>
-  <script src="zminutes-views.js?v=84"></script>
-  <script src="zminutes-theme.js?v=84"></script>
-  <script src="zminutes-settings.js?v=84"></script>
-  <script src="zminutes-editor.bundle.js?v=84"></script>
-  <script src="zminutes-format-toolbar.js?v=84"></script>
-  <script src="zminutes-rich-notes.js?v=84"></script>
-  <script src="zminutes-capture.js?v=84"></script>
-  <script src="zminutes-audio.js?v=84"></script>
-  <script src="zminutes-local-ai.js?v=84"></script>
-  <script src="zminutes-intelligence.js?v=84"></script>
-  <script src="zminutes-live.js?v=84"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#7360f2" />
+  <meta name="description" content="A private, local-first meeting notebook." />
+  <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
+  <script>try{var t=localStorage.getItem('zminutes-theme');if(t==='retro95'||t==='terminal')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="manifest" href="manifest.webmanifest?v=84" />
+  <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
+  <link rel="stylesheet" href="zminutes-tokens.css?v=84" />
+  <link rel="stylesheet" href="styles.css?v=84" />
+  <link rel="stylesheet" href="zminutes-v2.css?v=84" />
+  <link rel="stylesheet" href="zminutes-layout.css?v=84" />
+  <link rel="stylesheet" href="zminutes-ui.css?v=84" />
+  <link rel="stylesheet" href="zminutes-polish.css?v=84" />
+  <link rel="stylesheet" href="zminutes-format.css?v=84" />
+  <link rel="stylesheet" href="zminutes-settings.css?v=84" />
+  <link rel="stylesheet" href="zminutes-search.css?v=84" />
+  <link rel="stylesheet" href="zminutes-themes.css?v=84" />
+  <title>zMinutes</title>
+</head>
+<body>
+  <div id="bootScreen" role="status"><p id="bootStatus">Opening your workspace…</p><button id="bootRetry" hidden>Retry</button></div>
+  <script>
+    (() => {
+      const show = message => {
+        if (window.ZM?.ready) return;
+        document.getElementById('bootStatus').textContent = message;
+        const button = document.getElementById('bootRetry');
+        button.hidden = false;
+        button.onclick = () => location.reload();
+      };
+      window.addEventListener('error', event => show('Startup interrupted. Check your connection and retry. Your saved data has not been cleared.'), true);
+      setTimeout(() => show('Opening is taking longer than expected. Close other zMinutes tabs, then retry. Do not clear browser data.'), 15000);
+    })();
+  </script>
+  <div class="app" inert>
+  <aside id="sidebar" class="sb" aria-label="Projects navigation">
+    <div class="sb-panel">
+      <div class="sb-head"><div class="brand"><span class="brand-mark">z</span><span class="brand-text">zMinutes</span></div><button id="sbCollapseBtn" class="sb-collapse" type="button" aria-label="Collapse navigation" aria-expanded="true" title="Collapse sidebar"><span data-ui-icon="sidebar"></span></button><button id="sbClose" class="sb-close" aria-label="Close navigation"><span data-ui-icon="close"></span></button></div>
+      <button id="appHomeNav" class="nav-item" title="Home"><span data-ui-icon="home"></span><span class="nav-label">Home</span></button>
+      <button id="personalNotesNav" class="nav-item" title="Personal Notes"><span data-ui-icon="notebook"></span><span class="nav-label">Notes</span></button>
+      <button id="calendarNav" class="nav-item" title="Calendar"><span data-ui-icon="calendar"></span><span class="nav-label">Calendar</span></button>
+      <button id="tasksNav" class="nav-item" title="Tasks"><span data-ui-icon="tasks"></span><span class="nav-label">Tasks</span></button>
+      <p class="sb-title">Projects</p>
+      <div id="projectList" class="proj-list"></div>
+      <button id="newProjectBtn" class="new-project" aria-label="New project" title="New project"><span data-ui-icon="plus"></span><span class="new-project-label">New project</span></button>
+      <button id="settingsNavBtn" class="nav-item settings-nav" type="button" title="Settings"><span data-ui-icon="settings"></span><span class="nav-label">Settings</span></button>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim"></div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="top-left"><button id="menuBtn" class="menu-btn" aria-label="Open navigation" aria-expanded="false"><span data-ui-icon="menu"></span></button>
+      <button id="backBtn" class="icon ghost hidden" aria-label="Back"><span data-ui-icon="back"></span></button>
+      <div class="brand top-brand"><span class="brand-mark">z</span><span>zMinutes</span></div><nav id="crumbs" class="crumbs" aria-label="Breadcrumb"></nav></div>
+      <div class="top-actions">
+        <button id="syncBtn" class="ghost top-sync" title="Sync through Google Drive" aria-label="Sync through Google Drive"><span data-ui-icon="sync"></span><span class="action-label">Sync</span></button>
+        <span id="syncTopStatus" class="top-sync-status" role="status" aria-live="polite" hidden></span>
+        <button id="searchBtn" class="ghost top-search" type="button" title="Search (Ctrl+K)" aria-label="Search and commands (Ctrl+K)" aria-keyshortcuts="Control+K"><span data-ui-icon="search"></span><span class="action-label">Search</span><kbd class="top-search-kbd">Ctrl K</kbd></button>
+        <button id="newMeetingBtn" class="primary" title="Create a new meeting" aria-label="New meeting"><span data-ui-icon="plus"></span><span class="action-label">New meeting</span></button>
+        <details class="top-more"><summary aria-label="More app actions" title="More app actions"><span data-ui-icon="more"></span></summary>
+          <div class="top-more-menu">
+            <button id="aiSettingsBtn" class="ghost" type="button"><span data-ui-icon="settings"></span>Settings</button>
+            <button id="installBtn" class="ghost" type="button" aria-label="Install app"><span data-ui-icon="install"></span>Install app</button>
+            <hr>
+            <button id="backupBtn" class="ghost"><span data-ui-icon="install"></span>Download backup</button>
+            <button id="restoreBtn" class="ghost"><span data-ui-icon="restore"></span>Restore backup</button>
+            <input id="restoreInput" type="file" accept=".zminutes.json,application/json" hidden>
+            <button id="importMeetingBtn" class="ghost"><span data-ui-icon="import"></span>Import meeting</button>
+            <input id="importMeetingInput" type="file" accept=".meeting.json,application/json" hidden>
+            <span id="syncState" class="sync-state" role="status">Local data</span>
+          </div>
+        </details>
+      </div>
+    </header>
+    <section id="aiJobPanel" class="ai-job-panel" aria-label="AI request progress" hidden>
+      <div class="ai-job-row"><span id="aiJobStatusHost" role="status" aria-live="polite"></span><div id="aiJobActions"><button id="dismissAiJobBtn" class="ghost" type="button" hidden>Dismiss</button></div></div>
+      <progress id="aiJobProgress" aria-label="AI request progress"></progress>
+      <details id="aiTranscriptPreview" hidden><summary>Transcript preview · not saved until complete</summary><div id="aiTranscriptPreviewText" tabindex="0"></div></details>
+    </section>
+    <div id="installNotice" class="install-notice hidden" role="status" aria-live="polite"></div>
+    <div id="appNotice" class="install-notice" role="status" hidden></div><button id="retrySaveBtn" class="link-btn" hidden>Retry pending saves</button>
+    <div id="notificationIssues" aria-label="Unresolved data issues"></div>
+    <div id="recordingBanner" class="install-notice" hidden><span id="recordingBannerText"></span> <button id="globalStopBtn" class="secondary">Stop and save</button></div>
+    <section id="liveDraftPanel" class="live-draft-panel" hidden aria-label="Live transcript">
+      <div class="ai-job-row"><span id="liveDraftStatus" role="status"></span><label class="live-draft-option"><input id="liveTranslateEnabled" type="checkbox"> Translate live</label><button id="stopLiveBtn" class="secondary" type="button">Stop live</button><button id="dismissLiveBtn" class="ghost" type="button" hidden>Dismiss</button></div>
+      <div id="liveDraftText" tabindex="0"></div>
+    </section>
+
+    <section id="appHomeView" class="view"></section>
+    <section id="overviewView" class="view hidden"></section>
+
+    <section id="homeView" class="view hidden">
+      <div id="meetingsHead"></div>
+      <div class="section-head">
+        <div><h2>Meetings</h2><p id="meetingCount" class="muted">No meetings yet</p></div>
+        <div class="section-head-actions">
+          <input id="searchInput" type="search" placeholder="Search meetings…" />
+          <button id="heroNewBtn" class="primary">+ New meeting</button>
+        </div>
+      </div>
+      <div id="meetingList" class="meeting-list"></div>
+    </section>
+
+    <section id="editorView" class="view hidden">
+      <div class="meeting-header"><div><input id="titleInput" class="title-input" placeholder="Untitled meeting" /><div class="meta-row"><input id="dateInput" type="datetime-local" /><input id="locationInput" placeholder="Location / Online" /><select id="projectPicker" class="project-picker" aria-label="Project"></select></div></div><div class="status"><span id="saveState">Saved</span><button id="moreBtn" class="ghost" aria-label="Delete current meeting">•••</button></div></div>
+      <nav class="tabs" aria-label="Meeting content" role="tablist"><button type="button" class="tab active" role="tab" aria-selected="true" data-tab="note">Notes</button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="agenda">Agenda <span id="agendaBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="stakeholders">People <span id="stakeholderBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="field">Field notes <span id="photoBadge" class="badge">0</span></button><button type="button" class="tab" role="tab" aria-selected="false" data-tab="summary">Recap</button></nav>
+      <div id="notePanel" class="panel notes-workspace">
+        <section class="notes-writing" aria-label="Meeting notes">
+          <div class="notes-writing-head"><div><p class="notes-kicker">YOUR WORKSPACE</p><h2>Meeting notes</h2><p>Capture the conversation as it happens.</p></div><span class="notes-local-label">Saved on this device</span></div>
+          <div class="notes-compose">
+            <div id="noteToolbar" aria-label="Format notes"></div>
+            <input id="noteImageInput" type="file" accept="image/*" hidden>
+            <div id="noteEditor" class="note-editor-shell"></div>
+          </div>
+          <p id="noteMigrationStatus" class="settings-help" role="status"></p>
+          <div class="quick-actions" role="toolbar" aria-label="Note shortcuts"><button type="button" class="quick" data-insert="decision">◇ Decision</button><button type="button" class="quick" data-insert="task">✓ Action item</button><button type="button" class="quick" data-insert="important">! Important</button></div>
+        </section>
+        <aside class="notes-context" aria-label="Audio and transcript">
+          <section class="notes-audio"><div class="notes-side-head"><h2>Audio</h2><span>Record, then transcribe</span></div>
+            <div class="record-strip"><div><span id="recordDot" class="record-dot"></span><strong id="recordLabel">Not recording</strong><span id="recordTimer">00:00</span></div><div class="record-actions"><button id="recordBtn" class="record-btn" aria-label="Record audio">● <span>Record</span></button><details class="mini-menu"><summary aria-label="More audio actions" title="More audio actions">⋯</summary><div class="mini-menu-list"><label class="audio-upload">↑ Import audio<input id="audioFileInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm" hidden></label></div></details></div></div><p id="recordStatus" class="record-status" role="status" aria-live="polite"></p>
+            <div class="live-option-row"><label class="live-draft-option"><input id="meetingAudioEnabled" type="checkbox"> Include meeting audio</label><label class="live-draft-option"><input id="liveDraftEnabled" type="checkbox"> Live draft</label><details class="mini-menu hint-box"><summary aria-label="About these options" title="About these options">ⓘ</summary><div class="mini-menu-list hint-body"><p id="meetingAudioHint" class="settings-help">Captures other people's voices (Teams, Zoom, Meet) on PC. In the share dialog, pick the meeting tab or Entire screen and tick "Share audio".</p><p id="liveCloudHint" class="settings-help">Optional: sends audio every 20 seconds using your transcription model and key. May increase API costs. Off for each new recording.</p></div></details><button id="liveCloudHelpBtn" class="link-btn" type="button">Cloud transcription permission</button></div><audio id="audioPlayback" controls hidden></audio><div class="settings-actions notes-audio-actions"><button id="cancelAiBtn" class="secondary" hidden>Cancel AI request</button></div><div id="recordingList" class="recording-list"></div>
+          </section>
+          <div class="transcript-card"><div class="card-title"><span>◌</span><strong>Meeting transcript</strong><small id="transcriptStatus">Recording is stored locally</small></div><p id="transcriptText" class="transcript-hint">Each recorded segment is added in order. Review or move text into Notes while the meeting is in progress.</p><pre id="transcriptCombined" class="transcript-combined"></pre><details id="manualTranscript" class="manual-transcript"><summary id="manualTranscriptLabel">Add text</summary><label>Additional transcript<textarea id="transcriptInput" class="transcript-input" placeholder="Type or paste additional transcript here…"></textarea></label></details><div class="transcript-actions"><button id="copyTranscriptBtn" type="button" class="secondary">Copy</button><button id="addTranscriptToNotesBtn" type="button" class="secondary">Add to Notes</button><details class="mini-menu"><summary aria-label="More transcript actions" title="More transcript actions">⋯</summary><div class="mini-menu-list"><button id="transcriptRecapBtn" class="ghost" type="button">✦ Create recap from transcript</button></div></details></div><div class="transcript-actions transcript-translate"><span class="translation-source" aria-label="Source language detected automatically">From: <strong id="detectedLanguage">Detect language</strong></span><label class="translation-target">To<select id="translationLanguage" aria-label="Translate to language"><option value="">Choose language</option><option>Vietnamese</option><option>English</option><option>Korean</option><option>Chinese (Simplified)</option><option>Chinese (Traditional)</option><option>Japanese</option><option>Arabic</option><option>Bengali</option><option>Burmese</option><option>Czech</option><option>Danish</option><option>Dutch</option><option>Filipino</option><option>Finnish</option><option>French</option><option>German</option><option>Greek</option><option>Hebrew</option><option>Hindi</option><option>Hungarian</option><option>Indonesian</option><option>Italian</option><option>Khmer</option><option>Lao</option><option>Malay</option><option>Norwegian</option><option>Persian</option><option>Polish</option><option>Portuguese</option><option>Romanian</option><option>Russian</option><option>Spanish</option><option>Swahili</option><option>Swedish</option><option>Tamil</option><option>Telugu</option><option>Thai</option><option>Turkish</option><option>Ukrainian</option><option>Urdu</option><option value="custom">Other language…</option></select><input id="customTranslationLanguage" aria-label="Other target language" placeholder="Enter a language" maxlength="60" autocomplete="off" hidden /></label><button id="translateTranscriptBtn" type="button" class="secondary">Translate</button></div><p id="transcriptActionStatus" class="transcript-action-status" role="status" aria-live="polite"></p><div id="translationPanel" class="translation-panel" hidden><strong>Translation draft · review before use</strong><pre id="translationOutput"></pre><div class="transcript-actions"><button id="copyTranslationBtn" type="button" class="secondary">Copy translation</button><button id="addTranslationToNotesBtn" type="button" class="secondary">Add translation to Notes</button></div></div></div>
+        </aside>
+      </div>
+      <div id="agendaPanel" class="panel hidden"><div class="panel-intro"><h2>Questions & agenda</h2><p>Prepare ahead of time, or add a question while you meet.</p></div><form id="agendaForm" class="add-row"><input id="agendaInput" placeholder="Example: Can we agree on the design deadline?" autocomplete="off"/><button class="primary" type="submit">Add</button></form><div class="agenda-tools"><label class="upload-list"><input id="agendaUpload" type="file" accept=".txt,.csv,text/plain,text/csv" />↑ Import question list</label><small>One question per line. Supports .txt and .csv.</small></div><div id="agendaList" class="check-list"></div></div>
+      <div id="fieldPanel" class="panel hidden"><div class="panel-intro"><h2>Field notes</h2><p>Take a photo or attach one, then annotate it on the spot.</p></div><div class="photo-actions"><label class="photo-choice"><input id="photoCameraInput" type="file" accept="image/*" capture="environment" /><span class="camera-icon">⌁</span><strong>Take photo</strong><small>Open your camera</small></label><label class="photo-choice"><input id="photoInput" type="file" accept="image/*" multiple /><span class="camera-icon">▧</span><strong>Choose from device</strong><small>Upload saved images</small></label></div><div id="photoList" class="photo-grid"></div></div>
+      <div id="stakeholdersPanel" class="panel hidden"><div class="panel-intro"><h2>Stakeholders</h2><p>Track who joined this meeting and their role.</p></div><form id="stakeholderForm" class="add-row"><input id="stakeholderName" required placeholder="Name" autocomplete="off"><input id="stakeholderRole" placeholder="Role / organization" autocomplete="off"><button class="primary" type="submit">Add person</button></form><div id="stakeholderList" class="stakeholder-list"></div></div>
+      <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section id="actionReview" class="action-review" aria-label="Action items found" hidden></section><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini or OpenAI)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="copyRecapBtn" class="secondary" type="button">⧉ Copy recap</button><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
+    </section>
+    <p id="recapKind" class="settings-help"></p><button id="redoOnlineBtn" class="text-button" type="button" hidden>Redo online</button>
+    <section id="placeholderView" class="view hidden"></section>
+    <section id="settingsView" class="view hidden">
+      <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Everything here applies to this browser on this device.</p></div>
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" id="settingsTab-general" class="settings-tab" data-settings-tab="general" aria-controls="settings-general" aria-selected="true">General</button>
+        <button type="button" role="tab" id="settingsTab-ai" class="settings-tab" data-settings-tab="ai" aria-controls="settings-ai" aria-selected="false">AI</button>
+        <button type="button" role="tab" id="settingsTab-sync" class="settings-tab" data-settings-tab="sync" aria-controls="settings-sync" aria-selected="false">Sync</button>
+        <button type="button" role="tab" id="settingsTab-data" class="settings-tab" data-settings-tab="data" aria-controls="settings-data" aria-selected="false">Data <span id="settingsDataBadge" class="badge" hidden></span></button>
+      </div>
+      <div class="settings-panels">
+      <div id="settings-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general" data-settings-panel="general">
+        <section class="settings-card appearance-card"><div class="settings-card-head"><div><h2>Appearance</h2><p>Pick a look. Notes and sync are not affected.</p></div></div><div id="themePicker" class="theme-picker" role="group" aria-label="Theme"></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Reminders</h2><p>Upcoming meetings and unfinished tasks, while zMinutes is open.</p></div></div><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><details class="settings-more"><summary>Details</summary><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></details></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 84</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
+      </div>
+      <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
+        <section id="aiModeCard" class="settings-card ai-mode-card"><div class="settings-card-head"><div><h2>Online or offline</h2><p>Where recaps, translations and suggestions are written.</p></div><span id="localAiStatus" class="settings-status">Not downloaded</span></div>
+          <div class="ai-mode-options" role="radiogroup" aria-label="AI mode"><label class="ai-mode"><input type="radio" name="aiMode" value="online" checked><span><strong>Online</strong><small>Use the provider below.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="auto"><span><strong>Auto</strong><small>Online when it works; the offline model when there is no connection or the online call fails.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="offline"><span><strong>Offline</strong><small>Always the model on this device. Nothing leaves it.</small></span></label></div>
+          <div class="settings-grid"><label>Offline model<select id="localModel"></select></label></div>
+          <p id="localModelInfo" class="settings-help"></p>
+          <div class="settings-actions local-model-actions"><button id="downloadModelBtn" class="secondary" type="button">Download model</button><button id="cancelModelBtn" class="secondary" type="button" hidden>Cancel</button><button id="deleteModelBtn" class="secondary" type="button" hidden>Delete model</button><progress id="localModelProgress" max="1" value="0" hidden></progress></div>
+          <p id="localModelStatus" class="settings-help" role="status" aria-live="polite"></p>
+          <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Live transcription still needs an online provider.</p></details>
+        </section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Online provider</h2><p>Which online AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
+          <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
+            <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
+          </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
+        </section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Transcription</h2><p>Turns recordings into text. Optional.</p></div></div>
+          <div class="ai-setting-grid settings-grid"><label class="transcription-select">Provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label></div>
+          <p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p>
+          <label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label>
+          <details class="settings-more"><summary>Details</summary><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key can be left blank when it uses the same provider key.</p></details>
+        </section>
+        <div class="settings-savebar"><div class="settings-actions"><button id="saveAiSettingsBtn" class="primary" type="button">Save AI settings</button><button id="clearAiKeysBtn" class="secondary" type="button">Clear saved keys</button><span id="aiSaveStatus" role="status">Changes are saved on this device.</span></div><p class="settings-help">API keys stay in this browser: not synced, not exported. Anyone using this browser profile may be able to read them.</p></div>
+      </div>
+      <div id="settings-sync" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-sync" data-settings-panel="sync" hidden>
+        <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Projects, meetings, tasks and notes between PC and phone.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
+          <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
+          <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button></div>
+          <label class="drive-audio-toggle"><input id="syncAudioToggle" type="checkbox" checked> Also sync audio recordings (in the background, after notes)</label>
+          <p id="driveTransferStatus" class="settings-help" role="status"></p>
+          <div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Data → Recover missing data. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
+          <details class="settings-more"><summary>How to set up</summary><p class="settings-help">Syncs automatically while the app is open; AI keys are never synced. Set this up once on each browser: in Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p></details>
+        </section>
+      </div>
+      <div id="settings-data" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-data" data-settings-panel="data" hidden>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Backup and files</h2><p>Copies you keep yourself.</p></div></div><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Recover missing data</h2><p>Adds missing items back without replacing existing ones.</p></div></div><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p class="settings-help">Before syncing again, update both devices to this build.</p><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
+        <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
+        <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Edits made on two devices are merged automatically, field by field. When both changed the same field, the newest edit is used and the replaced version is listed here so you can restore it.</p><div id="conflictList"></div><h3 class="conflict-copies-title">Replaced versions</h3><div id="conflictCopies"><p class="settings-help">None.</p></div></details>
+      </div>
+      </div>
+    </section>
+  </main>
+  </div>
+  <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
+  <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
+  <script src="zminutes-model.js?v=84"></script>
+  <script src="zminutes-repository.js?v=84"></script>
+  <script src="zminutes-app.js?v=84"></script>
+  <script src="zminutes-feedback.js?v=84"></script>
+  <script src="zminutes-icons-retro.js?v=84"></script>
+  <script src="zminutes-views.js?v=84"></script>
+  <script src="zminutes-theme.js?v=84"></script>
+  <script src="zminutes-settings.js?v=84"></script>
+  <script src="zminutes-editor.bundle.js?v=84"></script>
+  <script src="zminutes-format-toolbar.js?v=84"></script>
+  <script src="zminutes-rich-notes.js?v=84"></script>
+  <script src="zminutes-capture.js?v=84"></script>
+  <script src="zminutes-audio.js?v=84"></script>
+  <script src="zminutes-local-ai.js?v=84"></script>
+  <script src="zminutes-intelligence.js?v=84"></script>
+  <script src="zminutes-live.js?v=84"></script>
   <script src="zminutes-exports.js?v=84"></script>
-  <script src="zminutes-sync.js?v=84"></script>
-  <script src="zminutes-recovery.js?v=84"></script>
-  <script src="zminutes-reminders.js?v=84"></script>
-  <script src="zminutes-personal-store.js?v=84"></script>
-  <script src="zminutes-personal.js?v=84"></script>
-  <script src="zminutes-calendar.js?v=84"></script>
-  <script src="zminutes-tasks.js?v=84"></script>
-  <script src="zminutes-personal-export.js?v=84"></script>
-  <script src="zminutes-search.js?v=84"></script>
-  <script src="zminutes-pwa.js?v=84"></script>
-</body>
-</html>
+  <script src="zminutes-actions.js?v=84"></script>
+  <script src="zminutes-sync.js?v=84"></script>
+  <script src="zminutes-recovery.js?v=84"></script>
+  <script src="zminutes-reminders.js?v=84"></script>
+  <script src="zminutes-personal-store.js?v=84"></script>
+  <script src="zminutes-personal.js?v=84"></script>
+  <script src="zminutes-calendar.js?v=84"></script>
+  <script src="zminutes-tasks.js?v=84"></script>
+  <script src="zminutes-personal-export.js?v=84"></script>
+  <script src="zminutes-search.js?v=84"></script>
+  <script src="zminutes-pwa.js?v=84"></script>
+</body>
+</html>

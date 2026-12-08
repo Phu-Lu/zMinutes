@@ -1,5 +1,11 @@
 # zMinutes
 
+## Action items → tasks, share recap
+
+Every recap prompt (Gemini, OpenAI, Ollama, the offline model) also asks for a machine-readable list of action items (title, owner, due date; relative dates resolved against the meeting date). It is removed from the recap text; if a model ignores it, the items under the recap's "Action items" heading are used instead. New items appear under the recap in **Action items found**: tick, edit the task, owner or due date, then **Create N tasks** (they land in the meeting's project, linked to the meeting) or **Dismiss**. The list is saved on the meeting and synced, so it can be reviewed later or on another device. Items that already exist as tasks, or that were created or dismissed before, are not offered again when the recap is regenerated.
+
+**Copy recap** copies the recap with formatting for Teams, Outlook or Word, and as plain text with bullets for Zalo (title, date, sections, open tasks, suggested solutions). **Share** uses the same text; **Email** fills it in and addresses it to people whose name or role contains an email address (e.g. `Lan <lan@abc.vn>`). Word and PDF downloads are unchanged. Code: `zminutes-actions.js` (tested by `tests/actions.test.js` and `tests/actions.browser.cjs`).
+
 ## Offline AI on this device
 
 Settings → AI → **Online or offline** adds a language model that runs inside the browser (WebLLM on WebGPU: recent Chrome or Edge on PC or Android). The online providers (Gemini, OpenAI, Ollama) are unchanged.

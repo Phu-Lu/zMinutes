@@ -302,6 +302,7 @@
       (m.summaryPrompt.trim() ||
         "Summarize this meeting accurately in its original language. Return HTML using only h3, p, ul, li, strong. Sections: Overview, Decisions, Action items, Open questions. Do not invent facts.") +
         "\nThis is a meeting RECAP, not a translation or transcript copy. Use all current meeting data, not any previous recap. A transcript or translation added to Notes is substantive source material: extract its concrete facts, not just its topic. For a substantial response, use distinct section headings and lists rather than one long paragraph.\n" +
+        ZMActions.PROMPT +
         "\nMeeting data:\n" +
         JSON.stringify({
           title: m.title,
@@ -467,12 +468,14 @@
   async function recap(id, requireTranscript = false, options = {}) {
     A.notice("");
     recapStatus(id, "Generating recap…", "working");
+    let found = 0;
     try {
       await run(id, async (m, c, signal) => {
         if (requireTranscript && !ZMinutesModel.fullTranscript(m).trim())
           throw new Error("Transcribe or enter meeting content first.");
-        let result = await text(m, c, signal);
+        let parsed = ZMActions.extract(await text(m, c, signal));
         if (signal.aborted) throw new DOMException("Canceled", "AbortError");
+        let result = parsed.html;
         let summary = A.formatAiText(result);
         const visible = document.createElement("div");
         visible.innerHTML = summary;
@@ -485,7 +488,7 @@
             "The previous response was an unstructured transcript or translation, not a meeting recap. " +
             "Create a concise MEETING RECAP now. Do not reproduce or translate the transcript. " +
             "Return HTML with separate <h3>Overview</h3>, <h3>Decisions</h3>, <h3>Action items</h3>, and <h3>Open questions</h3> sections; use <p> and <ul><li> for content. " +
-            "Extract facts from the current meeting data. Do not invent facts.\n" +
+            "Extract facts from the current meeting data. Do not invent facts.\n" + ZMActions.PROMPT + "\n" +
             (m.summaryPrompt.trim() ? "User's recap preference: " + m.summaryPrompt.trim() + "\n" : "") +
             "Meeting data:\n" + JSON.stringify({
               title: m.title, date: m.date, note: m.note,
@@ -493,7 +496,8 @@
               people: m.stakeholders,
               tasks: A.data.tasks.filter((task) => task.meetingId === m.id),
             }));
-          summary = A.formatAiText(result);
+          parsed = ZMActions.extract(result);
+          summary = A.formatAiText(parsed.html);
           visible.innerHTML = summary;
           if (visible.querySelectorAll("h3").length < 2)
             throw new Error("AI returned an unformatted transcript instead of a meeting recap. The previous recap was kept; check the custom recap prompt or try another model.");
@@ -508,9 +512,11 @@
           summaryType: c.provider === "quick" ? "quick" : "ai",
           summaryEngine: c._engine === "local" ? "local:" + L.model(c.localModel).key : c.provider,
         });
+        // Action items → reviewable task suggestions (JSON list, else the Action items section).
+        found = await ZMActions.offer(id, parsed.items ?? ZMActions.fromHtml(summary));
         if (c._fallback) A.notice("Online AI failed (" + c._fallback + "). This recap was written by the offline model; use Redo online later.");
       }, options);
-      recapStatus(id, "Recap saved.", "success");
+      recapStatus(id, found ? `Recap saved. ${found} action item${found === 1 ? "" : "s"} to review below.` : "Recap saved.", "success");
     } catch (e) {
       recapStatus(
         id,

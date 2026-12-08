@@ -30,7 +30,7 @@ onmessage = async ({ data }) => {
   if (type === "generate") {
     const u = data.messages[1].content;
     postMessage({ id, tokens: 16 });
-    const title = (u.match(/"title":"([^"]+)"/) || [])[1] || "?";
+    const title = (u.slice(u.indexOf("Meeting data:")).match(/"title":"([^"]+)"/) || [])[1] || "?";
     const text = /^Translate/.test(u) ? "SOURCE_LANGUAGES: English\\nBản dịch offline"
       : "<think>planning</think><h3>Overview</h3><p>Offline recap of " + title + " by " + data.model + "</p><h3>Decisions</h3><ul><li>None</li></ul>";
     return postMessage({ id, ok: true, result: { text, finish: "stop" } });
@@ -101,7 +101,7 @@ const gpuMock = () => {
     await page.click("#generateSummaryBtn");
     await page.waitForFunction(() => document.querySelector("#summaryOutput").textContent.includes("Offline recap"));
     assert.ok(gemini >= 1, "tried Gemini first");
-    assert.match(await page.locator("#appNotice").textContent(), /Model overloaded/);
+    await page.waitForFunction(() => /Model overloaded/.test(document.querySelector("#appNotice").textContent));
     await page.locator("#redoOnlineBtn").waitFor({ state: "visible" });
 
     // 4. Redo online once Gemini works again.

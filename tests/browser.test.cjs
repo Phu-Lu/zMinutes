@@ -579,10 +579,8 @@ const server = http.createServer((req, res) => {
     await page.locator("#shareBtn").evaluate((el) => { const d = el.closest("details"); if (d) d.open = true; });
     await page.locator("#shareBtn").click();
     await page.waitForFunction(() => window.lastShare?.text);
-    assert.equal(
-      await page.evaluate(() => window.lastShare.text),
-      await page.evaluate(() => ZM.exports.sharingText(ZM.current())),
-    );
+    assert.match(await page.evaluate(() => window.lastShare.text), /^Cuộc họp kiểm thử\n/);
+    assert.match(await page.evaluate(() => window.lastShare.text), /Custom recap[\s\S]*SUGGESTED SOLUTIONS\n[\s\S]*phased rollout[\s\S]*example\.org\/evidence/);
     assert.match(
       await page.evaluate(() => {
         try {
@@ -662,7 +660,7 @@ const server = http.createServer((req, res) => {
     releaseLegacy();
     await page.waitForFunction(
       () =>
-        document.getElementById("recapStatus").textContent === "Recap saved.",
+        document.getElementById("recapStatus").textContent.startsWith("Recap saved."),
     );
     assert.match(
       await page.locator("#summaryOutput").textContent(),
@@ -947,7 +945,7 @@ const server = http.createServer((req, res) => {
         : "<h3>Overview</h3><p>Warehouse coordination is the main topic.</p>" }] }] } });
     });
     await page.locator("#generateSummaryBtn").click();
-    await page.waitForFunction(() => document.getElementById("recapStatus").textContent === "Recap saved.");
+    await page.waitForFunction(() => document.getElementById("recapStatus").textContent.startsWith("Recap saved."));
     assert.match(openaiDigestPrompt, /NEW TRANSLATED WAREHOUSE FINDING/);
     assert.match(await page.locator("#summaryOutput").textContent(), /blocked loading route/);
     assert.equal(await page.locator("#appNotice").isVisible(), false);
@@ -964,7 +962,7 @@ const server = http.createServer((req, res) => {
       await route.fulfill({ json: { output: [{ content: [{ text: response }] }] } });
     });
     await page.locator("#generateSummaryBtn").click();
-    await page.waitForFunction(() => document.getElementById("recapStatus").textContent === "Recap saved.");
+    await page.waitForFunction(() => document.getElementById("recapStatus").textContent.startsWith("Recap saved."));
     assert.equal(unstructuredCalls, 2);
     assert.equal(await page.locator("#summaryOutput h3").count(), 3);
     assert.doesNotMatch(await page.locator("#summaryOutput").textContent(), /Dưới đây là bản dịch/);
