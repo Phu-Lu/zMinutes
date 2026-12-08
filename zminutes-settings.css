@@ -88,3 +88,5 @@
 :is(#_, html) #settingsView .ai-mode small { color: var(--t-text-muted, #5f6470); font-weight: 400; line-height: 1.35; }
 :is(#_, html) #settingsView .local-model-actions progress { flex: 1 1 160px; min-width: 120px; height: 10px; }
 @media (max-width: 640px) { :is(#_, html) #settingsView .ai-mode-options { grid-template-columns: 1fr; } }
+:is(#_, html) #settingsView .whisper-block { margin: 6px 0 12px; padding: 12px; border: 1px dashed var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); }
+:is(#_, html) #settingsView .whisper-block .settings-help { margin: 6px 0; }

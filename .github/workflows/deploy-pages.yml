@@ -53,6 +53,7 @@ jobs:
       - run: npm test
       - run: npm run build:editor
       - run: npm run build:llm
+      - run: npm run build:whisper
 
       - name: Preserve browser failure evidence
         if: failure()

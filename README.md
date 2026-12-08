@@ -16,7 +16,13 @@ Settings → AI → **Online or offline** adds a language model that runs inside
 
 Models (download once per browser, Wi-Fi recommended, storage is checked first): Gemma 2 2B (recommended), Qwen 3.5 2B, Gemma 4 E2B (best, needs a strong GPU), Qwen 3.5 0.8B (weak phones; often invents details) and DeepSeek R1 Distill 7B (PC only, ~6 GB GPU memory). Reasoning text (`<think>`) is removed. Long meetings are condensed in parts before the recap; translations use smaller parts. Recaps, translations, live translation and suggested solutions (project data only, no web search) all work offline. The recap label shows which model wrote it.
 
-The engine (`zminutes-llm-worker.js`, built by `npm run build:llm` into an untracked bundle, ~6 MB) runs in a Web Worker and is cached only after a model is downloaded; model files are kept in browser storage by WebLLM, not synced and not in backups. **Delete model** frees the space. Transcription still needs an online provider. Code: `zminutes-local-ai.js` (tested by `tests/local-ai.test.js` and `tests/local-ai.browser.cjs`, which mock WebGPU and the worker).
+The engine (`zminutes-llm-worker.js`, built by `npm run build:llm` into an untracked bundle, ~6 MB) runs in a Web Worker and is cached only after a model is downloaded; model files are kept in browser storage by WebLLM, not synced and not in backups. **Delete model** frees the space. Code: `zminutes-local-ai.js` (tested by `tests/local-ai.test.js` and `tests/local-ai.browser.cjs`, which mock WebGPU and the worker).
+
+### Offline transcription (Whisper)
+
+Settings → AI → Transcription → provider **Offline · Whisper on this device** turns recordings into text without sending audio anywhere, so the meeting's cloud-transcription permission is not needed. Models: Whisper Small (recommended, usable Vietnamese), Whisper Base (small and fast, weak Vietnamese) and Whisper Large v3 Turbo (best, PC with a graphics chip). It runs on the graphics chip with WebGPU, otherwise on the CPU (slower). In **Auto** mode, Whisper takes over when there is no connection, no transcription key, or the online transcription fails; in **Offline** mode it is always used when downloaded. Live draft can use it too.
+
+The engine (`zminutes-whisper-worker.js`, Transformers.js + ONNX Runtime Web, built by `npm run build:whisper` into an untracked bundle) runs in a Web Worker. Model files and the ONNX Runtime engine are downloaded once (Hugging Face and jsDelivr) and cached by Transformers.js in browser storage; later runs need no connection. Checked for real in Edge on this PC: a short English clip was transcribed on WebGPU and on CPU, and again with the internet blocked. Code: `zminutes-local-asr.js` (tested by `tests/local-asr.test.js` and `tests/whisper.browser.cjs`).
 
 ## Search and Ctrl+K
 

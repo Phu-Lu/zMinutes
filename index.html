@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#7360f2" />
   <meta name="description" content="A private, local-first meeting notebook." />
-  <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
+  <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
+  <meta name="zm-whisper-worker" content="zminutes-whisper-worker.bundle.js?asr=4.3.2" />
   <script>try{var t=localStorage.getItem('zminutes-theme');if(t==='retro95'||t==='terminal')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest?v=84" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
@@ -155,7 +156,7 @@
           <p id="localModelInfo" class="settings-help"></p>
           <div class="settings-actions local-model-actions"><button id="downloadModelBtn" class="secondary" type="button">Download model</button><button id="cancelModelBtn" class="secondary" type="button" hidden>Cancel</button><button id="deleteModelBtn" class="secondary" type="button" hidden>Delete model</button><progress id="localModelProgress" max="1" value="0" hidden></progress></div>
           <p id="localModelStatus" class="settings-help" role="status" aria-live="polite"></p>
-          <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Live transcription still needs an online provider.</p></details>
+          <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Offline transcription (Whisper) is set up under Transcription below.</p></details>
         </section>
         <section class="settings-card"><div class="settings-card-head"><div><h2>Online provider</h2><p>Which online AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
           <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
@@ -163,8 +164,9 @@
           </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
         </section>
         <section class="settings-card"><div class="settings-card-head"><div><h2>Transcription</h2><p>Turns recordings into text. Optional.</p></div></div>
-          <div class="ai-setting-grid settings-grid"><label class="transcription-select">Provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label></div>
+          <div class="ai-setting-grid settings-grid"><label class="transcription-select">Provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option><option value="local">Offline · Whisper on this device</option></select></label><label>Model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label></div>
           <p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p>
+          <div id="whisperBlock" class="whisper-block" hidden><div class="settings-grid"><label>Offline transcription model<select id="whisperModel"></select></label></div><p id="whisperInfo" class="settings-help"></p><div class="settings-actions local-model-actions"><button id="downloadWhisperBtn" class="secondary" type="button">Download Whisper</button><button id="cancelWhisperBtn" class="secondary" type="button" hidden>Cancel</button><button id="deleteWhisperBtn" class="secondary" type="button" hidden>Delete Whisper</button><progress id="whisperProgress" max="1" value="0" hidden></progress></div><p id="whisperStatus" class="settings-help" role="status" aria-live="polite"></p></div>
           <label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label>
           <details class="settings-more"><summary>Details</summary><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key can be left blank when it uses the same provider key.</p></details>
         </section>
@@ -205,7 +207,8 @@
   <script src="zminutes-rich-notes.js?v=84"></script>
   <script src="zminutes-capture.js?v=84"></script>
   <script src="zminutes-audio.js?v=84"></script>
-  <script src="zminutes-local-ai.js?v=84"></script>
+  <script src="zminutes-local-ai.js?v=84"></script>
+  <script src="zminutes-local-asr.js?v=84"></script>
   <script src="zminutes-intelligence.js?v=84"></script>
   <script src="zminutes-live.js?v=84"></script>
   <script src="zminutes-exports.js?v=84"></script>

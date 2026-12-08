@@ -3,7 +3,8 @@
     $ = A.$,
     S = ZMinutesStore,
     KEY = "zminutes-ai-settings-v1",
-    L = window.ZMLocalAI;
+    L = window.ZMLocalAI,
+    W = window.ZMLocalASR;
   let cfg = A.safeRead(KEY),
     job = null;
   // Progress belongs to the workspace, not the provider configuration card.
@@ -24,6 +25,7 @@
     transcriptionProvider: "gemini",
     aiMode: "online",
     localModel: L.DEFAULT,
+    whisperModel: W.DEFAULT,
     ...cfg,
   };
   if (!["online", "offline", "auto"].includes(cfg.aiMode)) cfg.aiMode = "online";
@@ -42,6 +44,7 @@
     $("cloudAudioEnabled").checked = !!cfg.cloudAudio;
     for (const radio of document.querySelectorAll('input[name="aiMode"]')) radio.checked = radio.value === cfg.aiMode;
     $("localModel").value = L.model(cfg.localModel).key;
+    $("whisperModel").value = W.model(cfg.whisperModel).key;
     fields();
     localStatus();
   }
@@ -69,6 +72,12 @@
       transcriptProvider === "gemini"
         ? "Leave blank to use your selected Gemini recap model. If your recap provider differs, Gemini uses gemini-2.5-flash. Choose a Gemini model that accepts audio."
         : "Leave blank to use gpt-4o-mini-transcribe. Your Gemini recap model does not control OpenAI transcription.";
+    const localAsr = transcriptProvider === "local";
+    for (const id of ["transcriptionModel", "transcriptionApiKey"]) $(id).closest("label").hidden = localAsr;
+    $("transcriptionModelHelp").hidden = localAsr;
+    // Whisper settings matter when it is the provider, or as Auto's fallback.
+    $("whisperBlock").hidden = !localAsr && document.querySelector('input[name="aiMode"]:checked')?.value !== "auto";
+    asrStatus();
   }
   function read() {
     return {
@@ -86,6 +95,7 @@
       cloudAudio: $("cloudAudioEnabled").checked,
       aiMode: document.querySelector('input[name="aiMode"]:checked')?.value || "online",
       localModel: $("localModel").value || L.DEFAULT,
+      whisperModel: $("whisperModel").value || W.DEFAULT,
     };
   }
   // ---- Offline model (Settings → AI → Online or offline)
@@ -157,6 +167,64 @@
     if (!confirm(`Delete ${L.label(key)} from this device? You can download it again later.`)) return;
     await L.remove(key);
     $("localModelStatus").textContent = "Deleted from this device.";
+  });
+  // ---- Offline transcription (Whisper), shown under Transcription
+  $("whisperModel").innerHTML = W.MODELS.map((m) =>
+    `<option value="${m.key}">${A.esc(m.label)} · about ${m.gb} GB</option>`).join("");
+  let asrJob = null;
+  async function asrStatus() {
+    const key = $("whisperModel").value || W.DEFAULT, info = W.downloaded(key), gpu = await L.probe();
+    $("whisperInfo").textContent = W.model(key).note + (gpu.ok ? "" : " This device has no WebGPU, so it runs on the CPU (slower).");
+    $("downloadWhisperBtn").hidden = !!info;
+    $("downloadWhisperBtn").disabled = !!asrJob;
+    $("deleteWhisperBtn").hidden = !info || !!asrJob;
+    $("cancelWhisperBtn").hidden = !asrJob;
+    if (!asrJob)
+      $("whisperStatus").textContent = info
+        ? `Downloaded ${new Date(info.at).toLocaleDateString()} (${info.device === "webgpu" ? "graphics chip" : "CPU"}). Works without internet.`
+        : "Not downloaded. Download once on this device; Wi-Fi recommended.";
+  }
+  for (const radio of document.querySelectorAll('input[name="aiMode"]')) radio.addEventListener("change", fields);
+  $("whisperModel").onchange = () => {
+    asrStatus();
+    A.feedback.show("ai-settings", "Unsaved settings", { target: "aiSaveStatus", busy: true });
+  };
+  document.addEventListener("zminutes:localasr", () => asrStatus());
+  $("downloadWhisperBtn").onclick = () => A.run(async () => {
+    const key = $("whisperModel").value;
+    let message = "";
+    asrJob = new AbortController();
+    $("whisperProgress").hidden = false;
+    $("whisperProgress").value = 0;
+    asrStatus();
+    try {
+      await W.download(key, {
+        signal: asrJob.signal,
+        onProgress: (p) => {
+          if (p.progress != null) $("whisperProgress").value = p.progress;
+          if (p.text) $("whisperStatus").textContent = p.text;
+        },
+      });
+      cfg.whisperModel = key;
+      localStorage.setItem(KEY, JSON.stringify({ ...A.safeRead(KEY), whisperModel: key }));
+      message = W.label(key) + " is ready. Choose it as the transcription provider (or Auto mode), then save.";
+    } catch (error) {
+      const canceled = error.name === "AbortError";
+      message = canceled ? "Download canceled. Downloaded files are kept and reused next time." : "Download failed: " + error.message;
+      if (!canceled) throw error;
+    } finally {
+      asrJob = null;
+      $("whisperProgress").hidden = true;
+      await asrStatus();
+      if (message) $("whisperStatus").textContent = message;
+    }
+  });
+  $("cancelWhisperBtn").onclick = () => asrJob?.abort();
+  $("deleteWhisperBtn").onclick = () => A.run(async () => {
+    const key = $("whisperModel").value;
+    if (!confirm(`Delete ${W.label(key)} from this device? You can download it again later.`)) return;
+    await W.remove(key);
+    $("whisperStatus").textContent = "Deleted from this device.";
   });
   // Which engine serves this job: "local" replaces the provider when the user
   // chose Offline, or chose Auto and the device has no connection.
@@ -904,6 +972,10 @@
   }
   function transcriptionConfig(c = read()) {
     const p = c.transcriptionProvider;
+    if (p === "local") {
+      if (!W.ready(c.whisperModel)) throw new Error("Download the offline transcription model in Settings → AI first.");
+      return { p, model: W.model(c.whisperModel).key };
+    }
     if (!["gemini", "openai"].includes(p)) throw new Error("Select Gemini or OpenAI transcription in Settings.");
     const key = c.transcriptionKey || c.keys?.[p];
     const model = c.transcriptionModel?.trim() || (p === "gemini"
@@ -914,6 +986,8 @@
   }
   async function transcribePart(part, config, signal) {
     const { p, key, model } = config;
+    if (p === "local")
+      return W.transcribeWav(part, { model, signal, onStatus: (message) => { if (A.aiBusy) $("aiStatus").textContent = message; } });
     if (p === "openai") {
       const body = new FormData();
       body.append("file", part, "segment.wav");
@@ -936,9 +1010,20 @@
   async function transcribe(id, blob, recordingId) {
     if (A.live?.owns(recordingId)) throw new Error("Wait for this recording's Live draft to finish before retranscribing it.");
     return run(id, async (m, c, signal) => {
-      if (!m.cloudAudioAllowed)
+      // Offline mode, or Auto with no connection/key: use Whisper when downloaded.
+      const whisper = { p: "local", model: W.model(c.whisperModel).key };
+      let config;
+      if (W.ready(c.whisperModel) && (c.aiMode === "offline" || (c.aiMode === "auto" && !navigator.onLine))) config = whisper;
+      else {
+        try { config = transcriptionConfig(c); }
+        catch (error) {
+          if (c.aiMode !== "auto" || !W.ready(c.whisperModel)) throw error;
+          config = whisper;
+        }
+      }
+      // Audio only leaves the device with this meeting's cloud permission.
+      if (config.p !== "local" && !m.cloudAudioAllowed)
         throw new Error("Cloud transcription is disabled for this meeting.");
-      const config = transcriptionConfig(c);
       $("aiStatus").textContent = "Decoding audio: " + m.title;
       const decoder = new OfflineAudioContext(1, 1, 16000),
         audio = await decoder.decodeAudioData(await blob.arrayBuffer()),
@@ -957,7 +1042,16 @@
           Math.floor(start / hop) +
           "/" +
           Math.ceil(total / hop) + " segments";
-        const result = await transcribePart(part, config, signal);
+        let result;
+        try {
+          result = await transcribePart(part, config, signal);
+        } catch (error) {
+          // Auto mode: if online transcription fails, continue with Whisper.
+          if (signal.aborted || config.p === "local" || c.aiMode !== "auto" || !W.ready(c.whisperModel)) throw error;
+          config = { p: "local", model: W.model(c.whisperModel).key };
+          A.notice("Online transcription failed (" + error.message + "). Continuing with offline Whisper.");
+          result = await transcribePart(part, config, signal);
+        }
         parts.push(result);
         $("aiJobProgress").value = parts.length;
         $("aiTranscriptPreview").hidden = false;
