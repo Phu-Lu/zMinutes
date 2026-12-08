@@ -146,6 +146,20 @@
 :is(#_, html) :is(#__, body) .top-sync-status { cursor: pointer; }
 :is(#_, html) :is(#__, body) .top-sync-status[data-state="auth"],
 :is(#_, html) :is(#__, body) .top-sync-status[data-state="error"] { color: var(--danger); }
+/* Phone: the status is only a colored dot on the Sync button. The pill style
+   from zminutes-polish.css made it a 26px blob that covered the button. */
+@media (max-width: 799px) {
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden]) {
+    width: 10px; height: 10px; min-height: 0; max-width: none; padding: 0; gap: 0;
+    font-size: 0; line-height: 0; border-radius: 50%; background: #e69a2e; color: transparent;
+    box-shadow: 0 0 0 2px #fff; pointer-events: none;
+  }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden])::before { display: none; }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus[data-state="success"] { background: #2f9e5c; }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="auth"], [data-state="error"], [data-state="setup"]) { background: #d64545; }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="offline"], [data-state="paused"]) { background: #8a93a3; }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="uploading"], [data-state="downloading"], [data-state="verifying"], [data-state="connecting"]) { background: #6c5ce7; }
+}
 .drive-audio-toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--font-label); }
 .conflict-copies-title { margin: 16px 0 8px; font-size: 15px; }
 .conflict-copy { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
