@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
     assert.equal(files.filter((file) => file.appProperties?.zminutes === "notes-v1").length, 2);
     assert.equal(await page.locator("#appNotice").isVisible(), false, "Successful retry clears the old auth toast");
 
-    await page.evaluate(() => ZM.navigate("settings"));
+    await page.evaluate(() => (ZM.navigate("settings"), ZM.settingsTab("sync")));
     rejectNext = 403;
     await page.locator("#syncSettingsBtn").click();
     await page.waitForFunction(() => document.getElementById("syncTopStatus").dataset.state === "error" && !document.getElementById("syncSettingsBtn").disabled);

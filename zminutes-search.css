@@ -1,0 +1,98 @@
+/* Search button in the top bar and the Ctrl+K command palette. */
+.top-search { display: inline-flex; align-items: center; gap: 8px; }
+.top-search-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--t-surface-alt, var(--surface-subtle));
+  color: var(--muted);
+  font: 600 11px var(--font-ui);
+}
+@media (max-width: 799px) {
+  .top-search .action-label, .top-search-kbd { display: none; }
+}
+
+.command-palette {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(72vh, 620px);
+  margin: 10vh auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 60px -12px var(--t-shadow, rgba(28, 22, 60, 0.35));
+  overflow: hidden;
+}
+.command-palette::backdrop { background: var(--t-overlay, rgba(24, 20, 40, 0.38)); }
+.cp-box { display: flex; flex-direction: column; max-height: inherit; }
+.cp-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.cp-glyph { color: var(--muted); display: inline-flex; }
+.cp-input-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--ink);
+  font: 400 16px var(--font-ui);
+}
+.cp-input-row input::-webkit-search-cancel-button { display: none; }
+.command-palette kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--t-surface-alt, var(--surface-subtle));
+  color: var(--muted);
+  font: 600 11px var(--font-ui);
+  text-align: center;
+}
+.cp-list { overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+.cp-group { padding: 10px 10px 4px; color: var(--muted); font: 700 11px var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.cp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
+.cp-row[aria-selected="true"] { background: var(--brand-soft); }
+.cp-icon { display: inline-flex; flex: none; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 8px; background: var(--t-surface-alt, var(--surface-subtle)); color: var(--brand-ink); }
+.cp-icon .ui-icon { width: 17px; height: 17px; }
+.cp-text { display: grid; flex: 1; min-width: 0; }
+.cp-text strong, .cp-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-text strong { font-size: 14px; font-weight: 650; }
+.cp-text small { color: var(--muted); font-size: 12px; }
+.cp-kind { flex: none; color: var(--muted); font-size: 11px; }
+.command-palette mark { padding: 0 1px; border-radius: 3px; background: var(--t-warning-soft, #fff1b8); color: inherit; }
+.cp-empty { margin: 0; padding: 22px 12px; color: var(--muted); text-align: center; }
+.cp-foot { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.cp-foot kbd { margin-right: 3px; }
+@media (max-width: 599px) {
+  .command-palette { margin-top: 8px; max-height: calc(100dvh - 16px); }
+  .cp-foot { display: none; }
+  .cp-kind { display: none; }
+}
+
+/* The text a search result points at flashes briefly after opening it. */
+.zm-search-hit { animation: zm-search-hit 2.2s ease-out; border-radius: 4px; }
+@keyframes zm-search-hit {
+  0%, 35% { background: var(--t-warning-soft, #fff1b8); box-shadow: 0 0 0 4px var(--t-warning-soft, #fff1b8); }
+  100% { background: transparent; box-shadow: 0 0 0 4px transparent; }
+}
+
+/* Themes */
+html[data-theme="retro95"] .command-palette { box-shadow: var(--r95-raised), 4px 4px 0 #000 !important; border: 0; }
+html[data-theme="retro95"] .cp-input-row { background: linear-gradient(90deg, var(--r95-title), var(--r95-title-2)); }
+html[data-theme="retro95"] .cp-row[aria-selected="true"] { background: var(--r95-title); color: #fff; }
+html[data-theme="retro95"] .cp-row[aria-selected="true"] :is(small, .cp-kind) { color: #fff; }
+html[data-theme="retro95"] .cp-glyph { color: #fff; }
+html[data-theme="terminal"] .cp-input-row::before { content: ">"; color: var(--tm-green); font-weight: 700; }
+html[data-theme="terminal"] .cp-glyph { display: none; }
+html[data-theme="terminal"] .cp-row[aria-selected="true"] { background: #173622; outline: 1px solid var(--tm-green); }
+html[data-theme="terminal"] .command-palette mark { background: var(--tm-amber); color: #04110a; }
+
+/* Same footprint as the Sync button next to it; visible on phones too. */
+.topbar #searchBtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--zm-text-secondary); }
+.topbar #searchBtn:hover { background: var(--zm-surface-subtle); color: var(--zm-text); }
+@media (max-width: 799px) {
+  .topbar .top-actions #searchBtn { display: inline-flex; min-width: 40px; height: auto; min-height: 40px; padding: 7px; }
+}

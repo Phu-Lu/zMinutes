@@ -1,0 +1,79 @@
+/* Settings: one column of cards under four tabs (General · AI · Sync · Data). */
+#settingsView .settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  max-width: 760px;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--t-surface-alt, var(--surface-subtle));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#settingsView .settings-tabs::-webkit-scrollbar { display: none; }
+#settingsView .settings-tab {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: 650 13px var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+#settingsView .settings-tab:hover { color: var(--ink); }
+#settingsView .settings-tab[aria-selected="true"] {
+  background: var(--card);
+  color: var(--brand-ink);
+  box-shadow: 0 1px 3px var(--t-shadow, rgba(40, 35, 57, 0.12));
+}
+#settingsView .settings-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#settingsView .settings-tab .badge { min-width: 18px; padding: 1px 6px; border-radius: 99px; font-size: 11px; }
+#settingsView .settings-panels { max-width: 760px; }
+#settingsView .settings-panel { display: grid; gap: 16px; }
+#settingsView .settings-panel[hidden] { display: none; }
+#settingsView .settings-panel > .settings-card { margin: 0; }
+#settingsView .settings-card-head p { margin-top: 3px; }
+/* Polish styles every <details> in Settings as a card; these are plain text toggles. */
+:is(#_, html) #settingsView .settings-more { margin-top: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+#settingsView .settings-more > summary, :is(#_, html) #settingsView .settings-more > summary {
+  padding: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand-ink);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+#settingsView .settings-more > summary::-webkit-details-marker { display: none; }
+#settingsView .settings-more > summary::after { content: "›"; transition: transform 0.15s; }
+#settingsView .settings-more[open] > summary::after { transform: rotate(90deg); }
+#settingsView .settings-more .settings-help { margin-top: 8px; }
+#settingsView .settings-consent { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
+#settingsView .settings-consent + .settings-consent { margin-top: 8px; }
+#settingsView .drive-sync-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 12px; }
+#settingsView .settings-savebar {
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-card);
+}
+#settingsView .settings-savebar .settings-actions { margin-top: 0; }
+#settingsView .settings-savebar .settings-help { margin-top: 10px; }
+@media (max-width: 599px) {
+  #settingsView .settings-tabs { margin-inline: -2px; }
+  #settingsView .settings-tab { padding-inline: 12px; }
+  #settingsView .drive-sync-actions > button { flex: 1 1 100%; }
+}

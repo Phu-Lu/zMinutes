@@ -275,3 +275,7 @@ html[data-theme="retro95"] :is(.ov-card-head, .zm-cal-head, .settings-card-head)
 }
 html[data-theme="retro95"] :is(#recordBtn, .record-btn) { color: #c00000 !important; font-weight: 700; }
 html[data-theme="retro95"] .theme-card[aria-pressed="true"] { box-shadow: var(--r95-pressed) !important; outline: 2px solid var(--r95-title) !important; outline-offset: -5px !important; }
+html[data-theme="retro95"] #settingsView .settings-tab[aria-selected="true"] { box-shadow: var(--r95-pressed) !important; background: #d4d0c8 !important; font-weight: 700; }
+html[data-theme="retro95"] #settingsView .settings-tabs { background: transparent !important; border: 0 !important; padding: 0; }
+html:is(#_, [data-theme="retro95"])[data-theme="retro95"] #settingsView .settings-more { box-shadow: none !important; background: transparent !important; }
+html[data-theme="terminal"] #settingsView .settings-tab[aria-selected="true"] { background: #173622 !important; color: var(--tm-green) !important; }

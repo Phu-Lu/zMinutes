@@ -109,6 +109,11 @@
       "", "", "", "", "", "...KK......KK...", "....KK....KK....", ".....KK..KK.....",
       "......KKKK......", ".......KK.......",
     ],
+    search: [
+      "", "....KKKK........", "..KKWWWWKK......", ".KWWTWWWWWK.....", ".KWTWWWWWWK.....", "KWWTWWWWWWWK....",
+      "KWWWWWWWWWWK....", "KWWWWWWWWWWK....", "KWWWWWWWWWWK....", ".KWWWWWWWWK.....", ".KWWWWWWWWKO....",
+      "..KKWWWWKKOOO...", "....KKKK..OOOO..", "...........OOOO.", "............OOO.",
+    ],
     sidebar: [
       "", "", ".KKKKKKKKKKKKKK.", ".KNNNNNNNNNNNNK.", ".KKKKKKKKKKKKKK.", ".KSSSKWWWWWWWWK.",
       ".KSSSKWWWWWWWWK.", ".KSSSKWWWWWWWWK.", ".KSSSKWWWWWWWWK.", ".KSSSKWWWWWWWWK.",

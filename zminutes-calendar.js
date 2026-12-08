@@ -630,7 +630,7 @@
     const clientId = findGoogleClientId();
     if (!clientId) {
       throw new Error(
-        "Chưa có Google OAuth Client ID. Vào Settings → Device & sync để nhập Client ID trước, hoặc dùng nút 'Import .ics'.",
+        "Chưa có Google OAuth Client ID. Vào Settings → Sync để nhập Client ID trước, hoặc dùng nút 'Import .ics'.",
       );
     }
 

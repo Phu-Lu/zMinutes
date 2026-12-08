@@ -1,5 +1,15 @@
 # zMinutes
 
+## Search and Ctrl+K
+
+Press **Ctrl+K** (or the search button in the top bar; on a phone it is the magnifier) to search everything on this device: meeting titles, notes, recaps, agenda, transcripts, people, tasks, field notes and personal Notes. Matching ignores accents and case, so `hop` finds "họp" and `dang` finds "Đặng". Results show where the words were found; **Enter** opens the item and briefly highlights the matching text.
+
+The same box runs commands: New meeting, Sync now, Go to Home/Notes/Calendar/Tasks, AI or Sync settings, Download backup and Theme: Default/Retro 95/Terminal. Inside the note editor Ctrl+K still inserts a link; **Ctrl+Shift+K** opens the palette from anywhere. Search code: `zminutes-search.js` (tested by `tests/search.test.js` and `tests/search.browser.cjs`).
+
+## Settings, reorganised
+
+Settings is split into four tabs, one column each: **General** (appearance, reminders, version/updates), **AI** (recap provider, transcription, defaults; one Save button), **Sync** (Google Drive; setup steps folded under "How to set up") and **Data** (backup, recovery, interrupted recordings, sync conflicts; the tab shows a count when something needs review). Long explanations are folded under "Details".
+
 ## Themes: Default, Retro 95, Terminal
 
 **Settings → Appearance** switches the look per device, instantly and without a reload. Notes and sync are not affected.

@@ -25,6 +25,7 @@
     restore: '<path d="M3 4v5h5M4 9a8 8 0 1 1 0 6M12 8v5l3 2"/>',
     import: '<path d="M12 16V3m-4 4 4-4 4 4M4 14v7h16v-7"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m5-10-3 2 3 2"/>',
   };
   // The Retro 95 theme swaps in its own pixel-art set; every other theme uses the stroke set.

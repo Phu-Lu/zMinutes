@@ -1356,6 +1356,7 @@ const server = http.createServer((req, res) => {
     console.log("PASS: error timers, replacement, hover/focus, dismissal and critical notification lifecycle");
     await feedbackPage.evaluate(async () => {
       await ZM.navigate("settings");
+      ZM.settingsTab("data");
       window.realReduce = ZMinutesModel.reduce;
       window.mockConflicts = [];
       ZMinutesModel.reduce = () => ({ conflicts: window.mockConflicts });

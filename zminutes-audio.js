@@ -335,6 +335,7 @@
   }
   async function openRecovery() {
     await A.navigate("settings");
+    A.settingsTab?.("data");
     $("recordingRecoveryDetails").open = true;
     $("recordingRecoveryDetails").scrollIntoView({ block: "center" });
   }

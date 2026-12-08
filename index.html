@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="zminutes-ui.css?v=84" />
   <link rel="stylesheet" href="zminutes-polish.css?v=84" />
   <link rel="stylesheet" href="zminutes-format.css?v=84" />
+  <link rel="stylesheet" href="zminutes-settings.css?v=84" />
+  <link rel="stylesheet" href="zminutes-search.css?v=84" />
   <link rel="stylesheet" href="zminutes-themes.css?v=84" />
   <title>zMinutes</title>
 </head>
@@ -56,6 +58,7 @@
       <div class="top-actions">
         <button id="syncBtn" class="ghost top-sync" title="Sync through Google Drive" aria-label="Sync through Google Drive"><span data-ui-icon="sync"></span><span class="action-label">Sync</span></button>
         <span id="syncTopStatus" class="top-sync-status" role="status" aria-live="polite" hidden></span>
+        <button id="searchBtn" class="ghost top-search" type="button" title="Search (Ctrl+K)" aria-label="Search and commands (Ctrl+K)" aria-keyshortcuts="Control+K"><span data-ui-icon="search"></span><span class="action-label">Search</span><kbd class="top-search-kbd">Ctrl K</kbd></button>
         <button id="newMeetingBtn" class="primary" title="Create a new meeting" aria-label="New meeting"><span data-ui-icon="plus"></span><span class="action-label">New meeting</span></button>
         <details class="top-more"><summary aria-label="More app actions" title="More app actions"><span data-ui-icon="more"></span></summary>
           <div class="top-more-menu">
@@ -131,31 +134,50 @@
     <p id="recapKind" class="settings-help"></p>
     <section id="placeholderView" class="view hidden"></section>
     <section id="settingsView" class="view hidden">
-      <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Configure AI providers once for this browser and device.</p></div>
-      <nav class="settings-toc" aria-label="Settings sections"><a href="#settings-ai">AI & transcription</a><a href="#settings-device">Device & sync</a><a href="#settings-data">Data & recovery</a></nav>
-      <div class="settings-groups"><div id="settings-ai" class="settings-group"><div class="settings-group-heading"><span>01</span><div><h2>AI & transcription</h2><p>Models, keys and audio processing on this device.</p></div></div>
-      <section class="settings-card"><div class="settings-card-head"><div><h2>AI provider</h2><p>Choose how zMinutes creates meeting recaps.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
-        <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
-          <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
-          <label class="transcription-select">Transcription provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Transcription model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">Transcription API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label>
-        </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p><p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p><p class="settings-help">API keys are stored in this browser on this device, not synced or included in meeting exports. Anyone with access to this browser profile may be able to access them.</p><div class="settings-actions"><button id="saveAiSettingsBtn" class="primary" type="button">Save AI settings</button><button id="clearAiKeysBtn" class="secondary" type="button">Clear saved keys</button><span id="aiSaveStatus" role="status">Changes are saved on this device.</span></div>
-      </section>
-      <section class="settings-card"><div class="settings-card-head"><div><h2>Cloud transcription</h2><p>Transcription is optional and requires a provider key.</p></div></div><label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key above can be left blank when it uses the same provider key.</p></section>
-      </div><div id="settings-device" class="settings-group"><div class="settings-group-heading"><span>02</span><div><h2>Device & sync</h2><p>Install, keep in sync and get reminders.</p></div></div>
-      <section class="settings-card appearance-card"><div class="settings-card-head"><div><h2>Appearance</h2><p>Pick a look for this device. Your notes and sync are not affected.</p></div></div><div id="themePicker" class="theme-picker" role="group" aria-label="Theme"></div></section>
-      <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Move projects, meetings, tasks, and field notes between PC and Android.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
-        <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
-        <p class="settings-help">Set this up once on each browser. In Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p>
-        <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button><span>Syncs automatically while the app is open. AI keys stay on this device.</span></div><label class="drive-audio-toggle"><input id="syncAudioToggle" type="checkbox" checked> Also sync audio recordings (in the background, after notes)</label><p id="driveTransferStatus" class="settings-help" role="status"></p><div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Recovery. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
-      </section>
-      <section class="settings-card"><h2>Reminders</h2><p>Remind me about upcoming meetings and unfinished tasks while zMinutes is open.</p><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></section>
-      </div><div id="settings-data" class="settings-group"><div class="settings-group-heading"><span>03</span><div><h2>Data & recovery</h2><p>Backups, repair tools and app version.</p></div></div>
-      <section class="settings-card"><h2>Backup and files</h2><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button></div></section>
-      <section class="settings-card"><h2>Recover missing data</h2><p>Before syncing again, update both devices to this build. Recovery adds missing items without replacing existing ones.</p><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
-      <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
-      <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Edits made on two devices are merged automatically, field by field. When both changed the same field, the newest edit is used and the replaced version is listed here so you can restore it.</p><div id="conflictList"></div><h3 class="conflict-copies-title">Replaced versions</h3><div id="conflictCopies"><p class="settings-help">None.</p></div></details>
-      <section class="settings-card"><h2>About zMinutes</h2><p>Version 2.0 · build 84</p><p id="updateStatus" role="status">Ready for offline use after the first complete installation.</p><button id="updateAppBtn" class="secondary">Check for updates</button></section>
-      </div></div>
+      <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Everything here applies to this browser on this device.</p></div>
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" id="settingsTab-general" class="settings-tab" data-settings-tab="general" aria-controls="settings-general" aria-selected="true">General</button>
+        <button type="button" role="tab" id="settingsTab-ai" class="settings-tab" data-settings-tab="ai" aria-controls="settings-ai" aria-selected="false">AI</button>
+        <button type="button" role="tab" id="settingsTab-sync" class="settings-tab" data-settings-tab="sync" aria-controls="settings-sync" aria-selected="false">Sync</button>
+        <button type="button" role="tab" id="settingsTab-data" class="settings-tab" data-settings-tab="data" aria-controls="settings-data" aria-selected="false">Data <span id="settingsDataBadge" class="badge" hidden></span></button>
+      </div>
+      <div class="settings-panels">
+      <div id="settings-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general" data-settings-panel="general">
+        <section class="settings-card appearance-card"><div class="settings-card-head"><div><h2>Appearance</h2><p>Pick a look. Notes and sync are not affected.</p></div></div><div id="themePicker" class="theme-picker" role="group" aria-label="Theme"></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Reminders</h2><p>Upcoming meetings and unfinished tasks, while zMinutes is open.</p></div></div><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><details class="settings-more"><summary>Details</summary><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></details></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 84</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
+      </div>
+      <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Meeting recaps</h2><p>Which AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
+          <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
+            <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
+          </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
+        </section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Transcription</h2><p>Turns recordings into text. Optional.</p></div></div>
+          <div class="ai-setting-grid settings-grid"><label class="transcription-select">Provider<select id="transcriptionProvider"><option value="openai">OpenAI transcription</option><option value="gemini">Gemini audio understanding</option></select></label><label>Model<input id="transcriptionModel" autocomplete="off" placeholder="Use selected Gemini model" /></label><label id="transcriptionKeyField">API key<input id="transcriptionApiKey" type="password" autocomplete="off" placeholder="Leave blank to reuse provider key" /></label></div>
+          <p id="transcriptionModelHelp" class="settings-help">Leave blank to use your selected Gemini recap model. With another recap provider, Gemini uses gemini-3.5-flash. OpenAI uses gpt-4o-mini-transcribe.</p>
+          <label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label>
+          <details class="settings-more"><summary>Details</summary><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key can be left blank when it uses the same provider key.</p></details>
+        </section>
+        <div class="settings-savebar"><div class="settings-actions"><button id="saveAiSettingsBtn" class="primary" type="button">Save AI settings</button><button id="clearAiKeysBtn" class="secondary" type="button">Clear saved keys</button><span id="aiSaveStatus" role="status">Changes are saved on this device.</span></div><p class="settings-help">API keys stay in this browser: not synced, not exported. Anyone using this browser profile may be able to read them.</p></div>
+      </div>
+      <div id="settings-sync" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-sync" data-settings-panel="sync" hidden>
+        <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Projects, meetings, tasks and notes between PC and phone.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
+          <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
+          <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button></div>
+          <label class="drive-audio-toggle"><input id="syncAudioToggle" type="checkbox" checked> Also sync audio recordings (in the background, after notes)</label>
+          <p id="driveTransferStatus" class="settings-help" role="status"></p>
+          <div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Data → Recover missing data. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
+          <details class="settings-more"><summary>How to set up</summary><p class="settings-help">Syncs automatically while the app is open; AI keys are never synced. Set this up once on each browser: in Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p></details>
+        </section>
+      </div>
+      <div id="settings-data" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-data" data-settings-panel="data" hidden>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Backup and files</h2><p>Copies you keep yourself.</p></div></div><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Recover missing data</h2><p>Adds missing items back without replacing existing ones.</p></div></div><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p class="settings-help">Before syncing again, update both devices to this build.</p><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
+        <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
+        <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Edits made on two devices are merged automatically, field by field. When both changed the same field, the newest edit is used and the replaced version is listed here so you can restore it.</p><div id="conflictList"></div><h3 class="conflict-copies-title">Replaced versions</h3><div id="conflictCopies"><p class="settings-help">None.</p></div></details>
+      </div>
+      </div>
     </section>
   </main>
   </div>
@@ -168,6 +190,7 @@
   <script src="zminutes-icons-retro.js?v=84"></script>
   <script src="zminutes-views.js?v=84"></script>
   <script src="zminutes-theme.js?v=84"></script>
+  <script src="zminutes-settings.js?v=84"></script>
   <script src="zminutes-editor.bundle.js?v=84"></script>
   <script src="zminutes-format-toolbar.js?v=84"></script>
   <script src="zminutes-rich-notes.js?v=84"></script>
@@ -184,6 +207,7 @@
   <script src="zminutes-calendar.js?v=84"></script>
   <script src="zminutes-tasks.js?v=84"></script>
   <script src="zminutes-personal-export.js?v=84"></script>
+  <script src="zminutes-search.js?v=84"></script>
   <script src="zminutes-pwa.js?v=84"></script>
 </body>
 </html>
