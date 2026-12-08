@@ -296,6 +296,43 @@
 
   // Keeps today's and future events only, so the list shows what is coming
   // instead of filling up with past invites (and dropping new ones at 50).
+  // The Home schedule: Google / Home-imported events plus meetings imported
+  // from a company calendar (.ics in the Calendar view), soonest first.
+  function scheduleItems() {
+    const today = localDay(new Date());
+    const meetings = (window.ZM?.data?.meetings || [])
+      .filter((m) => m.externalCalendarUid && !m.trashed && String(m.date || "").slice(0, 10) >= today)
+      .map((m) => {
+        const day = m.date.slice(0, 10),
+          timed = /T\d{2}:\d{2}/.test(m.date),
+          dt = timed ? new Date(m.date) : null,
+          valid = dt && !Number.isNaN(dt.getTime()),
+          join = detectJoinInfo(m.location, m.location, "");
+        return {
+          id: "meeting:" + m.id,
+          meetingId: m.id,
+          source: "meeting",
+          title: m.title || "Untitled meeting",
+          date: day,
+          datetimeLocal: timed ? m.date.slice(0, 16) : day + "T09:00",
+          time: valid ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "All day",
+          iso: valid ? dt.toISOString() : "",
+          joinUrl: join.url,
+          joinLabel: join.label,
+          location: m.location || "",
+          context: m.location || "",
+          attendees: m.stakeholders || [],
+          agenda: m.agenda || [],
+        };
+      });
+    // The same invite may arrive from Google and from the company .ics.
+    const key = (ev) => String(ev.title || "").trim().toLowerCase() + "|" + ev.datetimeLocal;
+    const taken = new Set(meetings.map(key));
+    return [...meetings, ...loadCachedEvents().filter((ev) => !taken.has(key(ev)))].sort((a, b) =>
+      String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
+    );
+  }
+
   function saveCachedEvents(list) {
     try {
       const today = localDay(new Date());
@@ -755,6 +792,11 @@
     if (!zm || !model) {
       throw new Error("Workspace chưa sẵn sàng, thử lại sau giây lát.");
     }
+    // Imported company-calendar meetings already exist: open, don't duplicate.
+    if (ev.meetingId) {
+      await zm.open(ev.meetingId, "note");
+      return;
+    }
 
     const titleLower = String(ev.title || "").toLocaleLowerCase();
     const matchedProj = (zm.data?.projects || []).find(
@@ -910,7 +952,7 @@
 
   function checkUpcomingReminders() {
     if (!alertsEnabled()) return;
-    const events = loadCachedEvents();
+    const events = scheduleItems();
     const now = Date.now();
     for (const ev of events) {
       if (!ev.iso) continue;
@@ -993,7 +1035,7 @@
     try {
       const widget = ensureCalendarWidget();
       if (!widget) return;
-      const allEvents = loadCachedEvents();
+      const allEvents = scheduleItems();
       const visibleEvents = showAllEvents ? allEvents : allEvents.slice(0, 4);
       const isAlertOn = alertsEnabled();
       const isScheduleCollapsed = isSectionCollapsed("schedule");
@@ -1030,8 +1072,10 @@
                   `</div>` +
                   `<div class="zm-cal-row-btns">` +
                   `${joinInfo.url ? `<a class="zm-cal-join-btn" href="${e(joinInfo.url)}" target="_blank" rel="noopener">${ICONS.video} ${e(joinInfo.label)}</a>` : ""}` +
-                  `<button type="button" class="${urgent ? "primary" : "secondary"} zm-cal-start" data-cal-idx="${idx}">Start Note →</button>` +
-                  `<button type="button" class="link-btn zm-cal-remove" data-cal-rm="${idx}" title="Dismiss">×</button>` +
+                  `<button type="button" class="${urgent ? "primary" : "secondary"} zm-cal-start" data-cal-id="${e(ev.id)}">${ev.meetingId ? "Open Note →" : "Start Note →"}</button>` +
+                  (ev.meetingId
+                    ? ""
+                    : `<button type="button" class="link-btn zm-cal-remove" data-cal-rm="${e(ev.id)}" title="Dismiss">×</button>`) +
                   `</div></div>`
                 );
               })
@@ -1116,18 +1160,16 @@
         };
       }
 
-      widget.querySelectorAll("[data-cal-idx]").forEach((btn) => {
+      widget.querySelectorAll("[data-cal-id]").forEach((btn) => {
         btn.onclick = () => {
-          const ev = loadCachedEvents()[Number(btn.dataset.calIdx)];
+          const ev = scheduleItems().find((item) => item.id === btn.dataset.calId);
           if (ev) A.run(() => startMeetingFromEvent(ev, false));
         };
       });
 
       widget.querySelectorAll("[data-cal-rm]").forEach((btn) => {
         btn.onclick = () => {
-          const list = loadCachedEvents();
-          list.splice(Number(btn.dataset.calRm), 1);
-          saveCachedEvents(list);
+          saveCachedEvents(loadCachedEvents().filter((item) => item.id !== btn.dataset.calRm));
           renderCalendarWidget();
         };
       });
