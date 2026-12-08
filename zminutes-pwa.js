@@ -1,4 +1,9 @@
-navigator.serviceWorker?.addEventListener("controllerchange",()=>location.reload());
+// Reload only when the user asked for the update. The first install also
+// fires controllerchange (clients.claim) and must not reload the page.
+let zmUpdateRequested = false;
+navigator.serviceWorker?.addEventListener("controllerchange", () => {
+  if (zmUpdateRequested) location.reload();
+});
 (() => {
   const A = ZM,
     $ = A.$;
@@ -47,11 +52,19 @@ navigator.serviceWorker?.addEventListener("controllerchange",()=>location.reload
         throw new Error("Finish recording or AI requests before updating.");
       await A.flush();
       await registration?.update();
+      // A freshly found version needs a moment to download its files.
+      if (registration?.installing)
+        await new Promise((resolve) => {
+          const worker = registration.installing;
+          worker.addEventListener("statechange", () => worker.state !== "installing" && resolve());
+          setTimeout(resolve, 20000);
+        });
       if (registration?.waiting) {
+        A.feedback.show("update", "Installing the new version…", { target: "updateStatus" });
+        zmUpdateRequested = true;
         registration.waiting.postMessage({ type: "ACTIVATE" });
-        A.feedback.show("update", "Update ready. Reload zMinutes to use it.", { target: "updateStatus" });
       } else
-        A.feedback.show("update", "Update check completed. Reload to use the latest available version.", { target: "updateStatus" });
+        A.feedback.show("update", "You have the latest version.", { target: "updateStatus" });
     });
   if ("serviceWorker" in navigator)
     navigator.serviceWorker

@@ -65,13 +65,14 @@ const server = http.createServer((req, res) => {
     await page.locator("#pnTitle").fill("Personal ideas");
     const editor = page.locator("#pnEditor .ProseMirror");
     await editor.fill("Xin chào notes");
-    await page.locator("#pnLabels").fill("Ideas, Work");
+    // Labels are hidden in the UI (groups replaced them) but still stored.
+    await page.evaluate(() => { const l = document.getElementById("pnLabels"); l.value = "Ideas, Work"; l.dispatchEvent(new Event("input", { bubbles: true })); });
     await page.evaluate(() => ZM.flush());
     const id = await page.evaluate(
       async () => (await ZMinutesPersonalStore.all())[0].id,
     );
     assert.equal(await page.evaluate(() => ZM.data.meetings.length), 0);
-    await page.locator('[data-pn-command="taskList"]').click();
+    await page.locator('#pnFormat [data-fmt="task"]').click();
     await page.evaluate(() => ZM.flush());
     assert.equal(await editor.locator("ul[data-type=taskList]").count(), 1);
     await page.locator("#pnImage").setInputFiles({
@@ -89,7 +90,7 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => ZM.flush());
     await editor.locator("img[data-photo-id]").first().waitFor();
     assert.equal(await editor.locator("img[data-photo-id]").count(), 1);
-    await page.getByText("Pictures", { exact: true }).click();
+    await page.locator("#pnPhotosSummary").click();
     await page.locator("[data-pn-remove-photo]").click();
     assert.match(
       await page.locator("#pnStatus").innerText(),
@@ -323,31 +324,22 @@ const server = http.createServer((req, res) => {
     }, id);
     await page.evaluate(() => syncNotes());
     await phone.evaluate(() => syncNotes());
-    assert.equal(
-      await phone.evaluate(
-        async () => (await ZMinutesPersonalStore.conflicts()).length,
-      ),
-      1,
-    );
-    await phone.evaluate(() => ZM.navigate("personal"));
-    await phone.locator("#pnConflicts summary").first().click();
-    await phone.locator("#pnConflicts details summary").first().click();
-    await phone.locator("[data-pn-conflict]").first().click();
-    await phone.waitForFunction(
-      async () => (await ZMinutesPersonalStore.conflicts()).length === 0,
-    );
-    await phone.evaluate(() => syncNotes());
+    // Concurrent edits are merged automatically (newest title wins, the other
+    // version is kept as a recoverable copy); both devices converge.
     await page.evaluate(() => syncNotes());
-    assert.equal(
-      await page.evaluate(
-        async () => (await ZMinutesPersonalStore.conflicts()).length,
-      ),
-      0,
-    );
-    await contextB.close();
+    const titles = await Promise.all([page, phone].map((p) =>
+      p.evaluate(async (id) => (await ZMinutesStore.get("personalNotes", id)).value.title, id)));
+    assert.equal(titles[0], titles[1], "both devices show the same merged title");
+    assert.ok(["PC edited again", "Phone edited"].includes(titles[0]));
+    for (const p of [page, phone])
+      assert.equal(await p.evaluate(async () => (await ZMinutesPersonalStore.conflicts()).length), 0);
+    assert.ok(
+      await phone.evaluate(async () => ((await ZMinutesStore.get("meta", "conflict-copies")) || []).some((c) => c.kind === "notes")),
+      "the replaced title is kept for restore",
+    );    await contextB.close();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: standalone Notes rich text, checklist, image protection, persistence, responsive layout, microphone, consent, transcript review/insert, trash, DOCX with images, two-device sync and manual conflicts",
+      "PASS: standalone Notes rich text, checklist, image protection, persistence, responsive layout, microphone, consent, transcript review/insert, trash, DOCX with images, two-device sync and automatic merge",
     );
   } catch (err) {
     await page.screenshot({

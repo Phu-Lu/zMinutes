@@ -1,5 +1,20 @@
 # zMinutes
 
+## Themes: Default, Retro 95, Terminal
+
+**Settings → Appearance** switches the look per device, instantly and without a reload. Notes and sync are not affected.
+
+- **Retro 95**: grey bevelled windows on a teal desktop, navy title bars, square corners and an original 16×16 pixel icon set drawn for zMinutes (`zminutes-icons-retro.js`).
+- **Terminal**: dark, monospace, green prompt (`$`) on section headings, cyan headings, block caret.
+
+The choice is stored in `localStorage` (`zminutes-theme`) and applied in `index.html` before the first paint, so there is no flash of the default look. Colours come from role tokens (`--t-surface`, `--t-text`, `--t-accent`…) that every stylesheet reads with its original colour as the fallback: the Default theme defines none of them and stays pixel-identical (checked by `tests/visual.browser.cjs`). Theme overrides live in `zminutes-themes.css`; `tests/theme.browser.cjs` checks switching, icons, text contrast and reload.
+
+## Works offline
+
+The service worker caches the whole app, so an installed zMinutes opens and works with no network (meetings, notes, recording, editing). Changes sync when the connection returns. Its install/fetch handlers had been removed by accident in the build 79→80 cache cleanup; they are restored.
+
+A new deploy downloads in the background and waits: **Settings → Check for updates** switches to it and reloads. The app never reloads by itself in the middle of a meeting.
+
 ## Sync and formatting overhaul (deployed after build 204)
 
 **Sync**

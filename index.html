@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#7360f2" />
   <meta name="description" content="A private, local-first meeting notebook." />
+  <script>try{var t=localStorage.getItem('zminutes-theme');if(t==='retro95'||t==='terminal')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest?v=84" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
   <link rel="stylesheet" href="zminutes-tokens.css?v=84" />
@@ -14,6 +15,7 @@
   <link rel="stylesheet" href="zminutes-ui.css?v=84" />
   <link rel="stylesheet" href="zminutes-polish.css?v=84" />
   <link rel="stylesheet" href="zminutes-format.css?v=84" />
+  <link rel="stylesheet" href="zminutes-themes.css?v=84" />
   <title>zMinutes</title>
 </head>
 <body>
@@ -140,6 +142,7 @@
       </section>
       <section class="settings-card"><div class="settings-card-head"><div><h2>Cloud transcription</h2><p>Transcription is optional and requires a provider key.</p></div></div><label class="ai-consent settings-consent"><input id="cloudAudioEnabled" type="checkbox"> Default to cloud transcription for new meetings</label><p class="settings-help">This is only a default for meetings created later. Each meeting has its own permission in Recap. If enabled there, a finished recording may be sent to the selected transcription provider automatically; otherwise audio stays on this device. The transcription API key above can be left blank when it uses the same provider key.</p></section>
       </div><div id="settings-device" class="settings-group"><div class="settings-group-heading"><span>02</span><div><h2>Device & sync</h2><p>Install, keep in sync and get reminders.</p></div></div>
+      <section class="settings-card appearance-card"><div class="settings-card-head"><div><h2>Appearance</h2><p>Pick a look for this device. Your notes and sync are not affected.</p></div></div><div id="themePicker" class="theme-picker" role="group" aria-label="Theme"></div></section>
       <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Move projects, meetings, tasks, and field notes between PC and Android.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
         <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
         <p class="settings-help">Set this up once on each browser. In Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p>
@@ -162,7 +165,9 @@
   <script src="zminutes-repository.js?v=84"></script>
   <script src="zminutes-app.js?v=84"></script>
   <script src="zminutes-feedback.js?v=84"></script>
+  <script src="zminutes-icons-retro.js?v=84"></script>
   <script src="zminutes-views.js?v=84"></script>
+  <script src="zminutes-theme.js?v=84"></script>
   <script src="zminutes-editor.bundle.js?v=84"></script>
   <script src="zminutes-format-toolbar.js?v=84"></script>
   <script src="zminutes-rich-notes.js?v=84"></script>

@@ -48,7 +48,7 @@ body {
 .zm-fold-btn:hover {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
-  border-color: #cbd5e1;
+  border-color: var(--t-border, #cbd5e1);
 }
 
 .zm-fold-btn svg {
@@ -73,8 +73,8 @@ body {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--zm-border);
-  background: rgba(15, 23, 42, 0.88);
-  color: #ffffff;
+  background: var(--t-overlay, rgba(15, 23, 42, 0.88));
+  color: var(--t-on-accent, #ffffff);
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
@@ -191,8 +191,8 @@ body {
   height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--t-warning-soft, #fef3c7);
+  color: var(--t-warning, #92400e);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -202,7 +202,7 @@ body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: var(--t-warning, #f59e0b);
 }
 
 .topbar #newMeetingBtn {
@@ -260,7 +260,7 @@ body {
 
 #appHomeView .kpi-card:hover,
 #appHomeView .stat-card:hover {
-  border-color: #cbd5e1;
+  border-color: var(--t-border, #cbd5e1);
   box-shadow: var(--zm-shadow-sm);
   transform: translateY(-1px);
 }
@@ -297,7 +297,7 @@ body {
 #homeView #searchInput:focus {
   outline: none;
   border-color: var(--zm-accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
 #homeView .meeting-list {
@@ -402,8 +402,8 @@ body {
 }
 
 #homeView .meeting-card .delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--t-danger-soft, #fee2e2);
+  color: var(--t-danger, #dc2626);
 }
 
 /* --------------------------------------------------------------------------
@@ -458,7 +458,7 @@ body {
   outline: none;
   background: var(--zm-surface);
   border-color: var(--zm-accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
 #editorView .meta-row {
@@ -546,7 +546,7 @@ body {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.06);
+  background: var(--t-hover, rgba(15, 23, 42, 0.06));
   color: inherit;
 }
 
@@ -594,7 +594,7 @@ body {
   border-top: 0 !important;
   border-bottom: 1px solid var(--zm-border) !important;
   border-radius: 10px 10px 0 0 !important;
-  background: rgba(248, 250, 252, 0.96) !important;
+  background: var(--t-surface-alt, rgba(248, 250, 252, 0.96)) !important;
   backdrop-filter: blur(8px);
 }
 
@@ -708,7 +708,7 @@ body {
 :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button.is-active {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
-  border-color: #c7d2fe;
+  border-color: var(--t-border, #c7d2fe);
 }
 
 :is(#_, html) :is(#__, body) .note-toolbar svg,
@@ -760,7 +760,7 @@ body {
 
 :is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:hover,
 :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:hover {
-  border-color: #cbd5e1 !important;
+  border-color: var(--t-border, #cbd5e1) !important;
   background: var(--zm-surface-hover) !important;
 }
 
@@ -828,7 +828,7 @@ body {
   width: 13px;
   height: 3px;
   border-radius: 1px;
-  background: #dc2626;
+  background: var(--t-danger, #dc2626);
 }
 
 .note-toolbar .zm-word-hl-bar,
@@ -837,8 +837,8 @@ body {
   width: 13px;
   height: 3px;
   border-radius: 1px;
-  background: #fef08a;
-  border: 1px solid #eab308;
+  background: var(--t-warning, #fef08a);
+  border: 1px solid var(--t-warning, #eab308);
 }
 
 /* Table Button ("Grid ▾") — Forced Single Horizontal Row */
@@ -927,7 +927,7 @@ body {
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  border: 1px solid rgba(15, 23, 42, 0.16);
+  border: 1px solid var(--t-accent, rgba(15, 23, 42, 0.16));
   cursor: pointer;
   padding: 0;
   transition: transform 0.1s ease;
@@ -967,7 +967,7 @@ body {
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--t-border, #cbd5e1);
   background: var(--zm-surface);
   cursor: pointer;
   padding: 0;
@@ -1008,8 +1008,8 @@ body {
   gap: 4px;
   padding: 4px 6px;
   border-radius: 8px;
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--t-surface-inverse, #0f172a);
+  color: var(--t-on-accent, #ffffff);
   box-shadow: var(--zm-shadow-md);
   font-size: 11.5px;
 }
@@ -1023,8 +1023,8 @@ body {
   padding: 0 8px;
   border: 0;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: var(--t-hover, rgba(255, 255, 255, 0.1));
+  color: var(--t-on-accent, #ffffff);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1035,7 +1035,7 @@ body {
 }
 
 #zmTableMiniBar button.danger:hover {
-  background: #dc2626;
+  background: var(--t-danger, #dc2626);
 }
 
 /* Word-grade Rich Document Styles inside BOTH Meeting Notes & Personal Notes */
@@ -1083,8 +1083,8 @@ body {
   margin: 8px 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #0f172a;
-  color: #f8fafc;
+  background: var(--t-surface-inverse, #0f172a);
+  color: var(--t-on-accent, #f8fafc);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
   overflow-x: auto;
@@ -1109,7 +1109,7 @@ body {
 [contenteditable="true"] td,
 #summaryOutput th,
 #summaryOutput td {
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--t-border, #cbd5e1);
   padding: 7px 10px;
   text-align: left;
   vertical-align: top;
@@ -1271,7 +1271,7 @@ body {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.1));
 }
 
 #agendaPanel ul,
@@ -1389,7 +1389,7 @@ body {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
 :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card) {
@@ -1410,7 +1410,7 @@ body {
 
 :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card).active {
   background: var(--zm-accent-soft);
-  border-color: #c7d2fe;
+  border-color: var(--t-border, #c7d2fe);
 }
 
 :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn {
@@ -1424,8 +1424,8 @@ body {
 }
 
 :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--t-danger-soft, #fee2e2);
+  color: var(--t-danger, #dc2626);
 }
 
 /* Right Note Title, Metadata & Editor Wrapper */
@@ -1448,7 +1448,7 @@ body {
   outline: none;
   background: var(--zm-surface);
   border-color: var(--zm-accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
 :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .meta-row :is(select, input) {
@@ -1483,7 +1483,7 @@ body {
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: #fafbfc;
+  background: var(--t-surface-alt, #fafbfc);
   border-bottom: 1px solid var(--zm-border);
 }
 
@@ -1556,13 +1556,13 @@ body {
 
 #zmCalendarWidget .zm-cal-tool-btn:hover {
   background: var(--zm-surface-subtle);
-  border-color: #cbd5e1;
+  border-color: var(--t-border, #cbd5e1);
 }
 
 #zmCalendarWidget .zm-cal-tool-btn.is-alert-on {
-  color: #15803d;
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  color: var(--t-success, #15803d);
+  background: var(--t-success-soft, #f0fdf4);
+  border-color: var(--t-success-soft, #bbf7d0);
 }
 
 #zmCalendarWidget .zm-cal-clear-btn {
@@ -1573,7 +1573,7 @@ body {
 }
 
 #zmCalendarWidget .zm-cal-clear-btn:hover {
-  color: #dc2626;
+  color: var(--t-danger, #dc2626);
 }
 
 #zmCalendarWidget .zm-cal-list {
@@ -1601,7 +1601,7 @@ body {
 }
 
 #zmCalendarWidget .zm-cal-row.is-urgent {
-  background: #fafaff;
+  background: var(--t-accent-soft, #fafaff);
 }
 
 #zmCalendarWidget .zm-cal-row-left {
@@ -1669,7 +1669,7 @@ body {
 }
 
 #zmCalendarWidget .zm-cal-join-btn:hover {
-  background: #e0e7ff;
+  background: var(--t-accent-soft, #e0e7ff);
 }
 
 #zmCalendarWidget .zm-cal-start {
@@ -1701,13 +1701,13 @@ body {
 }
 
 #zmCalendarWidget .zm-cal-remove:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--t-danger-soft, #fee2e2);
+  color: var(--t-danger, #dc2626);
 }
 
 #zmCalendarWidget .zm-cal-more-bar {
   padding: 8px 16px;
-  background: #fafbfc;
+  background: var(--t-surface-alt, #fafbfc);
   border-top: 1px solid var(--zm-border-subtle);
   text-align: center;
 }
@@ -1747,26 +1747,26 @@ body {
 }
 
 .zm-cal-badge.live {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--t-success-soft, #dcfce7);
+  color: var(--t-success, #15803d);
 }
 
 .zm-live-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #16a34a;
+  background: var(--t-success, #16a34a);
   display: inline-block;
 }
 
 .zm-cal-badge.soon {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--t-danger-soft, #fee2e2);
+  color: var(--t-danger, #b91c1c);
 }
 
 .zm-cal-badge.upcoming {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--t-warning-soft, #fef3c7);
+  color: var(--t-warning, #b45309);
 }
 
 .zm-cal-badge.past {
@@ -1848,9 +1848,9 @@ body {
   max-width: 420px;
   padding: 14px 16px;
   border-radius: 14px;
-  background: #0f172a;
-  color: #ffffff;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+  background: var(--t-surface-inverse, #0f172a);
+  color: var(--t-on-accent, #ffffff);
+  box-shadow: 0 14px 34px var(--t-shadow, rgba(15, 23, 42, 0.28));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1868,7 +1868,7 @@ body {
 
 .zm-rem-text span {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--t-text-muted, #94a3b8);
 }
 
 .zm-rem-actions {
@@ -1908,13 +1908,13 @@ body {
   height: 24px;
   padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  background: #0f172a;
-  color: #ffffff;
+  border: 1px solid var(--t-border, #cbd5e1);
+  background: var(--t-surface-inverse, #0f172a);
+  color: var(--t-on-accent, #ffffff);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 22px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 4px 12px var(--t-shadow, rgba(15, 23, 42, 0.18));
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1927,7 +1927,7 @@ body {
 }
 
 #zmQuickCopyLinkBtn:hover {
-  background: #312e81;
+  background: var(--t-accent, #312e81);
   border-color: var(--zm-accent);
 }
 
@@ -1991,7 +1991,7 @@ body {
 :is(#_, html) #settingsView :is(input, select, textarea):focus {
   outline: none;
   border-color: var(--zm-accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
 :is(#_, html) #tasksView :is(button.primary, button.secondary),
@@ -2112,8 +2112,8 @@ body {
 }
 
 :is(#_, html) #tasksView .delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--t-danger-soft, #fee2e2);
+  color: var(--t-danger, #dc2626);
 }
 
 /* --- 7B. Projects View (#projectsView) --- */
@@ -2149,7 +2149,7 @@ body {
 }
 
 :is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li):hover {
-  border-color: #cbd5e1;
+  border-color: var(--t-border, #cbd5e1);
   box-shadow: var(--zm-shadow-sm);
   transform: translateY(-1px);
 }
@@ -2193,7 +2193,7 @@ body {
   font-size: 14px;
   font-weight: 700;
   color: var(--zm-text);
-  background: #fafbfc;
+  background: var(--t-surface-alt, #fafbfc);
   cursor: pointer;
   display: flex;
   align-items: center;
