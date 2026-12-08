@@ -1,4 +1,5 @@
 const CACHE = "zminutes-v84";
+const LLM_CACHE = "zminutes-llm";
 const FILES = [
   "./index.html",
   "./manifest.webmanifest?v=84",
@@ -25,6 +26,7 @@ const FILES = [
   "./zminutes-rich-notes.js?v=84",
   "./zminutes-capture.js?v=84",
   "./zminutes-audio.js?v=84",
+  "./zminutes-local-ai.js?v=84",
   "./zminutes-intelligence.js?v=84",
   "./zminutes-live.js?v=84",
   "./zminutes-exports.js?v=84",
@@ -64,6 +66,24 @@ self.addEventListener("fetch", (e) => {
   // Google sign-in / Drive / Calendar, AI providers and model downloads are
   // never cached here.
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  // The offline-AI engine (~6 MB) is cached only once someone downloads a
+  // model, in its own cache that survives app updates (named by WebLLM
+  // version, not build number). Model weights are cached by WebLLM itself.
+  if (url.pathname.endsWith("/zminutes-llm-worker.bundle.js")) {
+    e.respondWith(
+      caches.open(LLM_CACHE).then((c) =>
+        c.match(e.request).then(
+          (cached) =>
+            cached ||
+            fetch(e.request).then((response) => {
+              if (response.ok) c.put(e.request, response.clone());
+              return response;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   const navigate = e.request.mode === "navigate";
   if (local) {

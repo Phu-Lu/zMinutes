@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#7360f2" />
   <meta name="description" content="A private, local-first meeting notebook." />
+  <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
   <script>try{var t=localStorage.getItem('zminutes-theme');if(t==='retro95'||t==='terminal')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest?v=84" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
@@ -131,7 +132,7 @@
       <div id="stakeholdersPanel" class="panel hidden"><div class="panel-intro"><h2>Stakeholders</h2><p>Track who joined this meeting and their role.</p></div><form id="stakeholderForm" class="add-row"><input id="stakeholderName" required placeholder="Name" autocomplete="off"><input id="stakeholderRole" placeholder="Role / organization" autocomplete="off"><button class="primary" type="submit">Add person</button></form><div id="stakeholderList" class="stakeholder-list"></div></div>
       <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini or OpenAI)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
     </section>
-    <p id="recapKind" class="settings-help"></p>
+    <p id="recapKind" class="settings-help"></p><button id="redoOnlineBtn" class="text-button" type="button" hidden>Redo online</button>
     <section id="placeholderView" class="view hidden"></section>
     <section id="settingsView" class="view hidden">
       <div class="settings-heading"><p class="eyebrow">APP PREFERENCES</p><h1>Settings</h1><p>Everything here applies to this browser on this device.</p></div>
@@ -148,7 +149,15 @@
         <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 84</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
       </div>
       <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>Meeting recaps</h2><p>Which AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
+        <section id="aiModeCard" class="settings-card ai-mode-card"><div class="settings-card-head"><div><h2>Online or offline</h2><p>Where recaps, translations and suggestions are written.</p></div><span id="localAiStatus" class="settings-status">Not downloaded</span></div>
+          <div class="ai-mode-options" role="radiogroup" aria-label="AI mode"><label class="ai-mode"><input type="radio" name="aiMode" value="online" checked><span><strong>Online</strong><small>Use the provider below.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="auto"><span><strong>Auto</strong><small>Online when it works; the offline model when there is no connection or the online call fails.</small></span></label><label class="ai-mode"><input type="radio" name="aiMode" value="offline"><span><strong>Offline</strong><small>Always the model on this device. Nothing leaves it.</small></span></label></div>
+          <div class="settings-grid"><label>Offline model<select id="localModel"></select></label></div>
+          <p id="localModelInfo" class="settings-help"></p>
+          <div class="settings-actions local-model-actions"><button id="downloadModelBtn" class="secondary" type="button">Download model</button><button id="cancelModelBtn" class="secondary" type="button" hidden>Cancel</button><button id="deleteModelBtn" class="secondary" type="button" hidden>Delete model</button><progress id="localModelProgress" max="1" value="0" hidden></progress></div>
+          <p id="localModelStatus" class="settings-help" role="status" aria-live="polite"></p>
+          <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Live transcription still needs an online provider.</p></details>
+        </section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>Online provider</h2><p>Which online AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
           <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
             <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
           </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
@@ -196,6 +205,7 @@
   <script src="zminutes-rich-notes.js?v=84"></script>
   <script src="zminutes-capture.js?v=84"></script>
   <script src="zminutes-audio.js?v=84"></script>
+  <script src="zminutes-local-ai.js?v=84"></script>
   <script src="zminutes-intelligence.js?v=84"></script>
   <script src="zminutes-live.js?v=84"></script>
   <script src="zminutes-exports.js?v=84"></script>

@@ -334,14 +334,21 @@
       : "<p>No recap yet. Generate one when the meeting ends.</p>";
     $("summaryOutput").classList.toggle("empty", !m.summary);
     $("generateSummaryBtn").textContent = m.summary ? "✦ Regenerate recap" : "✦ Generate recap";
+    const localRecap = m.summaryEngine?.startsWith("local:");
     $("recapKind").textContent =
       m.summaryType === "quick"
         ? "Offline draft · not an AI model"
-        : m.summaryType === "ai"
-          ? "AI recap"
-          : m.summary
-            ? "Saved recap"
-            : "";
+        : localRecap
+          ? "Offline AI · " + (window.ZMLocalAI?.label(m.summaryEngine.slice(6)) || "on-device model")
+          : m.summaryType === "ai"
+            ? "AI recap"
+            : m.summary
+              ? "Saved recap"
+              : "";
+    // A recap written by the on-device model can be redone online later.
+    const aiCfg = A.safeRead("zminutes-ai-settings-v1") || {};
+    $("redoOnlineBtn").hidden = !localRecap || !navigator.onLine || aiCfg.aiMode === "offline" ||
+      !["gemini", "openai", "ollama"].includes(aiCfg.provider);
     $("meetingCloudAudioEnabled").checked = m.cloudAudioAllowed;
     $("liveCloudHelpBtn").hidden = m.cloudAudioAllowed;
     $("liveCloudHint").textContent = m.cloudAudioAllowed

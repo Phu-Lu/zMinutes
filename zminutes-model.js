@@ -114,6 +114,7 @@
         })),
         summary: text(raw.summary),
         summaryType: text(raw.summaryType) || (raw.summary ? "existing" : ""),
+        summaryEngine: text(raw.summaryEngine),
         summaryPrompt: text(raw.summaryPrompt),
         solutions: text(raw.solutions),
         solutionPrompt: text(raw.solutionPrompt),

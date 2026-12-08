@@ -2,7 +2,8 @@
   const A = ZM,
     $ = A.$,
     S = ZMinutesStore,
-    KEY = "zminutes-ai-settings-v1";
+    KEY = "zminutes-ai-settings-v1",
+    L = window.ZMLocalAI;
   let cfg = A.safeRead(KEY),
     job = null;
   // Progress belongs to the workspace, not the provider configuration card.
@@ -21,8 +22,11 @@
     provider: "quick",
     keys: {},
     transcriptionProvider: "gemini",
+    aiMode: "online",
+    localModel: L.DEFAULT,
     ...cfg,
   };
+  if (!["online", "offline", "auto"].includes(cfg.aiMode)) cfg.aiMode = "online";
   if (!defaults.hasOwnProperty(cfg.provider)) cfg.provider = "quick";
   if (!cfg.keys || typeof cfg.keys !== "object") cfg.keys = {};
   if (cfg.key && !cfg.keys[cfg.provider]) cfg.keys[cfg.provider] = cfg.key;
@@ -36,7 +40,10 @@
     $("transcriptionModel").value = cfg.transcriptionModel || "";
     $("transcriptionApiKey").value = cfg.transcriptionKey || "";
     $("cloudAudioEnabled").checked = !!cfg.cloudAudio;
+    for (const radio of document.querySelectorAll('input[name="aiMode"]')) radio.checked = radio.value === cfg.aiMode;
+    $("localModel").value = L.model(cfg.localModel).key;
     fields();
+    localStatus();
   }
   function fields() {
     const p = $("aiProvider").value;
@@ -77,7 +84,112 @@
       transcriptionModel: $("transcriptionModel").value.trim(),
       transcriptionKey: $("transcriptionApiKey").value.trim(),
       cloudAudio: $("cloudAudioEnabled").checked,
+      aiMode: document.querySelector('input[name="aiMode"]:checked')?.value || "online",
+      localModel: $("localModel").value || L.DEFAULT,
     };
+  }
+  // ---- Offline model (Settings → AI → Online or offline)
+  $("localModel").innerHTML = L.MODELS.map((m) =>
+    `<option value="${m.key}">${A.esc(m.label)} · up to ${m.gb} GB</option>`).join("");
+  let localJob = null;
+  async function localStatus() {
+    const key = $("localModel").value || L.DEFAULT,
+      info = L.downloaded(key),
+      gpu = await L.probe();
+    $("localModelInfo").textContent = L.model(key).note;
+    $("aiModeCard").dataset.gpu = gpu.ok ? "ok" : "none";
+    for (const radio of document.querySelectorAll('input[name="aiMode"]'))
+      if (radio.value !== "online") radio.disabled = !gpu.ok;
+    $("downloadModelBtn").disabled = !gpu.ok || !!localJob;
+    $("downloadModelBtn").hidden = !!info;
+    $("deleteModelBtn").hidden = !info || !!localJob;
+    $("cancelModelBtn").hidden = !localJob;
+    const any = Object.keys(L.readState().downloaded).length;
+    $("localAiStatus").textContent = !gpu.ok ? "Not supported" : info ? "Ready offline" : any ? "Other model downloaded" : "Not downloaded";
+    if (!localJob)
+      $("localModelStatus").textContent = !gpu.ok
+        ? gpu.reason
+        : info
+          ? `Downloaded ${new Date(info.at).toLocaleDateString()}. Works without internet.`
+          : "Download once on this device. Wi-Fi recommended.";
+  }
+  $("localModel").onchange = () => {
+    localStatus();
+    A.feedback.show("ai-settings", "Unsaved settings", { target: "aiSaveStatus", busy: true });
+  };
+  document.addEventListener("zminutes:localai", () => localStatus());
+  $("downloadModelBtn").onclick = () => A.run(async () => {
+    const key = $("localModel").value;
+    let message = "";
+    localJob = new AbortController();
+    $("localModelProgress").hidden = false;
+    $("localModelProgress").value = 0;
+    localStatus();
+    try {
+      await L.download(key, {
+        signal: localJob.signal,
+        onProgress: (p) => {
+          if (p.progress != null) $("localModelProgress").value = p.progress;
+          $("localModelStatus").textContent = p.text ? p.text.replace(/\[[^\]]*\]\s*/, "") : "Downloading…";
+        },
+      });
+      localJob = null;
+      // Saving the chosen model makes it the one recaps use.
+      cfg.localModel = key;
+      const saved = { ...A.safeRead(KEY), localModel: key };
+      localStorage.setItem(KEY, JSON.stringify(saved));
+      message = L.model(key).label + " is ready. Choose Auto or Offline above, then save.";
+    } catch (error) {
+      const canceled = error.name === "AbortError";
+      localJob = null;
+      message = canceled ? "Download canceled. Downloaded parts are kept and reused next time." : "Download failed: " + error.message;
+      if (!canceled) throw error;
+    } finally {
+      localJob = null;
+      $("localModelProgress").hidden = true;
+      await localStatus();
+      if (message) $("localModelStatus").textContent = message;
+    }
+  });
+  $("cancelModelBtn").onclick = () => localJob?.abort();
+  $("deleteModelBtn").onclick = () => A.run(async () => {
+    const key = $("localModel").value;
+    if (!confirm(`Delete ${L.label(key)} from this device? You can download it again later.`)) return;
+    await L.remove(key);
+    $("localModelStatus").textContent = "Deleted from this device.";
+  });
+  // Which engine serves this job: "local" replaces the provider when the user
+  // chose Offline, or chose Auto and the device has no connection.
+  function effective(c, { forceOnline = false } = {}) {
+    if (forceOnline) return { ...c, aiMode: "online" };
+    if (c.aiMode === "offline" || (c.aiMode === "auto" && !navigator.onLine && L.ready(c.localModel)))
+      return { ...c, provider: "local", _engine: "local" };
+    return c;
+  }
+  function localText(prompt, c, signal, task) {
+    c._engine = "local";
+    return L.generate(prompt, {
+      model: c.localModel,
+      signal,
+      task,
+      onStatus: (message, progress) => {
+        $("aiStatus").textContent = message;
+        if (progress != null) { $("aiJobProgress").max = 1; $("aiJobProgress").value = progress; }
+      },
+    });
+  }
+  // Auto mode: try the online provider; if it fails for any reason other than
+  // the user canceling, use the downloaded model instead.
+  async function withFallback(c, signal, online, task, prompt) {
+    if (c.aiMode !== "auto" || !L.ready(c.localModel)) return online();
+    try {
+      return await online();
+    } catch (error) {
+      if (signal.aborted) throw error;
+      $("aiStatus").textContent = "Online AI failed (" + error.message + "). Using the offline model…";
+      c._fallback = error.message;
+      return localText(prompt, c, signal, task);
+    }
   }
   function save() {
     const next = read();
@@ -180,7 +292,7 @@
       signal.removeEventListener("abort", abort);
     }
   }
-  async function text(m, c, signal, override) {
+  async function text(m, c, signal, override, task = "summary") {
     const sources = noteSources(m);
     const otherNotes = m.noteDoc
       ? ZMinutesModel.noteText({ type: "doc", content: m.noteDoc.content.filter((block) => block.type !== "sourceBlock") })
@@ -201,8 +313,12 @@
           people: m.stakeholders,
           tasks: A.data.tasks.filter((t) => t.meetingId === m.id),
         });
-    const key = c.keys?.[c.provider];
+    if (c.provider === "local") return localText(prompt, c, signal, task);
     if (c.provider === "quick") return quick(m);
+    return withFallback(c, signal, () => onlineText(prompt, c, signal), task, prompt);
+  }
+  async function onlineText(prompt, c, signal) {
+    const key = c.keys?.[c.provider];
     if (c.provider === "ollama") {
       const d = await request(
         c.url.replace(/\/$/, "") + "/api/chat",
@@ -291,7 +407,7 @@
     }
     throw new Error("AI did not summarize the added transcript in enough detail. The previous recap was kept; try again or adjust the model/prompt.");
   }
-  async function run(id, work) {
+  async function run(id, work, options = {}) {
     if (job) {
       $("aiJobPanel").hidden = false;
       $("aiJobPanel").scrollIntoView({ block: "nearest" });
@@ -318,7 +434,9 @@
       const m = structuredClone(A.data.meetings.find((m) => m.id === id));
       if (!m) throw new Error("Meeting not found");
       $("aiStatus").textContent = "Working: " + m.title;
-      await work(m, structuredClone(read()), job.signal);
+      const c = effective(structuredClone(read()), options);
+      if (c.provider === "local") $("aiStatus").textContent = "Offline model · " + L.label(c.localModel) + ": " + m.title;
+      await work(m, c, job.signal);
       A.feedback.show("ai-job", "Completed: " + m.title, { target: "aiStatus", container: "aiJobPanel" });
       $("aiJobPanel").dataset.state = "complete";
       $("aiTranscriptPreview").hidden = true;
@@ -346,7 +464,7 @@
     box.dataset.state = state;
     box.hidden = false;
   }
-  async function recap(id, requireTranscript = false) {
+  async function recap(id, requireTranscript = false, options = {}) {
     A.notice("");
     recapStatus(id, "Generating recap…", "working");
     try {
@@ -388,8 +506,10 @@
         await A.updateMeeting(id, {
           summary,
           summaryType: c.provider === "quick" ? "quick" : "ai",
+          summaryEngine: c._engine === "local" ? "local:" + L.model(c.localModel).key : c.provider,
         });
-      });
+        if (c._fallback) A.notice("Online AI failed (" + c._fallback + "). This recap was written by the offline model; use Redo online later.");
+      }, options);
       recapStatus(id, "Recap saved.", "success");
     } catch (e) {
       recapStatus(
@@ -408,12 +528,13 @@
         throw new Error(
           "Select Gemini, OpenAI, or Ollama in Settings for suggested solutions.",
         );
+      if (c.provider === "local") m.solutionGrounding = false;
       if (m.solutionGrounding && c.provider === "ollama")
         throw new Error(
           "Offline Ollama has no built-in web search. Turn off web sources to use project data only.",
         );
       const key = c.keys?.[c.provider];
-      if ((c.provider === "gemini" || c.provider === "openai") && !key)
+      if ((c.provider === "gemini" || c.provider === "openai") && !key && !(c.aiMode === "auto" && L.ready(c.localModel)))
         throw new Error("Enter your selected provider API key in Settings.");
       const project = A.data.projects.find((p) => p.id === m.projectId);
       const related = A.data.meetings
@@ -457,6 +578,33 @@
           "Find actionable solutions to the issues in this meeting.") +
         "\nInternal project context:\n" +
         JSON.stringify(context).slice(0, 36000);
+      let result,
+        sources = [];
+      if (c.provider === "gemini" || c.provider === "openai") {
+        // Auto mode: if the online call fails, answer from project data offline.
+        try {
+          ({ result, sources } = await onlineSolutions(m, c, key, prompt, signal));
+        } catch (error) {
+          if (signal.aborted || c.aiMode !== "auto" || !L.ready(c.localModel)) throw error;
+          $("aiStatus").textContent = "Online AI failed (" + error.message + "). Using the offline model…";
+          result = await localText(prompt, c, signal, "summary");
+          sources = [];
+        }
+      } else {
+        result = await text(m, c, signal, prompt);
+      }
+      if (signal.aborted) throw new DOMException("Canceled", "AbortError");
+      if (!result?.trim())
+        throw new Error("The provider returned no solutions.");
+      await A.updateMeeting(id, {
+        solutions: A.formatAiText(result),
+        solutionSources: sources,
+      });
+      if (A.meetingId === id) A.renderEditor(false);
+    });
+  }
+  async function onlineSolutions(m, c, key, prompt, signal) {
+      if (!key) throw new Error("No API key for " + c.provider);
       let result,
         sources = [];
       if (c.provider === "gemini") {
@@ -573,18 +721,8 @@
           throw new Error(
             "OpenAI did not run web search. Existing solutions were kept.",
           );
-      } else {
-        result = await text(m, c, signal, prompt);
       }
-      if (signal.aborted) throw new DOMException("Canceled", "AbortError");
-      if (!result?.trim())
-        throw new Error("The provider returned no solutions.");
-      await A.updateMeeting(id, {
-        solutions: A.formatAiText(result),
-        solutionSources: sources,
-      });
-      if (A.meetingId === id) A.renderEditor(false);
-    });
+      return { result, sources };
   }
   function transcriptAction(message, error = false) {
     A.feedback.show("transcript", message, { target: "transcriptActionStatus", error, busy: /^Translating (transcript|part)/.test(message) });
@@ -704,12 +842,13 @@
       await run(id, async (m, c, signal) => {
         if (c.provider === "quick")
           throw new Error("Choose Gemini, OpenAI, or local Ollama in Settings to translate.");
-        const chunks = translationChunks(source), translated = [], detected = new Set();
+        // The offline model has a small context window: translate in smaller parts.
+        const chunks = translationChunks(source, c.provider === "local" || (c.aiMode === "auto" && L.ready(c.localModel)) ? 2400 : 8000), translated = [], detected = new Set();
         for (let i = 0; i < chunks.length; i++) {
           if (signal.aborted) throw new DOMException("Canceled", "AbortError");
           transcriptAction(`Translating part ${i + 1} of ${chunks.length}…`);
           const prompt = `Translate the following meeting transcript into ${language}. Detect the source language automatically. Preserve speaker labels, order, names, numbers, and decisions. Do not summarize, add commentary, or invent details. Start with exactly one metadata line: SOURCE_LANGUAGES: followed by the detected language names in English, comma-separated. If uncertain, use Unknown. Identify the spoken content, ignoring generated labels such as Recording 1. After that first line, return only plain translated text. This is part ${i + 1} of ${chunks.length}.\n\nTranscript:\n${chunks[i]}`;
-          const raw = (await text(m, c, signal, prompt)).trim();
+          const raw = (await text(m, c, signal, prompt, "translate")).trim();
           const header = raw.match(/^SOURCE_LANGUAGES:[ \t]*([^\r\n]{0,160})(?:\r?\n|$)/i);
           const part = header ? raw.slice(header[0].length).trim() : raw;
           if (header) for (const name of header[1].split(",").map((name) => name.trim())) {
@@ -870,6 +1009,7 @@
   }
   $("generateSummaryBtn").onclick = () => A.run(() => recap(A.meetingId));
   $("generateSolutionsBtn").onclick = () => A.run(() => solutions(A.meetingId));
+  $("redoOnlineBtn").onclick = () => A.run(() => recap(A.meetingId, false, { forceOnline: true }));
   $("transcriptRecapBtn").onclick = () =>
     A.run(async () => {
       const id = A.meetingId;
@@ -883,12 +1023,12 @@
   // Live translation of one finished Live draft chunk; independent of the AI job panel so it never blocks it.
   async function translateLive(meetingId, snippet, signal) {
     const language = requireTranslationLanguage();
-    const c = structuredClone(read());
-    if (c.provider === "quick") throw new Error("choose Gemini, OpenAI, or local Ollama in Settings");
+    const c = effective(structuredClone(read()));
+    if (c.provider === "quick") throw new Error("choose Gemini, OpenAI, Ollama or the offline model in Settings");
     const m = A.data.meetings.find((item) => item.id === meetingId);
     if (!m) throw new Error("Meeting not found");
     const prompt = `Translate the following meeting speech into ${language}. Detect the source language automatically. Return ONLY the translation text, with no commentary, labels, or quotation marks. Keep names, numbers, and technical terms accurate. If the text is already in ${language}, return it unchanged.\n\n${snippet}`;
-    const out = (await text(m, c, signal, prompt)).trim();
+    const out = (await text(m, c, signal, prompt, "translate")).trim();
     if (!out) throw new Error("empty translation");
     return out;
   }
@@ -898,5 +1038,5 @@
     A.translation = { meetingId, source: transcriptText(), language: translationLanguage(), text: parts.join("\n\n"), detectedLanguages: [] };
     A.showTranslation();
   }
-  A.ai = { recap, solutions, transcribe, quick, pcmSegment, transcriptionConfig, transcribePart, translateLive, setLiveTranslation };
+  A.ai = { recap, redoOnline: (id) => recap(id, false, { forceOnline: true }), effective, solutions, transcribe, quick, pcmSegment, transcriptionConfig, transcribePart, translateLive, setLiveTranslation };
 })();

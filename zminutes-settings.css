@@ -77,3 +77,14 @@
   #settingsView .settings-tab { padding-inline: 12px; }
   #settingsView .drive-sync-actions > button { flex: 1 1 100%; }
 }
+
+/* AI mode: Online / Auto / Offline */
+:is(#_, html) #settingsView .ai-mode-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+:is(#_, html) #settingsView .ai-mode { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); background: var(--t-surface, #fff); cursor: pointer; }
+:is(#_, html) #settingsView .ai-mode:has(input:checked) { border-color: var(--t-accent, #7360f2); box-shadow: 0 0 0 1px var(--t-accent, #7360f2) inset; }
+:is(#_, html) #settingsView .ai-mode:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+:is(#_, html) #settingsView .ai-mode input { margin-top: 3px; flex: none; width: auto; }
+:is(#_, html) #settingsView .ai-mode span { display: grid; gap: 2px; }
+:is(#_, html) #settingsView .ai-mode small { color: var(--t-text-muted, #5f6470); font-weight: 400; line-height: 1.35; }
+:is(#_, html) #settingsView .local-model-actions progress { flex: 1 1 160px; min-width: 120px; height: 10px; }
+@media (max-width: 640px) { :is(#_, html) #settingsView .ai-mode-options { grid-template-columns: 1fr; } }
