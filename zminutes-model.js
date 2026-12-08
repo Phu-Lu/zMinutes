@@ -36,6 +36,14 @@
       if (node.type === "text") return node.text || "";
       if (node.type === "hardBreak") return "\n";
       if (node.type === "meetingImage") return "[Photo]";
+      if (node.type === "horizontalRule") return "———";
+      if (node.type === "table") return (node.content || []).map(walk).join("\n");
+      if (node.type === "tableRow") return "| " + (node.content || []).map(walk).join(" | ") + " |";
+      if (node.type === "tableCell" || node.type === "tableHeader")
+        return (node.content || []).map(walk).join(" ").replace(/\n/g, " ");
+      if (node.type === "taskList")
+        return (node.content || []).map((child) => (child.attrs?.checked ? "[x] " : "[ ] ") + walk(child)).join("\n");
+      if (node.type === "taskItem") return (node.content || []).map(walk).join("\n");
       const body = (node.content || []).map(walk).join(["doc", "sourceBlock", "listItem", "blockquote"].includes(node.type) ? "\n" : "");
       if (node.type === "noteCallout") {
         const marker = { decision: "◇ DECISION: ", task: "✓ ACTION ITEM: ", important: "! IMPORTANT: " }[node.attrs?.kind] || "";
@@ -299,6 +307,124 @@
     }
     return result;
   }
+  /* ---- Automatic, deterministic conflict resolution ----
+     Every device that sees the same concurrent heads computes the same merged
+     value, so independent merge changes never create a new conflict. */
+  const ID_ARRAYS = new Set(["agenda", "stakeholders", "photos", "recordings", "transcriptSegments"]);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function ancestry(byId, id) {
+    const seen = new Set(), queue = [id];
+    while (queue.length) {
+      const next = queue.pop();
+      if (seen.has(next)) continue;
+      seen.add(next);
+      for (const p of byId.get(next)?.parents || []) queue.push(p);
+    }
+    return seen;
+  }
+  // Latest op that is an ancestor of every head; undefined if histories never met.
+  function commonBase(byId, heads) {
+    const sets = heads.map((h) => ancestry(byId, h));
+    const common = [...sets[0]].filter((id) => byId.has(id) && sets.every((s) => s.has(id)));
+    if (!common.length) return undefined;
+    const latest = common.filter((id) => !common.some((other) => other !== id && ancestry(byId, other).has(id)));
+    latest.sort();
+    return byId.get(latest[0]);
+  }
+  function mergeField(base, older, newer, lost, field) {
+    if (same(older, newer)) return newer;
+    if (base !== undefined && same(older, base)) return newer;
+    if (base !== undefined && same(newer, base)) return older;
+    if (lost && field) lost.push(field);
+    return newer;
+  }
+  function mergeItems(base, older, newer) {
+    const idOf = (item, i) => (item && typeof item === "object" && item.id ? item.id : "#" + i);
+    const b = new Map((base || []).map((x, i) => [idOf(x, i), x]));
+    const o = new Map((older || []).map((x, i) => [idOf(x, i), x]));
+    const n = new Map((newer || []).map((x, i) => [idOf(x, i), x]));
+    const keep = (id) => {
+      const inO = o.has(id), inN = n.has(id), inB = b.has(id);
+      if (inO && inN) return true;
+      if (inN) return !(inB && same(b.get(id), n.get(id))); // removed by older side
+      if (inO) return !(inB && same(b.get(id), o.get(id))); // removed by newer side
+      return false;
+    };
+    const order = [...n.keys()];
+    let anchor = -1;
+    for (const id of o.keys()) {
+      const at = order.indexOf(id);
+      if (at >= 0) anchor = at;
+      else order.splice(++anchor, 0, id);
+    }
+    return order.filter(keep).map((id) => {
+      if (o.has(id) && n.has(id)) {
+        const ov = o.get(id), nv = n.get(id), bv = b.get(id);
+        if (!ov || typeof ov !== "object" || !nv || typeof nv !== "object") return mergeField(bv, ov, nv);
+        const out = {};
+        for (const k of new Set([...Object.keys(ov), ...Object.keys(nv)]))
+          out[k] = mergeField(bv?.[k], ov[k], nv[k]);
+        return out;
+      }
+      return n.has(id) ? n.get(id) : o.get(id);
+    });
+  }
+  function mergeTwo(kind, base, older, newer, lost) {
+    const baseValue = base ? base.value : undefined;
+    if (!older.value || !newer.value) {
+      const alive = older.value ? older : newer.value ? newer : null;
+      if (!alive) return null;
+      // An edit made after the common version wins over a deletion.
+      if (baseValue && same(publicValue(kind, baseValue), publicValue(kind, alive.value))) return null;
+      return alive.value;
+    }
+    const out = {};
+    const keys = new Set([...Object.keys(older.value), ...Object.keys(newer.value)]);
+    for (const k of keys) {
+      if (k === "id") continue;
+      if (k === "updated") continue;
+      const bv = baseValue ? baseValue[k] : undefined;
+      if (ID_ARRAYS.has(k) && Array.isArray(older.value[k]) && Array.isArray(newer.value[k]))
+        out[k] = mergeItems(bv, older.value[k], newer.value[k]);
+      else if (k === "note" && (older.value.noteDoc || newer.value.noteDoc)) continue;
+      else out[k] = mergeField(bv, older.value[k], newer.value[k], lost, k);
+    }
+    out.id = newer.value.id;
+    out.updated = Math.max(Number(older.value.updated) || 0, Number(newer.value.updated) || 0);
+    return publicValue(kind, out);
+  }
+  const versionOrder = (a, b) =>
+    (Number(a.value?.updated) || 0) - (Number(b.value?.updated) || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  // Returns one resolution per conflicting entity: the merged value plus any
+  // losing versions (both sides changed the same field) for later recovery.
+  function resolveConflicts(operations) {
+    const reduced = reduce(operations);
+    if (!reduced.conflicts.length) return [];
+    const byId = new Map();
+    for (const op of operations) if (op?.id) byId.set(op.id, op);
+    return reduced.conflicts.map((c) => {
+      const versions = [...c.versions].sort(versionOrder);
+      const base = commonBase(byId, versions.map((v) => v.id));
+      const lost = [];
+      let acc = versions[0];
+      for (const next of versions.slice(1)) {
+        const value = mergeTwo(c.kind, base, acc, next, lost);
+        acc = { id: next.id, value };
+      }
+      const losers = lost.length
+        ? versions.filter((v) => v.value && !same(v.value, acc.value))
+        : [];
+      return {
+        key: c.key,
+        kind: c.kind,
+        entityId: c.id,
+        heads: c.versions.map((v) => v.id).sort(),
+        value: acc.value,
+        fields: [...new Set(lost)],
+        losers,
+      };
+    });
+  }
   function validateBackup(data) {
     if (
       data?.app !== "zMinutes" ||
@@ -354,6 +480,7 @@
     orderedSegments,
     fullTranscript,
     reduce,
+    resolveConflicts,
     validateBackup,
     legacyTasks,
     noteDoc,

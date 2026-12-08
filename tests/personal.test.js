@@ -49,15 +49,18 @@ test("personal Notes are isolated from meeting snapshots, v3 outbox, and retain 
   await b.S.init();
   await a.P.save(note("n", "First"));
   const bundle = await a.P.bundle(await a.P.pending());
+  await a.S.freeze(bundle.ops.map((o) => o.id), "personalJournal");
   await b.P.merge([bundle]);
   assert.equal((await a.S.snapshot()).meetings.length, 0);
   assert.equal((await a.S.pendingV3()).length, 0);
   const heads = (await a.P.all())[0].heads;
-  await a.P.save(note("n", "PC"), heads);
+  await a.P.save({ ...note("n", "PC"), updated: 2 }, heads);
   await b.P.save(note("n", "Phone"));
   await a.P.merge([await b.P.bundle(await b.P.pending())]);
-  assert.equal((await a.P.conflicts()).length, 1);
+  // Merged automatically: newest wins, the other version is kept for recovery.
+  assert.equal((await a.P.conflicts()).length, 0);
   assert.equal((await a.P.all())[0].value.title, "PC");
+  assert.equal((await a.S.get("meta", "conflict-copies"))[0].value.title, "Phone");
   await assert.rejects(
     () => a.S.merge([{ ...bundle, format: "changes-v3" }], "v3"),
     /separate/,

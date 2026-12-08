@@ -47,21 +47,53 @@
         URL.revokeObjectURL(url);
       }
     }
-    const text = (value, marks = []) =>
-      `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>${marks.map((m) => ({ bold: "<w:b/>", italic: "<w:i/>", underline: '<w:u w:val="single"/>', strike: "<w:strike/>" })[m.type] || "").join("")}</w:rPr><w:t xml:space="preserve">${x(value)}</w:t></w:r>`;
-    const inline = (n) =>
+    const hex = (v) => {
+      const m = String(v || "").match(/^#?([0-9a-f]{6})$/i) || String(v || "").match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
+      if (!m) return "";
+      return (m.length === 4 ? m[1] + m[1] + m[2] + m[2] + m[3] + m[3] : m[1]).toUpperCase();
+    };
+    const runProps = (marks, extra = "") =>
+      marks
+        .map((m) => {
+          if (m.type === "bold") return "<w:b/>";
+          if (m.type === "italic") return "<w:i/>";
+          if (m.type === "underline") return '<w:u w:val="single"/>';
+          if (m.type === "strike") return "<w:strike/>";
+          if (m.type === "code") return '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>';
+          if (m.type === "textStyle" && hex(m.attrs?.color)) return `<w:color w:val="${hex(m.attrs.color)}"/>`;
+          if (m.type === "highlight") return `<w:shd w:val="clear" w:color="auto" w:fill="${hex(m.attrs?.color) || "FEF08A"}"/>`;
+          if (m.type === "link") return '<w:color w:val="1D4ED8"/><w:u w:val="single"/>';
+          return "";
+        })
+        .join("") + extra;
+    const text = (value, marks = [], extra = "") =>
+      `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>${runProps(marks || [], extra)}</w:rPr><w:t xml:space="preserve">${x(value)}</w:t></w:r>`;
+    const inline = (n, extra = "") =>
       n.type === "text"
-        ? text(n.text, n.marks)
+        ? text(n.text, n.marks, extra)
         : n.type === "hardBreak"
           ? "<w:r><w:br/></w:r>"
           : n.type === "meetingImage"
             ? pictures.get(n.attrs.photoId) || ""
-            : (n.content || []).map(inline).join("");
-    const paragraph = (n, prefix = "") =>
-      `<w:p><w:pPr><w:spacing w:after="140"/></w:pPr>${text(prefix)}${inline(n)}</w:p>`;
-    function blocks(n, prefix = "") {
-      if (["paragraph", "heading"].includes(n.type))
-        return paragraph(n, prefix);
+            : (n.content || []).map((child) => inline(child, extra)).join("");
+    const HEADING_SIZE = { 1: 36, 2: 30, 3: 26 };
+    const paragraph = (n, prefix = "", pPr = "") => {
+      const align = { center: "center", right: "right", justify: "both" }[n.attrs?.textAlign] || "";
+      const size = n.type === "heading" ? `<w:b/><w:sz w:val="${HEADING_SIZE[n.attrs?.level] || 24}"/>` : "";
+      return `<w:p><w:pPr><w:spacing w:after="140"/>${align ? `<w:jc w:val="${align}"/>` : ""}${pPr}</w:pPr>${prefix ? text(prefix) : ""}${inline(n, size)}</w:p>`;
+    };
+    const cellXml = (cell) =>
+      `<w:tc><w:tcPr>${cell.type === "tableHeader" ? '<w:shd w:val="clear" w:color="auto" w:fill="F2EFFE"/>' : ""}</w:tcPr>${(cell.content || []).map((b) => blocks(b)).join("") || "<w:p/>"}</w:tc>`;
+    function blocks(n, prefix = "", pPr = "") {
+      if (["paragraph", "heading"].includes(n.type)) return paragraph(n, prefix, pPr);
+      if (n.type === "horizontalRule")
+        return '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="1" w:color="CFC8DF"/></w:pBdr></w:pPr></w:p>';
+      if (n.type === "codeBlock")
+        return `<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:pPr>${inline(n, '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>')}</w:p>`;
+      if (n.type === "blockquote")
+        return (n.content || []).map((child) => blocks(child, "", '<w:ind w:left="567"/><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="7360F2"/></w:pBdr>')).join("");
+      if (n.type === "table")
+        return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map((s) => `<w:${s} w:val="single" w:sz="4" w:color="CFC8DF"/>`).join("")}</w:tblBorders></w:tblPr>${(n.content || []).map((row) => `<w:tr>${(row.content || []).map(cellXml).join("")}</w:tr>`).join("")}</w:tbl><w:p/>`;
       if (["bulletList", "orderedList", "taskList"].includes(n.type))
         return (n.content || [])
           .map((item, i) =>
@@ -74,14 +106,14 @@
                     ? "☑ "
                     : "☐ "
                   : "• ",
+              pPr,
             ),
           )
           .join("");
       return (n.content || [])
-        .map((child, i) => blocks(child, i === 0 ? prefix : ""))
+        .map((child, i) => blocks(child, i === 0 ? prefix : "", pPr))
         .join("");
-    }
-    files["[Content_Types].xml"] =
+    }    files["[Content_Types].xml"] =
       '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
     files["_rels/.rels"] =
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';

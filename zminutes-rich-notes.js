@@ -74,6 +74,7 @@
     mounting = true;
     editor = ZMinutesTiptap.create(host, changed);
     const instance = editor;
+    toolbar.bind(instance);
     status.textContent = "";
     try {
       if (m.noteDoc) {
@@ -87,26 +88,19 @@
         if (index >= 0) A.data.meetings[index] = saved.value;
         A.heads[M.key("meetings", m.id)] = saved.heads;
       }
-      if (token === generation && A.meetingId === m.id) instance.setEditable(true);
+      if (token === generation && A.meetingId === m.id) {
+        instance.setEditable(true);
+        toolbar.update();
+      }
     } catch (e) {
       status.textContent = "Notes migration paused: " + e.message + ". Original Notes are unchanged.";
       A.notice(status.textContent, true);
     } finally { if (token === generation) mounting = false; }
   }
+  const legacyNames = { list: "bullet", numbered: "ordered" };
   function command(name) {
     if (!editor?.isEditable) return;
-    const chain = editor.chain().focus();
-    const commands = {
-      bold: () => chain.toggleBold().run(),
-      italic: () => chain.toggleItalic().run(),
-      underline: () => chain.toggleUnderline().run(),
-      strike: () => chain.toggleStrike().run(),
-      list: () => chain.toggleBulletList().run(),
-      numbered: () => chain.toggleOrderedList().run(),
-      undo: () => chain.undo().run(),
-      redo: () => chain.redo().run(),
-    };
-    commands[name]?.();
+    toolbar.run(legacyNames[name] || name);
   }
   function insertCallout(kind) {
     if (!editor?.isEditable) return;
@@ -144,16 +138,8 @@
     event.target.value = "";
     if (file) A.run(() => insertImage(file));
   });
-  document.querySelector(".note-photo-button").addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      document.getElementById("noteImageInput").click();
-    }
-  });
-  document.getElementById("noteStyleBtn").addEventListener("click", () => {
-    const menu = document.getElementById("noteStyleMenu");
-    menu.hidden = !menu.hidden;
-    document.getElementById("noteStyleBtn").setAttribute("aria-expanded", String(!menu.hidden));
+  const toolbar = ZMinutesToolbar.attach(document.getElementById("noteToolbar"), {
+    onImage: () => document.getElementById("noteImageInput").click(),
   });
   document.getElementById("downloadNoteMigrationBtn").addEventListener("click", () => A.run(async () => {
     await A.flush();
@@ -162,9 +148,26 @@
     A.download(new Blob([JSON.stringify({ app: "zMinutes", format: "original-notes-v1", backups }, null, 2)], { type: "application/json" }),
       "zMinutes-original-notes-" + A.today() + ".json");
   }));
-  A.richNotes = { mount, flushPending, command, insertCallout, insertSource, insertImage,
+  // Remote update for the open meeting: replace content in place and keep the
+  // cursor. Never called while there are unsaved local edits.
+  function refresh(m) {
+    if (!editor || !m || meetingId !== m.id || dirty || mounting || !m.noteDoc) return;
+    if (JSON.stringify(editor.getJSON()) === JSON.stringify(m.noteDoc)) return;
+    const { from, to } = editor.state.selection;
+    mounting = true;
+    try {
+      editor.commands.setContent(m.noteDoc, { emitUpdate: false });
+      const max = editor.state.doc.content.size;
+      editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+    } catch (e) {
+      console.warn("Could not refresh Notes in place", e);
+    } finally {
+      mounting = false;
+    }
+  }
+  A.richNotes = { mount, refresh, flushPending, command, insertCallout, insertSource, insertImage,
     isDirty: () => dirty,
-    reset: () => { ++generation; clearTimeout(timer); editor?.destroy(); editor = null; meetingId = ""; dirty = false; mounting = false; },
+    reset: () => { ++generation; clearTimeout(timer); toolbar.bind(null); editor?.destroy(); editor = null; meetingId = ""; dirty = false; mounting = false; },
     referenced: (photoId) => M.notePhotoIds(A.current()?.noteDoc).has(photoId),
     goToNotes: () => { A.tab = "note"; A.renderEditor(false); editor?.commands.focus(); },
   };

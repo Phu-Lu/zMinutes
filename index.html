@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#7360f2" />
   <meta name="description" content="A private, local-first meeting notebook." />
-  <link rel="manifest" href="manifest.webmanifest?v=83" />
+  <link rel="manifest" href="manifest.webmanifest?v=84" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
-  <link rel="stylesheet" href="zminutes-tokens.css?v=83" />
-  <link rel="stylesheet" href="styles.css?v=83" />
-  <link rel="stylesheet" href="zminutes-v2.css?v=83" />
-  <link rel="stylesheet" href="zminutes-layout.css?v=83" />
-  <link rel="stylesheet" href="zminutes-ui.css?v=83" />
-  <link rel="stylesheet" href="zminutes-polish.css?v=83" />
+  <link rel="stylesheet" href="zminutes-tokens.css?v=84" />
+  <link rel="stylesheet" href="styles.css?v=84" />
+  <link rel="stylesheet" href="zminutes-v2.css?v=84" />
+  <link rel="stylesheet" href="zminutes-layout.css?v=84" />
+  <link rel="stylesheet" href="zminutes-ui.css?v=84" />
+  <link rel="stylesheet" href="zminutes-polish.css?v=84" />
+  <link rel="stylesheet" href="zminutes-format.css?v=84" />
   <title>zMinutes</title>
 </head>
 <body>
@@ -105,17 +106,9 @@
         <section class="notes-writing" aria-label="Meeting notes">
           <div class="notes-writing-head"><div><p class="notes-kicker">YOUR WORKSPACE</p><h2>Meeting notes</h2><p>Capture the conversation as it happens.</p></div><span class="notes-local-label">Saved on this device</span></div>
           <div class="notes-compose">
+            <div id="noteToolbar" aria-label="Format notes"></div>
+            <input id="noteImageInput" type="file" accept="image/*" hidden>
             <div id="noteEditor" class="note-editor-shell"></div>
-            <div class="note-toolbar" role="toolbar" aria-label="Format notes">
-              <button type="button" id="noteStyleBtn" aria-expanded="false" aria-controls="noteStyleMenu" aria-label="Text formatting" title="Text formatting">Aa</button>
-              <button type="button" data-format="list" aria-label="Bulleted list" title="Bulleted list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
-              <button type="button" data-format="numbered" aria-label="Numbered list" title="Numbered list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 5h2v4M3 13c0-2 3-2 3 0 0 1-3 3-3 4h3"/></svg></button>
-              <label class="note-photo-button" role="button" tabindex="0" aria-label="Insert photo" title="Insert photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg><input id="noteImageInput" type="file" accept="image/*" hidden></label>
-              <span class="note-toolbar-spacer"></span>
-              <button type="button" data-format="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10H3l5-5M3 10l5 5M4 10h10a6 6 0 0 1 0 12"/></svg></button>
-              <button type="button" data-format="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10h6l-5-5m5 5-5 5m4-5H10a6 6 0 0 0 0 12"/></svg></button>
-              <div id="noteStyleMenu" class="note-style-menu" hidden><button type="button" data-format="bold" aria-label="Bold" title="Bold"><strong>B</strong></button><button type="button" data-format="italic" aria-label="Italic" title="Italic"><em>I</em></button><button type="button" data-format="underline" aria-label="Underline" title="Underline"><u>U</u></button><button type="button" data-format="strike" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button></div>
-            </div>
           </div>
           <p id="noteMigrationStatus" class="settings-help" role="status"></p>
           <div class="quick-actions" role="toolbar" aria-label="Note shortcuts"><button type="button" class="quick" data-insert="decision">◇ Decision</button><button type="button" class="quick" data-insert="task">✓ Action item</button><button type="button" class="quick" data-insert="important">! Important</button></div>
@@ -150,41 +143,42 @@
       <section class="settings-card drive-settings-card"><div class="settings-card-head"><div><h2>Google Drive sync</h2><p>Move projects, meetings, tasks, and field notes between PC and Android.</p></div><span id="driveStatus" class="settings-status" role="status" aria-live="polite">Not connected</span></div>
         <label class="drive-client-field">Google OAuth Web Client ID<input id="driveClientId" type="text" inputmode="url" autocomplete="off" placeholder="123456789-…apps.googleusercontent.com"></label>
         <p class="settings-help">Set this up once on each browser. In Google Cloud, enable the Drive API and add this authorized JavaScript origin: <code>https://phu-lu.github.io</code>. Use the same Google account and Client ID on PC and phone. <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud credentials</a>.</p>
-        <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button><span>For security, connect each browser session manually. Raw audio and AI keys are not uploaded.</span></div><div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Recovery. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
+        <div class="drive-sync-actions"><button id="saveDriveClientBtn" class="secondary" type="button">Save Client ID</button><button id="syncSettingsBtn" class="primary" type="button">↻ Sync now</button><span>Syncs automatically while the app is open. AI keys stay on this device.</span></div><label class="drive-audio-toggle"><input id="syncAudioToggle" type="checkbox" checked> Also sync audio recordings (in the background, after notes)</label><p id="driveTransferStatus" class="settings-help" role="status"></p><div id="newDriveHistory" class="settings-actions" hidden><p>No current zMinutes change history is visible to this account and Client ID. If another device already synced, check its account and Client ID first. An older snapshot may be available in Recovery. Only start a new history when this is your intended first device.</p><button id="startDriveHistoryBtn" class="secondary" type="button">Start new Drive history</button></div>
       </section>
       <section class="settings-card"><h2>Reminders</h2><p>Remind me about upcoming meetings and unfinished tasks while zMinutes is open.</p><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></section>
       </div><div id="settings-data" class="settings-group"><div class="settings-group-heading"><span>03</span><div><h2>Data & recovery</h2><p>Backups, repair tools and app version.</p></div></div>
       <section class="settings-card"><h2>Backup and files</h2><div class="settings-actions"><button id="backupSettingsBtn" class="secondary">Download backup</button><button id="downloadNoteMigrationBtn" class="secondary">Download original Notes</button><button id="restoreSettingsBtn" class="secondary">Restore backup</button><button id="importSettingsBtn" class="secondary">Import meeting package</button></div></section>
       <section class="settings-card"><h2>Recover missing data</h2><p>Before syncing again, update both devices to this build. Recovery adds missing items without replacing existing ones.</p><div class="settings-actions"><button id="scanLocalHistoryBtn" class="secondary">Scan this device</button><button id="scanDriveHistoryBtn" class="secondary">Scan Drive versions</button><button id="scanLegacyChangesBtn" class="secondary">Review older-app changes</button></div><p id="recoveryStatus" role="status"></p><div id="dataRecoveryList"></div></section>
       <details id="recordingRecoveryDetails" class="settings-card settings-disclosure"><summary>Interrupted recordings <span id="recordingRecoveryCount" class="badge">0</span></summary><p>Recover audio saved on this device when recording was interrupted. This does not restore deleted files.</p><div id="recoveryList"></div></details>
-      <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Both versions are kept until you choose which to use.</p><div id="conflictList"></div></details>
-      <section class="settings-card"><h2>About zMinutes</h2><p>Version 2.0 · build 83</p><p id="updateStatus" role="status">Ready for offline use after the first complete installation.</p><button id="updateAppBtn" class="secondary">Check for updates</button></section>
+      <details id="syncConflictsDetails" class="settings-card settings-disclosure"><summary>Sync conflicts <span id="conflictCount" class="badge">0</span></summary><p>Edits made on two devices are merged automatically, field by field. When both changed the same field, the newest edit is used and the replaced version is listed here so you can restore it.</p><div id="conflictList"></div><h3 class="conflict-copies-title">Replaced versions</h3><div id="conflictCopies"><p class="settings-help">None.</p></div></details>
+      <section class="settings-card"><h2>About zMinutes</h2><p>Version 2.0 · build 84</p><p id="updateStatus" role="status">Ready for offline use after the first complete installation.</p><button id="updateAppBtn" class="secondary">Check for updates</button></section>
       </div></div>
     </section>
   </main>
   </div>
   <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
   <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
-  <script src="zminutes-model.js?v=81"></script>
-  <script src="zminutes-repository.js?v=80"></script>
-  <script src="zminutes-app.js?v=81"></script>
-  <script src="zminutes-feedback.js?v=80"></script>
-  <script src="zminutes-views.js?v=81"></script>
-  <script src="zminutes-editor.bundle.js?v=80"></script>
-  <script src="zminutes-rich-notes.js?v=80"></script>
-  <script src="zminutes-capture.js?v=80"></script>
-  <script src="zminutes-audio.js?v=80"></script>
-  <script src="zminutes-intelligence.js?v=80"></script>
-  <script src="zminutes-live.js?v=80"></script>
-  <script src="zminutes-exports.js?v=80"></script>
-  <script src="zminutes-sync.js?v=81"></script>
-  <script src="zminutes-recovery.js?v=80"></script>
-  <script src="zminutes-reminders.js?v=80"></script>
-  <script src="zminutes-personal-store.js?v=80"></script>
-  <script src="zminutes-personal.js?v=80"></script>
-  <script src="zminutes-calendar.js?v=83"></script>
-  <script src="zminutes-tasks.js?v=1"></script>
-  <script src="zminutes-personal-export.js?v=80"></script>
-  <script src="zminutes-pwa.js?v=80"></script>
+  <script src="zminutes-model.js?v=84"></script>
+  <script src="zminutes-repository.js?v=84"></script>
+  <script src="zminutes-app.js?v=84"></script>
+  <script src="zminutes-feedback.js?v=84"></script>
+  <script src="zminutes-views.js?v=84"></script>
+  <script src="zminutes-editor.bundle.js?v=84"></script>
+  <script src="zminutes-format-toolbar.js?v=84"></script>
+  <script src="zminutes-rich-notes.js?v=84"></script>
+  <script src="zminutes-capture.js?v=84"></script>
+  <script src="zminutes-audio.js?v=84"></script>
+  <script src="zminutes-intelligence.js?v=84"></script>
+  <script src="zminutes-live.js?v=84"></script>
+  <script src="zminutes-exports.js?v=84"></script>
+  <script src="zminutes-sync.js?v=84"></script>
+  <script src="zminutes-recovery.js?v=84"></script>
+  <script src="zminutes-reminders.js?v=84"></script>
+  <script src="zminutes-personal-store.js?v=84"></script>
+  <script src="zminutes-personal.js?v=84"></script>
+  <script src="zminutes-calendar.js?v=84"></script>
+  <script src="zminutes-tasks.js?v=84"></script>
+  <script src="zminutes-personal-export.js?v=84"></script>
+  <script src="zminutes-pwa.js?v=84"></script>
 </body>
 </html>

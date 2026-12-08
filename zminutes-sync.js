@@ -125,7 +125,7 @@
           downloading: "Checking Drive…",
           uploading: "Uploading…",
           verifying: "Verifying…",
-          success: "Synced",
+          success: lastSyncAt ? "Synced " + new Date(lastSyncAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Synced",
           auth: "Reconnect Drive",
           error: "Sync needs attention",
           review: "Review sync conflicts",
@@ -139,11 +139,11 @@
       top.hidden = !short;
       top.dataset.state = phase;
       top.title = s;
+      // The chip stays visible: it is the at-a-glance sync state. Tapping it
+      // syncs now (and, after a session expiry, reconnects with a user gesture).
       clearTimeout(topStatusTimer);
-      if (phase === "success" || phase === "error" || phase === "review")
-        topStatusTimer = setTimeout(() => {
-          if (syncPhase === phase) top.hidden = true;
-        }, phase === "success" ? 4000 : 8000);
+      top.setAttribute("role", "button");
+      top.tabIndex = 0;
     }
     renderSyncControls();
   };
@@ -406,23 +406,24 @@
     }
   }
 
-  async function existingAudioFile(recording) {
+  const quote = (v) => String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  async function findByProperty(key, value) {
     const matches = await list(
-      "trashed=false and appProperties has { key='zminutes-audio' and value='" +
-        String(recording.id).replace(/\\/g, "\\\\").replace(/'/g, "\\'") +
-        "' }",
+      "trashed=false and appProperties has { key='" + key + "' and value='" + quote(value) + "' }",
     );
     return matches[0] || null;
   }
 
-  async function uploadAudio(blob, recording) {
-    const existing = await existingAudioFile(recording);
+  // Resumable upload for any binary file (audio, photos). Re-uses an existing
+  // Drive copy with the same identifying property, so retries never duplicate.
+  async function uploadBlob(blob, name, properties, identity) {
+    const existing = await findByProperty(identity[0], identity[1]);
     if (existing?.id) return { id: existing.id, mimeType: blob.type, size: blob.size };
     const metadata = {
-      name: recording.label || "zMinutes recording.wav",
-      mimeType: blob.type || "audio/wav",
+      name: name || "zMinutes file",
+      mimeType: blob.type || "application/octet-stream",
       parents: [await getFolder()],
-      appProperties: { zminutes: "audio-v1", "zminutes-audio": recording.id },
+      appProperties: properties,
     };
     const start = await mediaRequest(
       "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,mimeType,size",
@@ -437,10 +438,10 @@
       },
     );
     const location = start.headers.get("Location");
-    if (!location) throw new Error("Drive did not start the audio upload.");
+    if (!location) throw new Error("Drive did not start the upload.");
     const chunkBytes = 8 * 1024 * 1024;
     let offset = 0, complete;
-    while (offset < blob.size) {
+    do {
       const end = Math.min(offset + chunkBytes, blob.size);
       const part = blob.slice(offset, end);
       complete = await mediaRequest(
@@ -449,8 +450,7 @@
           method: "PUT",
           headers: {
             "Content-Type": metadata.mimeType,
-            "Content-Length": String(part.size),
-            "Content-Range": "bytes " + offset + "-" + (end - 1) + "/" + blob.size,
+            ...(blob.size ? { "Content-Range": "bytes " + offset + "-" + (end - 1) + "/" + blob.size } : {}),
           },
           body: part,
         },
@@ -458,94 +458,251 @@
         [308],
       );
       offset = end;
-    }
+    } while (offset < blob.size);
     const saved = await complete.json();
-    if (!saved?.id) throw new Error("Drive did not confirm the audio upload.");
+    if (!saved?.id) throw new Error("Drive did not confirm the upload.");
     return { id: saved.id, mimeType: saved.mimeType || metadata.mimeType, size: Number(saved.size) || blob.size };
   }
 
-  async function uploadPendingAudio() {
-    for (const meeting of [...A.data.meetings]) {
-      for (const recording of meeting.recordings || []) {
-        if (!recording.audioId || recording.driveFileId) continue;
-        const media = await S.get("media", recording.audioId);
-        if (!media?.blob) continue;
-        status("Uploading recording " + (recording.label || "") + "…", "uploading");
-        const remote = await uploadAudio(media.blob, recording);
-        await A.save("meetings", {
-          ...meeting,
-          recordings: meeting.recordings.map((item) =>
-            item.id === recording.id
-              ? { ...item, driveFileId: remote.id, driveMimeType: remote.mimeType, driveSize: remote.size }
-              : item,
-          ),
-        });
+  const uploadAudio = (blob, recording) =>
+    uploadBlob(
+      blob,
+      recording.label || "zMinutes recording.wav",
+      { zminutes: "audio-v1", "zminutes-audio": recording.id },
+      ["zminutes-audio", recording.id],
+    );
+
+  /* ---- Photos: uploaded once as their own Drive files, referenced by ID ---- */
+  async function uploadMedia(ids) {
+    const done = new Set((await S.get("meta", "drive-media-v1")) || []);
+    let changed = false;
+    for (const id of new Set(ids)) {
+      if (!id || done.has(id)) continue;
+      const item = await S.get("media", id);
+      if (!item?.blob) continue; // Missing locally: the receiver keeps the reference.
+      await uploadBlob(item.blob, item.name || "zMinutes photo", { zminutes: "media-v1", "zminutes-media": id }, ["zminutes-media", id]);
+      done.add(id);
+      changed = true;
+    }
+    if (changed) await S.meta("drive-media-v1", [...done]);
+  }
+  const photoIds = (ops) => ops.flatMap((op) => (op.value?.photos || []).map((p) => p.mediaId)).filter(Boolean);
+
+  /* ---- Background transfers: never block or fail the record sync ---- */
+  const AUDIO_PREF = "zminutes-sync-audio";
+  const audioEnabled = () => {
+    try {
+      return localStorage.getItem(AUDIO_PREF) !== "0";
+    } catch {
+      return true;
+    }
+  };
+  const failures = new Map(); // id -> next retry time
+  const RETRY_MS = 10 * 60 * 1000;
+  let transferring = false, transferNote = "";
+  const canTry = (id) => (failures.get(id) || 0) <= Date.now();
+  const failed = (id, error) => {
+    console.warn("zMinutes background transfer failed", id, error);
+    failures.set(id, Date.now() + RETRY_MS);
+  };
+  function noteTransfer(text) {
+    transferNote = text;
+    if ($("driveTransferStatus")) $("driveTransferStatus").textContent = text;
+  }
+
+  async function downloadMissingMedia() {
+    const wanted = new Set();
+    for (const kind of ["meetings", "fieldNotes"])
+      for (const record of A.data[kind] || [])
+        for (const p of record.photos || []) if (p.mediaId) wanted.add(p.mediaId);
+    for (const row of (await S.all("personalNotes")) || [])
+      for (const p of row.value?.photos || []) if (p.mediaId) wanted.add(p.mediaId);
+    let fetched = 0;
+    for (const id of wanted) {
+      if (!canTry(id) || (await S.get("media", id))) continue;
+      try {
+        const file = await findByProperty("zminutes-media", id);
+        if (!file) {
+          failures.set(id, Date.now() + RETRY_MS);
+          continue;
+        }
+        noteTransfer("Downloading photos…");
+        const response = await mediaRequest(
+          "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media",
+          {},
+          120000,
+        );
+        await S.putMedia(id, await response.blob(), file.name);
+        fetched++;
+      } catch (e) {
+        if (e.code === "DRIVE_AUTH") throw e;
+        failed(id, e);
       }
     }
+    if (fetched) A.loadImages?.();
+    return fetched;
+  }
+
+  // Each step re-reads the *current* meeting right before saving, so notes
+  // typed during a long upload are never overwritten by a stale copy.
+  async function patchRecording(meetingId, recordingId, patch) {
+    await A.flush();
+    const current = A.data.meetings.find((m) => m.id === meetingId);
+    if (!current?.recordings?.some((r) => r.id === recordingId)) return false;
+    const recordings = current.recordings.map((r) => (r.id === recordingId ? { ...r, ...patch } : r));
+    const withAudio = recordings.filter((r) => r.audioId);
+    await A.save("meetings", {
+      ...current,
+      recordings,
+      audioId: withAudio.length ? withAudio[withAudio.length - 1].audioId : current.audioId,
+    });
+    return true;
+  }
+
+  async function uploadPendingAudio() {
+    for (const meeting of [...A.data.meetings])
+      for (const recording of meeting.recordings || []) {
+        if (A.recording || !recording.audioId || recording.driveFileId || !canTry(recording.id)) continue;
+        try {
+          const media = await S.get("media", recording.audioId);
+          if (!media?.blob) continue;
+          noteTransfer("Uploading recording " + (recording.label || "") + "…");
+          const remote = await uploadAudio(media.blob, recording);
+          await patchRecording(meeting.id, recording.id, {
+            driveFileId: remote.id,
+            driveMimeType: remote.mimeType,
+            driveSize: remote.size,
+          });
+        } catch (e) {
+          if (e.code === "DRIVE_AUTH") throw e;
+          failed(recording.id, e);
+        }
+      }
   }
 
   async function downloadRemoteAudio() {
     let downloaded = 0;
-    for (const meeting of [...A.data.meetings]) {
+    for (const meeting of [...A.data.meetings])
       for (const recording of meeting.recordings || []) {
-        if (recording.audioId || !recording.driveFileId) continue;
-        status("Downloading recording " + (recording.label || "") + "…", "downloading");
-        const response = await mediaRequest(
-          "https://www.googleapis.com/drive/v3/files/" +
-            encodeURIComponent(recording.driveFileId) + "?alt=media",
-          {},
-          180000,
-        );
-        const audioId = await S.addMedia(
-          await response.blob(),
-          recording.label || "zMinutes recording.wav",
-        );
-        const current = A.data.meetings.find((item) => item.id === meeting.id);
-        if (!current) continue;
-        await A.save("meetings", {
-          ...current,
-          audioId,
-          recordings: current.recordings.map((item) =>
-            item.id === recording.id ? { ...item, audioId } : item,
-          ),
-        });
-        downloaded++;
+        if (A.recording || recording.audioId || !recording.driveFileId || !canTry(recording.id)) continue;
+        try {
+          noteTransfer("Downloading recording " + (recording.label || "") + "…");
+          const response = await mediaRequest(
+            "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(recording.driveFileId) + "?alt=media",
+            {},
+            180000,
+          );
+          const audioId = await S.addMedia(await response.blob(), recording.label || "zMinutes recording.wav");
+          if (await patchRecording(meeting.id, recording.id, { audioId })) downloaded++;
+        } catch (e) {
+          if (e.code === "DRIVE_AUTH") throw e;
+          failed(recording.id, e);
+        }
       }
-    }
     return downloaded;
+  }
+
+  async function backgroundTransfers() {
+    if (transferring || syncing || !token || A.recording) return;
+    transferring = true;
+    try {
+      await downloadMissingMedia();
+      if (audioEnabled()) {
+        await uploadPendingAudio();
+        await downloadRemoteAudio();
+      }
+      // Recording references changed: push them with the next quiet sync.
+      if ((await S.pendingV3()).length) scheduleAutoSync(AUTO_SYNC_DEBOUNCE_MS);
+    } catch (e) {
+      if (e.code === "DRIVE_AUTH") status("Google session expired · tap to reconnect", "auth");
+      else console.warn(e);
+    } finally {
+      transferring = false;
+      noteTransfer("");
+    }
   }
 
   async function verifyUpload(file, payload) {
     if (!file?.id) throw new Error("Drive did not return an upload ID.");
     const remote = await api("drive/v3/files/" + file.id + "?alt=media");
     if (JSON.stringify(remote) !== JSON.stringify(payload))
-      throw new Error(
-        "Drive upload verification failed. Local changes are still pending.",
-      );
-    // Reading the uploaded file by ID is the authoritative confirmation.
-    // Listing the entire append-only Drive history again here made every
-    // upload slower as the workspace accumulated more changes.
+      throw new Error("Drive upload verification failed. Local changes are still pending.");
   }
 
-  async function sync(manual = true, initialize = false) {
+  /* ---- Change listing: incremental, with a full scan once a day ---- */
+  const CHANGES_Q = "trashed=false and appProperties has { key='zminutes' and value='changes-v3' }";
+  async function listChanges(seenCount) {
+    const cursor = (await S.get("meta", "drive-list-v3")) || {};
+    const full = !seenCount || !cursor.since || Date.now() - (cursor.full || 0) > 24 * 3600 * 1000;
+    const since = new Date((cursor.since || 0) - 15 * 60 * 1000).toISOString();
+    const files = await list(full ? CHANGES_Q : CHANGES_Q + " and modifiedTime > '" + since + "'");
+    const newest = files.reduce((max, f) => Math.max(max, Date.parse(f.modifiedTime) || 0), cursor.since || 0);
+    return { files, full, cursor: { since: newest, full: full ? Date.now() : cursor.full } };
+  }
+
+  // A change file that is gone or is not JSON will never become readable, so
+  // it is set aside. Network, auth and server errors still fail the sync and
+  // are retried.
+  const unreadable = (e) => e instanceof SyntaxError || /Drive returned 404\b/.test(e?.message || "");
+  async function downloadChange(id, bad) {
+    try {
+      return await api("drive/v3/files/" + id + "?alt=media");
+    } catch (e) {
+      if (!unreadable(e)) throw e;
+      console.warn("Skipping unreadable Drive change file", id, e);
+      bad.add(id);
+      return null;
+    }
+  }
+
+  // Merge what is valid; a malformed or incompatible file is set aside and
+  // reported once instead of blocking every future sync.
+  async function mergeBundles(entries, bad) {
+    const valid = [];
+    for (const entry of entries)
+      try {
+        S.validateBundle(entry.bundle, "v3");
+        valid.push(entry);
+      } catch (e) {
+        console.warn("Skipping unreadable Drive change file", entry.id, e);
+        bad.add(entry.id);
+      }
+    if (!valid.length) return { changed: [], merged: [], accepted: [] };
+    try {
+      const result = await S.merge(valid.map((e) => e.bundle), "v3");
+      return { ...result, accepted: valid.map((e) => e.id) };
+    } catch (e) {
+      const changed = new Set(), merged = new Set(), accepted = [];
+      for (const entry of valid)
+        try {
+          const r = await S.merge([entry.bundle], "v3");
+          r.changed.forEach((k) => changed.add(k));
+          r.merged.forEach((k) => merged.add(k));
+          accepted.push(entry.id);
+        } catch (err) {
+          console.warn("Skipping Drive change file that conflicts with local history", entry.id, err);
+          bad.add(entry.id);
+        }
+      return { changed: [...changed], merged: [...merged], accepted };
+    }
+  }
+
+  function sync(manual = true, initialize = false) {
     clearTimeout(autoSyncTimer);
-    if (syncing) return;
-    if (!A.ready) return;
+    if (syncing || !A.ready) return Promise.resolve();
     const client = getClientId();
     if (!client.endsWith(".apps.googleusercontent.com")) {
       if (manual) status("Save your Google OAuth Client ID in Settings first.", "setup");
-      return;
+      return Promise.resolve();
     }
-    if (!manual && (syncPhase === "auth" || silentAuthFailed)) {
-      return;
-    }
+    if (!manual && (syncPhase === "auth" || silentAuthFailed)) return Promise.resolve();
     if (A.recording || A.aiBusy) {
       status("Sync paused until recording / AI finishes", "paused");
-      return;
+      return Promise.resolve();
     }
     if (!navigator.onLine) {
       status("Offline · pending changes stay on this device", "offline");
-      return;
+      return Promise.resolve();
     }
     syncing = true;
     if (manual) {
@@ -553,12 +710,27 @@
       A.feedback?.resolve("drive-sync");
     }
     status(manual ? "Connecting to Drive…" : "Auto-syncing with Drive…", "connecting");
+    // Request the Google popup before the first await loses the click gesture.
+    const authorization = ensureAuthorized({ silent: !manual });
+    authorization.catch(() => {});
+    const run = () => runSync(manual, initialize, authorization);
+    // Only one window syncs at a time; another open tab simply skips its turn.
+    const locked = navigator.locks
+      ? navigator.locks.request("zminutes-drive-sync", { ifAvailable: true }, (lock) => {
+          if (lock) return run();
+          syncing = false;
+          status("Another zMinutes window is syncing…", "pending");
+        })
+      : run();
+    return Promise.resolve(locked).finally(() => {
+      syncing = false;
+      renderSyncControls();
+    });
+  }
+
+  async function runSync(manual, initialize, authorization) {
     try {
-      // Request the Google popup before the first await loses the click gesture.
-      const authorization = ensureAuthorized({ silent: !manual });
       await authorization;
-      await A.flush();
-      await uploadPendingAudio();
       await A.flush();
       status("Checking Drive for new changes…", "downloading");
       const notesResult = await A.personal?.sync({
@@ -566,25 +738,18 @@
         api,
         upload,
         verifyUpload,
+        uploadMedia,
+        photoIds,
+        unreadable,
         onProgress: (phase) =>
-          status(
-            phase === "uploading" ? "Uploading Notes to Drive…" : "Checking Drive for Notes…",
-            phase,
-          ),
+          status(phase === "uploading" ? "Uploading Notes to Drive…" : "Checking Drive for Notes…", phase),
       });
       const seen = new Set((await S.get("meta", "drive-seen-v3")) || []),
-        bundles = [],
-        received = [];
-      const files = await list(
-        "trashed=false and appProperties has { key='zminutes' and value='changes-v3' }",
-      );
+        bad = new Set((await S.get("meta", "drive-bad-v3")) || []),
+        badBefore = bad.size;
+      const { files, full, cursor } = await listChanges(seen.size);
       if ($("newDriveHistory")) $("newDriveHistory").hidden = true;
-      for (const f of files)
-        if (!seen.has(f.id)) {
-          bundles.push(await api("drive/v3/files/" + f.id + "?alt=media"));
-          received.push(f.id);
-        }
-      if (!files.length) {
+      if (!files.length && !seen.size) {
         const legacyChanges = await list(
           "trashed=false and appProperties has { key='zminutes' and value='changes-v2' }",
         );
@@ -594,34 +759,22 @@
           for (const item of legacyChanges)
             oldBundles.push(await api("drive/v3/files/" + item.id + "?alt=media"));
           await S.merge(oldBundles, "v2");
-          await S.meta(
-            "drive-v2-cutover-files",
-            legacyChanges.map((item) => item.id),
-          );
+          await S.meta("drive-v2-cutover-files", legacyChanges.map((item) => item.id));
           await A.reload();
         }
         const local = await S.snapshot();
         const hasLocalWork =
-          ["meetings", "tasks", "fieldNotes"].some(
-            (kind) => local[kind].length,
-          ) || local.projects.some((project) => project.id !== "inbox");
-        const legacy = await list(
-          "trashed=false and name='zminutes-sync.json'",
-        );
+          ["meetings", "tasks", "fieldNotes"].some((kind) => local[kind].length) ||
+          local.projects.some((project) => project.id !== "inbox");
+        const legacy = await list("trashed=false and name='zminutes-sync.json'");
         if (!legacyChanges.length && legacy.length && !initialize) {
           if ($("newDriveHistory")) $("newDriveHistory").hidden = !hasLocalWork;
-          status(
-            "Sync paused · old Drive snapshot found. Inspect it in Recovery before starting a new history.",
-            "error",
-          );
+          status("Sync paused · old Drive snapshot found. Inspect it in Recovery before starting a new history.", "error");
           return;
         }
         if (!legacyChanges.length && hasLocalWork && !initialize) {
           if ($("newDriveHistory")) $("newDriveHistory").hidden = false;
-          status(
-            "Sync paused · no Drive history visible. Check account and Client ID, or start a new history in Settings.",
-            "error",
-          );
+          status("Sync paused · no Drive history visible. Check account and Client ID, or start a new history in Settings.", "error");
           return;
         }
       }
@@ -634,46 +787,53 @@
         status("Sync paused until recording / AI finishes", "paused");
         return;
       }
-      if (bundles.length) {
-        await A.flush();
-        document.querySelector(".app").inert = true;
-        try {
-          await S.merge(bundles, "v3");
-          await S.acknowledge(
-            bundles.flatMap((bundle) => bundle.ops.map((op) => op.id)),
-          );
-          await A.reload();
-          await downloadRemoteAudio();
-          received.forEach((id) => seen.add(id));
-          await S.meta("drive-seen-v3", [...seen]);
-        } finally {
-          document.querySelector(".app").inert = false;
+
+      // 1. Download and merge other devices' changes.
+      const entries = [];
+      for (const f of files)
+        if (!seen.has(f.id) && !bad.has(f.id)) {
+          const bundle = await downloadChange(f.id, bad);
+          if (bundle) entries.push({ id: f.id, bundle });
         }
+      let mergedKeys = [];
+      if (entries.length) {
+        status("Merging changes from your other devices…", "downloading");
+        await A.flush();
+        const result = await mergeBundles(entries, bad);
+        await S.acknowledge(entries.filter((e) => result.accepted.includes(e.id)).flatMap((e) => e.bundle.ops.map((op) => op.id)));
+        result.accepted.forEach((id) => seen.add(id));
+        mergedKeys = result.merged;
+        await A.applyRemote(result.changed, result.merged);
       }
+      for (const id of bad) seen.add(id);
+      await S.meta("drive-seen-v3", [...seen]);
+      await S.meta("drive-bad-v3", [...bad]);
+      await S.meta("drive-list-v3", cursor);
+      if (bad.size > badBefore)
+        A.notice(`${bad.size - badBefore} Drive change file(s) could not be read and were skipped. Other data synced normally.`, true, { source: "drive-sync" });
+
+      // 2. Merge concurrent edits made in other tabs of this device.
+      if (await S.autoResolve("v3")) await A.applyRemote(null, []);
+
+      // 3. Upload this device's changes; photos go first as their own files.
       const pending = await S.pendingV3();
-      if (
-        !files.length &&
-        !bundles.length &&
-        !pending.some((op) => op.kind !== "projects" || op.entityId !== "inbox")
-      ) {
+      if (!files.length && !seen.size && !entries.length && !pending.some((op) => op.kind !== "projects" || op.entityId !== "inbox")) {
         lastSyncAt = Date.now();
         if (!manual && !notesResult?.hasNotes) {
           status("Drive connected · no meetings yet", "idle");
           return;
         }
         status(
-          notesResult?.hasNotes
-            ? notesResult.conflicts
-              ? "Notes synced · review Notes conflicts"
-              : "Notes synced · no meeting data on Drive"
-            : "No Drive data found. Check the Google account and Client ID before adding meetings.",
+          notesResult?.hasNotes ? "Notes synced · no meeting data on Drive" : "No Drive data found. Check the Google account and Client ID before adding meetings.",
           notesResult?.hasNotes ? "success" : "error",
         );
         return;
       }
-      for (let i = 0; i < pending.length; i += 30) {
-        const batch = pending.slice(i, i + 30),
-          payload = await S.bundle(batch, "v3");
+      for (let i = 0; i < pending.length; i += 50) {
+        const batch = pending.slice(i, i + 50);
+        await uploadMedia(photoIds(batch));
+        await S.freeze(batch.map((o) => o.id));
+        const payload = await S.bundle(batch, "v3", false);
         if (payload.ops.length) {
           status("Uploading local changes to Drive…", "uploading");
           const uploaded = await upload(payload);
@@ -687,21 +847,19 @@
       lastSyncAt = Date.now();
       await A.renderConflicts();
       const stillPending = (await S.pendingV3()).length;
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       status(
-        notesResult?.conflicts
-          ? "Notes sync conflicts · review Personal Notes"
-          : A.conflicts.length
-            ? `${A.conflicts.length} sync conflict(s) · review Settings before editing those items`
-            : stillPending
-              ? "New changes are waiting for sync"
-              : "Synced · " + new Date().toLocaleTimeString(),
-        notesResult?.conflicts || A.conflicts.length
-          ? "review"
+        A.conflicts.length
+          ? `${A.conflicts.length} item(s) need review in Settings`
           : stillPending
-            ? "pending"
-            : "success",
+            ? "New changes are waiting for sync"
+            : mergedKeys.length || notesResult?.merged
+              ? "Synced " + time + " · merged edits from another device"
+              : "Synced " + time,
+        A.conflicts.length ? "review" : stillPending ? "pending" : "success",
       );
       if (stillPending) scheduleAutoSync(AUTO_SYNC_DEBOUNCE_MS);
+      else setTimeout(backgroundTransfers, 500);
     } catch (e) {
       console.error(e);
       status(
@@ -709,9 +867,7 @@
         e.code === "DRIVE_AUTH" ? "auth" : e.code === "DRIVE_SETUP" ? "setup" : "error",
       );
       if (manual) A.notice(e.message, true, { source: "drive-sync" });
-    } finally {
-      syncing = false;
-      renderSyncControls();
+      else if (e.code !== "DRIVE_AUTH" && e.code !== "DRIVE_FORBIDDEN") scheduleAutoSync(60000);
     }
   }
 
@@ -788,9 +944,34 @@
     scheduleAutoSync(1500);
   });
 
-  // 5. Background heartbeat every 3 minutes while open
+  if ($("syncTopStatus")) {
+    $("syncTopStatus").addEventListener("click", () => sync(true));
+    $("syncTopStatus").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        sync(true);
+      }
+    });
+  }
+  if ($("syncAudioToggle")) {
+    $("syncAudioToggle").checked = audioEnabled();
+    $("syncAudioToggle").onchange = () => {
+      try {
+        localStorage.setItem(AUDIO_PREF, $("syncAudioToggle").checked ? "1" : "0");
+      } catch {}
+      if ($("syncAudioToggle").checked) setTimeout(backgroundTransfers, 500);
+    };
+  }
+
+  // 5. Background heartbeat every 3 minutes while open. Google access tokens
+  // last one hour: push pending work shortly before it expires so a long
+  // meeting is not left unsynced when silent renewal needs a tap.
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
+    if (token && tokenExpiresAt - Date.now() < 5 * 60 * 1000 && tokenExpiresAt > Date.now() && syncPhase === "pending") {
+      scheduleAutoSync(500);
+      return;
+    }
     if (Date.now() - lastSyncAt < AUTO_SYNC_INTERVAL_MS && syncPhase !== "pending") return;
     scheduleAutoSync(500);
   }, 30000);

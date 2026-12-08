@@ -1,7 +1,10 @@
 import { Editor, Node, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
 import TaskList from "@tiptap/extension-task-list";
+import { TextStyle, Color } from "@tiptap/extension-text-style";
+import Highlight from "@tiptap/extension-highlight";
+import TextAlign from "@tiptap/extension-text-align";
+import { TableKit } from "@tiptap/extension-table";
 import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "@tiptap/markdown";
 
@@ -44,7 +47,26 @@ const SourceBlock = Node.create({
   parseHTML() { return [{ tag: "div[data-note-source]", getAttrs: (el) => ({ source: el.getAttribute("data-note-source"), language: el.getAttribute("data-note-language") || "" }) }]; },
   renderHTML({ node }) { return ["div", { "data-note-source": node.attrs.source, "data-note-language": node.attrs.language, class: "note-source-block" }, 0]; },
 });
-const extensions = [StarterKit.configure({ link: false }), Underline, Markdown, MeetingImage, NoteCallout, SourceBlock];
+// Every toolbar command maps to a real schema extension, so formatting is
+// part of the saved document, the undo history and the exports.
+const formatting = () => [
+  StarterKit.configure({
+    link: {
+      openOnClick: false,
+      autolink: true,
+      defaultProtocol: "https",
+      protocols: ["http", "https", "mailto"],
+      isAllowedUri: (url) => /^(https?:|mailto:)/i.test(url),
+      HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
+    },
+  }),
+  TextStyle,
+  Color,
+  Highlight.configure({ multicolor: true }),
+  TextAlign.configure({ types: ["heading", "paragraph"] }),
+  TableKit.configure({ table: { resizable: false } }),
+];
+const extensions = [...formatting(), Markdown, MeetingImage, NoteCallout, SourceBlock];
 const empty = () => ({ type: "doc", content: [{ type: "paragraph" }] });
 function plainDocument(text) {
   return { type: "doc", content: String(text).split(/\r?\n/).map((line) => ({ type: "paragraph", ...(line ? { content: [{ type: "text", text: line }] } : {}) })) };
@@ -77,7 +99,9 @@ function legacyDocument(markdown) {
 function create(host, onUpdate, options = {}) {
   return new Editor({
     element: host,
-    extensions: options.personal ? [StarterKit.configure({link:false}), Underline, TaskList, TaskItem.configure({nested:true}), MeetingImage.configure({resolvePhoto: options.resolvePhoto})] : extensions,
+    extensions: options.personal
+      ? [...formatting(), TaskList, TaskItem.configure({ nested: true }), MeetingImage.configure({ resolvePhoto: options.resolvePhoto })]
+      : [...formatting(), Markdown, MeetingImage, NoteCallout, SourceBlock, TaskList, TaskItem.configure({ nested: true })],
     content: empty(),
     editable: false,
     editorProps: { attributes: { class: "note-wysiwyg", role: "textbox", "aria-label": options.personal ? "Personal note" : "Meeting Notes", "aria-multiline": "true" } },

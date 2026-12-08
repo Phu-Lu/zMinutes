@@ -1,5 +1,21 @@
 # zMinutes
 
+## Sync and formatting overhaul (deployed after build 204)
+
+**Sync**
+- Sync runs in the background: the app is never frozen while a sync downloads, merges or uploads, and the open editor is updated in place (cursor kept) instead of being rebuilt.
+- Edits to the same meeting/task/note on two devices are **merged automatically, field by field** (title from one device, location from the other, agenda/photos/recordings/transcript segments combined by ID). If both changed the same field, the newest edit wins and the replaced version is kept in **Settings → Sync conflicts → Replaced versions**, where it can be restored. Every device computes the same merge, so merges never create new conflicts. An edit made after a deletion wins over the deletion.
+- Typing no longer creates one outbox change per pause: an unsent change is amended in place, so each sync uploads about one small change per edited item. Changes handed to an upload are frozen and never amended.
+- Photos are uploaded once as their own Drive files and referenced by ID; change files no longer embed every photo again. Older change files with embedded photos are still read.
+- Audio recordings sync in the background after notes (toggle in Settings). A failed audio or photo transfer is retried later and never blocks note sync. Remote recordings now reach devices that already had the meeting.
+- An unreadable Drive change file is skipped (reported once) instead of blocking every future sync.
+- Only one open window syncs at a time. Drive listing is incremental with a full scan once a day.
+- The top-bar chip always shows the sync state ("Synced 10:42", "Changes to sync", "Reconnect Drive"); tap it to sync now.
+
+**Formatting toolbar** (Meeting notes and Personal notes): paragraph style (Normal, Heading 1–3, Quote, Code), bold, italic, underline, strikethrough, text color, highlight, clear formatting, bulleted/numbered/check lists, indent/outdent, alignment, links (Ctrl+K), tables (with add/remove row and column), divider line, picture, undo/redo. Every button is a real editor command, so formatting is saved, synced, undoable and included in Word export. The previous toolbar edited the page behind the editor's back, which is why most of its buttons appeared to do nothing.
+
+**Update every device to this deploy (the build number after 204) before syncing.** Older builds cannot display notes that use the new formatting (headings, colors, tables) and do not download photos stored as separate Drive files.
+
 ## Home — build 41
 
 Home is the app-wide starting page. It summarizes project and meeting counts, open and overdue tasks, personal Notes, upcoming meetings, recent Notes, and project activity across all local projects. Select a task, meeting, note, or project to open it directly. Home reads existing local data and creates no new records; after Drive sync, it reflects the merged local workspace.
@@ -32,7 +48,7 @@ The GitHub Pages site is publicly reachable. This exposes the app code and inter
 
 ## Sync between devices
 
-Open **Settings → Google Drive sync** on each browser, save the same Google OAuth Web Client ID, then choose **Sync now** and authorize the same Google account. In Google Cloud, enable the Google Drive API and register `https://phu-lu.github.io` as an authorized JavaScript origin. The app uses Google's narrow `drive.file` scope. It syncs projects, meetings, tasks, and field notes; raw audio, AI API keys, and OAuth tokens stay local. Press **Sync now** in each browser session; the short-lived access token is intentionally not stored.
+Open **Settings → Google Drive sync** on each browser, save the same Google OAuth Web Client ID, then choose **Sync now** and authorize the same Google account. In Google Cloud, enable the Google Drive API and register `https://phu-lu.github.io` as an authorized JavaScript origin. The app uses Google's narrow `drive.file` scope. It syncs projects, meetings, tasks, field notes, personal Notes and photos, and (optionally) audio recordings; AI API keys stay local. The one-hour Google access token is cached on the device; when it expires, tap the sync chip to reconnect.
 
 ## Local development
 
@@ -48,7 +64,7 @@ Then open <http://127.0.0.1:4174/>. Use a secure origin (HTTPS or localhost) for
 
 Version 2 uses one IndexedDB repository for records, media, recording checkpoints, and a durable sync outbox. Existing records are migrated once; the original legacy stores are left intact. A failed save is shown explicitly instead of silently falling back to a second database. Export a backup before clearing browser data or switching devices.
 
-Drive sync uploads immutable changes only when you tap **Sync now**. A newly connected empty device will not upload its empty workspace when Drive contains no data. If a device has work but cannot see an existing Drive change history, sync pauses: verify the Google account and Client ID, then use **Start new Drive history** only for the intended first device. Uploads are read back and confirmed visible in Drive before local changes are acknowledged; an uncertain upload stays pending and can be retried. Concurrent edits are retained for resolution in Settings rather than silently overwriting each other. Deletions propagate as tombstones. Photos sync; audio, imported/exported packages, and API keys remain local. Local audio is preserved when receiving a remote meeting update. Backups include audio and attachments; restore validates and commits atomically. The original v1 Drive snapshot is not deleted or silently mixed into v2 changes. If data went missing, use **Settings → Recover missing data** to inspect local history or old Drive snapshot versions, download a copy, then add only missing records. Recovery does not replace current records. Update both devices before resuming sync.
+Drive sync runs automatically while the app is open (and on **Sync now**). A newly connected empty device will not upload its empty workspace when Drive contains no data. If a device has work but cannot see an existing Drive change history, sync pauses: verify the Google account and Client ID, then use **Start new Drive history** only for the intended first device. Uploads are read back and confirmed visible in Drive before local changes are acknowledged; an uncertain upload stays pending and can be retried. Concurrent edits are merged field by field; a replaced value is kept for restore in Settings. Deletions propagate as tombstones. Photos sync as separate Drive files; audio syncs in the background when enabled; imported/exported packages and API keys remain local. Local audio is preserved when receiving a remote meeting update. Backups include audio and attachments; restore validates and commits atomically. The original v1 Drive snapshot is not deleted or silently mixed into v2 changes. If data went missing, use **Settings → Recover missing data** to inspect local history or old Drive snapshot versions, download a copy, then add only missing records. Recovery does not replace current records. Update both devices before resuming sync.
 
 ## Recording and AI
 

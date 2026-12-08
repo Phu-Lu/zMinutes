@@ -215,13 +215,46 @@
         if (!projectIds.has(record.projectId)) record.projectId = "inbox";
     return data;
   }
+  // An unsent local change may be amended in place: nobody else has seen it,
+  // so typing produces one outbox change per entity instead of hundreds.
+  // Changes handed to an upload are frozen first and are never amended.
+  async function amendable(old, parents, protocol, journalStore = "journal") {
+    if (!old?.value || old.heads?.length !== 1) return null;
+    if (parents && !(parents.length === 1 && parents[0] === old.heads[0])) return null;
+    const head = await get(journalStore, old.heads[0]);
+    if (!head || head.uploaded || head.frozen || head.value === null) return null;
+    if (journalStore === "journal" && (head.protocol || "v2") !== protocol) return null;
+    return head;
+  }
+  // The replacement gets a fresh ID (a stale tab still writing against the old
+  // head keeps producing a visible conflict). The retired change stays in the
+  // local journal for ancestry, is never uploaded, and the replacement names
+  // it as a parent so it is superseded everywhere.
+  function amendOp(head, value) {
+    const base = head.base || head.parents;
+    return {
+      retired: { ...head, uploaded: true, localOnly: true },
+      op: { ...head, id: crypto.randomUUID(), parents: [...base, head.id], base, value },
+    };
+  }
   async function put(kind, value, parents) {
     return serial(async () => {
       value = M.normalize(kind, value);
       const protocol = (await get("meta", "drive-v3-cutover")) ? "v3" : "v2";
       const key = M.key(kind, value.id),
         old = await get("entities", key),
-        id = crypto.randomUUID(),
+        head = await amendable(old, parents, protocol);
+      if (head) {
+        const { op, retired } = amendOp(head, M.publicValue(kind, value));
+        await transaction(["entities", "journal"], (tx) => {
+          tx.objectStore("entities").put({ kind, id: value.id, value, heads: [op.id] }, key);
+          tx.objectStore("journal").put(retired, retired.id);
+          tx.objectStore("journal").put(op, op.id);
+        });
+        notify();
+        return value;
+      }
+      const id = crypto.randomUUID(),
         op = {
           id,
           kind,
@@ -486,10 +519,11 @@
       notify();
     });
   }
-  async function bundle(ops, protocol = "v2") {
+  // embedMedia=false: photos travel as separate Drive files (see zminutes-sync).
+  async function bundle(ops, protocol = "v2", embedMedia = true) {
     const media = {},
       ids = new Set();
-    for (const op of ops)
+    if (embedMedia) for (const op of ops)
       for (const p of op.value?.photos || []) if (p.mediaId) ids.add(p.mediaId);
     for (const id of ids) {
       const item = await get("media", id);
@@ -499,9 +533,94 @@
     return {
       app: "zMinutes",
       format: "changes-" + protocol,
-      ops: ops.filter((o) => o.kind !== "files").map(({ uploaded, ...o }) => o),
+      ops: ops.filter((o) => o.kind !== "files").map(wireOp),
       media,
     };
+  }
+  const wireOp = ({ uploaded, frozen, base, localOnly, ...o }) => o;
+  // Mark changes as handed to an upload so they are never amended afterwards,
+  // even if the upload's outcome is unknown.
+  async function freeze(ids, journalStore = "journal") {
+    return serial(async () => {
+      const wanted = new Set(ids), ops = (await all(journalStore)).filter((o) => wanted.has(o.id) && !o.frozen);
+      if (!ops.length) return;
+      await transaction([journalStore], (tx) => {
+        for (const op of ops) tx.objectStore(journalStore).put({ ...op, frozen: true }, op.id);
+      });
+    });
+  }
+  async function putMedia(id, blob, name) {
+    await transaction(["media"], (tx) =>
+      tx.objectStore("media").put({ id, blob, name: name || "Attachment", type: blob.type, created: Date.now() }, id),
+    );
+  }
+  // Keep each synced recording's local audio and accept remote Drive references.
+  function withLocalAudio(value, prior) {
+    if (!value || !Array.isArray(value.recordings)) return value;
+    const local = new Map((prior?.recordings || []).map((r) => [r.id, r]));
+    value.recordings = value.recordings.map((r) => {
+      const mine = local.get(r.id);
+      return {
+        ...r,
+        audioId: mine?.audioId || r.audioId || "",
+        driveFileId: r.driveFileId || mine?.driveFileId || "",
+        driveMimeType: r.driveMimeType || mine?.driveMimeType || "",
+        driveSize: r.driveSize || mine?.driveSize || 0,
+      };
+    });
+    const withAudio = value.recordings.filter((r) => r.audioId);
+    if ("audioId" in value)
+      value.audioId = withAudio.length ? withAudio[withAudio.length - 1].audioId : value.recordings.length ? "" : prior?.audioId || "";
+    return value;
+  }
+  function validateBundle(b, protocol) {
+    if (b?.app !== "zMinutes" || b.format !== "changes-" + protocol || !Array.isArray(b.ops))
+      throw new Error("Invalid Drive changes");
+    M.reduce(b.ops);
+    if (b.ops.some((o) => o.kind === "notes")) throw new Error("Personal Notes require their separate sync journal");
+    if (b.ops.some((o) => o.kind === "files")) throw new Error("File records are local");
+    for (const m of Object.values(b.media || {}))
+      if (!m?.data?.startsWith("data:image/")) throw new Error("Unsupported synced attachment");
+  }
+  // Turns every concurrent edit into one merged change (inside serial()).
+  async function resolveInside(protocol, extraOps = []) {
+    const journal = [...(await all("journal")).filter((o) => (o.protocol || "v2") === protocol), ...extraOps];
+    const resolutions = M.resolveConflicts(journal);
+    if (!resolutions.length) return { ops: [], rows: [], copies: [] };
+    const entities = new Map((await all("entities")).map((r) => [M.key(r.kind, r.id), r]));
+    const ops = [], rows = [], copies = [];
+    for (const r of resolutions) {
+      const op = { id: crypto.randomUUID(), kind: r.kind, entityId: r.entityId, parents: r.heads,
+        value: r.value, uploaded: false, protocol };
+      const prior = entities.get(r.key)?.value;
+      const value = r.value ? withLocalAudio(M.normalize(r.kind, r.value), prior) : null;
+      ops.push(op);
+      rows.push({ kind: r.kind, id: r.entityId, value, heads: [op.id] });
+      for (const loser of r.losers)
+        copies.push({ key: r.key, kind: r.kind, id: r.entityId, fields: r.fields,
+          title: loser.value?.title || loser.value?.name || "", versionId: loser.id,
+          value: loser.value, savedAt: Date.now() });
+    }
+    return { ops, rows, copies };
+  }
+  function writeResolution(tx, { ops, rows, copies }, priorCopies) {
+    for (const op of ops) tx.objectStore("journal").put(op, op.id);
+    for (const row of rows) tx.objectStore("entities").put(row, M.key(row.kind, row.id));
+    if (copies.length) {
+      const known = new Set((priorCopies || []).map((c) => c.versionId));
+      const merged = [...copies.filter((c) => !known.has(c.versionId)), ...(priorCopies || [])].slice(0, 60);
+      tx.objectStore("meta").put(merged, "conflict-copies");
+    }
+  }
+  async function autoResolve(protocol = "v3") {
+    return serial(async () => {
+      const result = await resolveInside(protocol);
+      if (!result.ops.length) return 0;
+      const prior = await get("meta", "conflict-copies");
+      await transaction(["entities", "journal", "meta"], (tx) => writeResolution(tx, result, prior));
+      notify();
+      return result.ops.length;
+    });
   }
   async function acknowledge(ids) {
     return serial(async () => {
@@ -527,78 +646,61 @@
       return legacy.length;
     });
   }
+  // Applies remote changes, then merges any concurrent edits field by field.
+  // Returns the entity keys whose visible value changed.
   async function merge(bundles, protocol = "v2") {
     const media = [];
     for (const b of bundles) {
-      if (
-        b?.app !== "zMinutes" ||
-        b.format !== "changes-" + protocol ||
-        !Array.isArray(b.ops)
-      )
-        throw new Error("Invalid Drive changes");
-      M.reduce(b.ops);
-      if (b.ops.some(o => o.kind === "notes")) throw new Error("Personal Notes require their separate sync journal");
-      for (const [id, m] of Object.entries(b.media || {})) {
-        if (!m.data?.startsWith("data:image/"))
-          throw new Error("Unsupported synced attachment");
-        media.push({
-          id,
-          name: m.name,
-          blob: await (await fetch(m.data)).blob(),
-        });
-      }
+      validateBundle(b, protocol);
+      for (const [id, m] of Object.entries(b.media || {}))
+        media.push({ id, name: m.name, blob: await (await fetch(m.data)).blob() });
     }
     return serial(async () => {
       const known = (await all("journal")).filter((o) => (o.protocol || "v2") === protocol),
-        old = await all("entities"),
-        byId = new Map(known.map((o) => [o.id, o]));
+        old = new Map((await all("entities")).map((r) => [M.key(r.kind, r.id), r])),
+        byId = new Map(known.map((o) => [o.id, o])),
+        incoming = [];
       for (const b of bundles)
         for (const o of b.ops) {
-          if (o.kind === "files") throw new Error("File records are local");
           if (byId.has(o.id)) {
             M.reduce([byId.get(o.id), o]);
             continue;
           }
-          byId.set(o.id, {
-            ...o,
-            value: M.publicValue(o.kind, o.value),
-            uploaded: true,
-            protocol,
-          });
+          const op = { ...o, value: M.publicValue(o.kind, o.value), uploaded: true, protocol };
+          byId.set(o.id, op);
+          incoming.push(op);
         }
       const reduced = M.reduce([...byId.values()]);
+      const touched = new Set(incoming.map((o) => M.key(o.kind, o.entityId)));
+      const rows = [];
+      for (const key of touched) {
+        const heads = reduced.heads[key];
+        if (!heads) continue;
+        const prior = old.get(key), sample = byId.get(heads[0]), entry = reduced.entities[key];
+        if (same(prior?.heads, heads)) continue;
+        const value = entry ? withLocalAudio(M.normalize(sample.kind, entry.value), prior?.value) : null;
+        rows.push({ kind: sample.kind, id: sample.entityId, value, heads });
+      }
+      const resolution = await resolveInside(protocol, incoming);
+      const resolvedKeys = new Set(resolution.rows.map((r) => M.key(r.kind, r.id)));
+      const priorCopies = await get("meta", "conflict-copies");
       await transaction(["entities", "journal", "media", "meta"], (tx) => {
         for (const item of media) tx.objectStore("media").put(item, item.id);
-        for (const op of byId.values())
-          tx.objectStore("journal").put(op, op.id);
-        for (const [key, heads] of Object.entries(reduced.heads)) {
-          const prior = old.find((r) => M.key(r.kind, r.id) === key),
-            entry = reduced.entities[key],
-            sample = byId.get(heads[0]);
-          // Keep this device's visible version if concurrent edits disagree.
-          // Every version remains in the journal and the user must resolve it.
-          const conflicted = reduced.conflicts.some((c) => c.key === key);
-          let value =
-            conflicted && prior?.value
-              ? M.normalize(sample.kind, prior.value)
-              : entry
-                ? M.normalize(sample.kind, entry.value)
-                : null;
-          if (value && sample.kind === "meetings" && prior?.value) {
-            value.audioId = prior.value.audioId || "";
-            value.recordings = prior.value.recordings || [];
-          }
-          tx.objectStore("entities").put(
-            { kind: sample.kind, id: sample.entityId, value, heads },
-            key,
-          );
-        }
-        tx.objectStore("meta").put(reduced.conflicts, "conflicts");
+        for (const op of incoming) tx.objectStore("journal").put(op, op.id);
+        for (const row of rows)
+          if (!resolvedKeys.has(M.key(row.kind, row.id)))
+            tx.objectStore("entities").put(row, M.key(row.kind, row.id));
+        writeResolution(tx, resolution, priorCopies);
       });
-      notify();
-      return reduced.conflicts;
+      const changed = [...new Set([...rows.map((r) => M.key(r.kind, r.id)), ...resolvedKeys])].filter((key) => {
+        const next = resolution.rows.find((r) => M.key(r.kind, r.id) === key) || rows.find((r) => M.key(r.kind, r.id) === key);
+        return !same(old.get(key)?.value ?? null, next?.value ?? null);
+      });
+      if (incoming.length || resolution.ops.length) notify();
+      return { changed, merged: resolution.copies.length ? [...new Set(resolution.copies.map((c) => c.key))] : [], conflicts: [] };
     });
   }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   async function checkpoint(session, index, bytes) {
     await transaction(["sessions", "chunks"], (tx) => {
       tx.objectStore("sessions").put(session, session.id);
@@ -639,6 +741,13 @@
     acknowledge,
     republishLegacy,
     merge,
+    autoResolve,
+    validateBundle,
+    freeze,
+    putMedia,
+    amendable,
+    amendOp,
+    withLocalAudio,
     get,
     all,
     toDataURL,

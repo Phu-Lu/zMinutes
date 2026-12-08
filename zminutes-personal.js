@@ -415,6 +415,35 @@
     }
     await conflicts();
   }
+  // After a background sync: update the list, and update the open note in
+  // place (keeping the cursor) instead of rebuilding the editor.
+  async function refreshAfterSync() {
+    rows = await P.all();
+    if (A.section !== "personal") {
+      if (A.section === "home") await A.renderHome?.();
+      return;
+    }
+    renderList();
+    if (current && !job && !capture) {
+      const row = rows.find((r) => r.id === current.id);
+      if (!row?.value) {
+        if (!dirty) await render();
+      } else if (JSON.stringify(row.heads) !== JSON.stringify(current.heads) && !dirty) {
+        current = row;
+        if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(row.value.noteDoc || ZMinutesTiptap.empty())) {
+          const { from, to } = editor.state.selection;
+          editor.commands.setContent(row.value.noteDoc || ZMinutesTiptap.empty(), { emitUpdate: false });
+          const max = editor.state.doc.content.size;
+          try {
+            editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+          } catch {}
+        }
+        if (document.activeElement !== $("pnTitle")) $("pnTitle").value = row.value.title;
+        if (document.activeElement !== $("pnLabels")) $("pnLabels").value = row.value.labels.join(", ");
+      }
+    }
+    await conflicts();
+  }
   async function createNoteInGroup(groupName = "") {
     if (A.recording || job) throw new Error("Finish audio work first.");
     await flush();
@@ -456,25 +485,8 @@
       <p id="pnStatus" role="status" hidden></p>
       <section id="pnReview" hidden><div class="pn-review-head"><h2>Review transcript</h2><button id="pnCancel" type="button">Cancel transcription</button></div><progress id="pnProgress" value="0" max="1"></progress><textarea id="pnTranscript" aria-label="Review transcript"></textarea><div class="personal-actions"><button id="pnInsert" class="primary">Insert into note</button><button id="pnAppend">Append to note</button></div><p id="pnInsertHint"></p></section>
       <div class="pn-compose">
-        <div class="personal-tools" role="toolbar" aria-label="Note formatting">${[
-          ["heading", "H2", "Heading (or type /h)"],
-          ["bold", "B", "Bold (Ctrl+B)"],
-          ["italic", "I", "Italic (Ctrl+I)"],
-          ["underline", "U", "Underline (Ctrl+U)"],
-          ["strike", "S", "Strikethrough"],
-          ["bulletList", "•", "Bullet list"],
-          ["orderedList", "1.", "Numbered list"],
-          ["taskList", "☑", "Checklist (or type /t)"],
-          ["undo", "↶", "Undo"],
-          ["redo", "↷", "Redo"],
-        ]
-          .map(
-            ([cmd, glyph, label]) =>
-              `<button data-pn-command="${cmd}" type="button" title="${label}" aria-label="${label}">${glyph}</button>`,
-          )
-          .join(
-            "",
-          )}<label class="pn-tool-btn" title="Insert picture" aria-label="Insert picture">🖼<input id="pnImage" type="file" accept="image/*" hidden></label><span class="note-toolbar-spacer"></span><div class="pn-audiobar"><button id="pnRecord" class="pn-record-pill" type="button">Record</button><span id="pnTimer">00:00</span><label class="pn-auto-cloud" title="After you stop recording, sends the audio to your selected AI provider and shows the transcript for review"><input id="pnConsent" type="checkbox"> Auto-transcribe</label></div></div>
+        <div id="pnFormat" aria-label="Note formatting"></div>
+        <div class="personal-tools" role="group" aria-label="Note audio"><input id="pnImage" type="file" accept="image/*" hidden><span class="note-toolbar-spacer"></span><div class="pn-audiobar"><button id="pnRecord" class="pn-record-pill" type="button">Record</button><span id="pnTimer">00:00</span><label class="pn-auto-cloud" title="After you stop recording, sends the audio to your selected AI provider and shows the transcript for review"><input id="pnConsent" type="checkbox"> Auto-transcribe</label></div></div>
         <div id="pnEditor"></div>
       </div>
       <section id="pnAudioSection" class="personal-audio"><div class="pn-audio-head"><h2>Voice recordings</h2><span class="pn-note">Stored locally on this device</span></div><div id="pnRecordings"></div><details id="pnRecoveryDrawer" class="pn-sub-drawer"><summary>Interrupted recordings</summary><div id="pnRecovery"></div></details></section>
@@ -494,6 +506,7 @@
       errorOnInvalidContent: true,
     });
     editor.setEditable(!n.trashed, false);
+    ZMinutesToolbar.attach($("pnFormat"), { onImage: () => $("pnImage").click() }).bind(editor);
     editor.on("selectionUpdate", () => {
       updateToolbarState();
       if (editor.isFocused)
@@ -1108,49 +1121,75 @@
       });
     };
   }
+  // Runs in the background while the user keeps typing: no app freeze, and
+  // the open note is refreshed only if it has no unsaved edits.
   async function sync(drive) {
     await flush();
-    document.querySelector(".app").inert = true;
-    try {
-      drive.onProgress?.("downloading");
-      const seen = new Set((await S.get("meta", "personal-seen-v1")) || []),
-        files = await drive.list(
-          "trashed=false and appProperties has { key='zminutes' and value='notes-v1' }",
-        );
-      const bundles = [],
-        received = [];
-      for (const f of files)
-        if (!seen.has(f.id)) {
-          bundles.push(
-            await drive.api("drive/v3/files/" + f.id + "?alt=media"),
-          );
-          received.push(f.id);
+    drive.onProgress?.("downloading");
+    const seen = new Set((await S.get("meta", "personal-seen-v1")) || []),
+      bad = new Set((await S.get("meta", "personal-bad-v1")) || []),
+      files = await drive.list(
+        "trashed=false and appProperties has { key='zminutes' and value='notes-v1' }",
+      );
+    const entries = [];
+    for (const f of files)
+      if (!seen.has(f.id) && !bad.has(f.id))
+        try {
+          entries.push({ id: f.id, bundle: await drive.api("drive/v3/files/" + f.id + "?alt=media") });
+        } catch (e) {
+          if (!drive.unreadable?.(e)) throw e;
+          console.warn("Skipping unreadable Notes change file", f.id, e);
+          bad.add(f.id);
         }
-      if (bundles.length) {
-        await P.merge(bundles);
-        received.forEach((id) => seen.add(id));
-        await S.meta("personal-seen-v1", [...seen]);
+    const valid = entries.filter((entry) => {
+      try {
+        P.validateBundle(entry.bundle);
+        return true;
+      } catch (e) {
+        console.warn("Skipping unreadable Notes change file", entry.id, e);
+        bad.add(entry.id);
+        return false;
       }
-      const pending = await P.pending();
-      for (let i = 0; i < pending.length; i += 200) {
-        drive.onProgress?.("uploading");
-        const batch = pending.slice(i, i + 200),
-          payload = await P.bundle(batch),
-          file = await drive.upload(payload, "notes-v1");
-        await drive.verifyUpload(file, payload);
-        await P.acknowledge(batch.map((o) => o.id));
-        seen.add(file.id);
-        await S.meta("personal-seen-v1", [...seen]);
+    });
+    const before = JSON.stringify((await P.all()).map((r) => [r.id, r.heads]));
+    const copiesBefore = ((await S.get("meta", "conflict-copies")) || []).length;
+    if (valid.length) {
+      try {
+        await P.merge(valid.map((e) => e.bundle));
+      } catch {
+        for (const entry of valid)
+          try {
+            await P.merge([entry.bundle]);
+          } catch (err) {
+            console.warn("Skipping Notes change file", entry.id, err);
+            bad.add(entry.id);
+          }
       }
-      if (A.section === "personal") await render();
-      else if (received.length && A.section === "home") await A.renderHome();
-      return {
-        hasNotes: (await P.all()).some((r) => r.value),
-        conflicts: (await P.conflicts()).length,
-      };
-    } finally {
-      document.querySelector(".app").inert = false;
     }
+    entries.forEach((e) => seen.add(e.id));
+    await S.meta("personal-seen-v1", [...seen]);
+    await S.meta("personal-bad-v1", [...bad]);
+    await P.autoResolve();
+    const pending = await P.pending();
+    for (let i = 0; i < pending.length; i += 200) {
+      drive.onProgress?.("uploading");
+      const batch = pending.slice(i, i + 200);
+      if (drive.uploadMedia) await drive.uploadMedia(drive.photoIds(batch));
+      await S.freeze(batch.map((o) => o.id), "personalJournal");
+      const payload = await P.bundle(batch, !drive.uploadMedia),
+        file = await drive.upload(payload, "notes-v1");
+      await drive.verifyUpload(file, payload);
+      await P.acknowledge(batch.map((o) => o.id));
+      seen.add(file.id);
+      await S.meta("personal-seen-v1", [...seen]);
+    }
+    const changed = before !== JSON.stringify((await P.all()).map((r) => [r.id, r.heads]));
+    if (changed) await refreshAfterSync();
+    return {
+      hasNotes: (await P.all()).some((r) => r.value),
+      conflicts: (await P.conflicts()).length,
+      merged: ((await S.get("meta", "conflict-copies")) || []).length > copiesBefore,
+    };
   }
   async function exportNote(type) {
     await flush();

@@ -154,6 +154,36 @@
     A.render();
     await A.renderConflicts();
   };
+  // Show data that arrived from Drive or another tab without destroying the
+  // open editor. Records with unsaved local edits keep their local copy and
+  // their old parents, so the next save is merged field by field instead of
+  // silently overwriting what the other device changed.
+  A.applyRemote = async (changed = null, merged = []) => {
+    const snap = await S.snapshot(),
+      rows = await S.all("entities"),
+      busy = new Set(A.pending.keys());
+    if (A.meetingId && A.richNotes?.isDirty()) busy.add(M.key("meetings", A.meetingId));
+    for (const kind of M.kinds)
+      snap[kind] = snap[kind].map((r) =>
+        busy.has(M.key(kind, r.id)) ? A.data[kind].find((x) => x.id === r.id) || r : r,
+      );
+    const heads = Object.fromEntries(rows.map((r) => [M.key(r.kind, r.id), r.heads]));
+    for (const k of busy) if (A.heads[k]) heads[k] = A.heads[k];
+    A.data = snap;
+    A.heads = heads;
+    if (!A.data.projects.some((p) => p.id === A.project)) A.project = "inbox";
+    if (A.meetingId && !A.current()) {
+      A.meetingId = null;
+      A.richNotes?.reset();
+    }
+    const openKey = A.meetingId && M.key("meetings", A.meetingId);
+    if (A.meetingId && !busy.has(openKey) && (!changed || changed.includes(openKey)))
+      A.richNotes?.refresh(A.current());
+    A.render();
+    await A.renderConflicts();
+    if (openKey && merged.includes(openKey))
+      A.notice("Edits from another device were merged into this meeting. The replaced text is kept in Settings → Sync conflicts.");
+  };
   A.navigate = async (section, project = A.project) => {
     if (A.personal?.busy()) throw new Error("Stop recording or cancel transcription in Notes before leaving.");
     await A.flush();
@@ -360,7 +390,12 @@
       .join("")}</div>`;
   };
   A.renderConflicts = async () => {
-    const conflicts = ZMinutesModel.reduce(await S.all("journal")).conflicts;
+    // Only the active protocol's history counts: pre-cutover v2 changes are
+    // an older, separate history and never conflict with v3 changes.
+    const protocol = (await S.get("meta", "drive-v3-cutover")) ? "v3" : "v2";
+    const conflicts = ZMinutesModel.reduce(
+      (await S.all("journal")).filter((o) => (o.protocol || "v2") === protocol),
+    ).conflicts;
     A.conflicts = conflicts;
     $("conflictList").innerHTML = conflicts
       .map(
@@ -368,7 +403,47 @@
           `<article class="ov-card"><h3>Conflicting ${A.esc(c.kind)}: ${A.esc(c.versions.find((v) => v.value)?.value.title || c.id)}</h3><p>Both versions are retained. Select the version to keep.</p>${c.versions.map((v, j) => `<details><summary>Version ${j + 1}${v.value ? "" : " — Deleted"}</summary><pre>${A.esc(JSON.stringify(v.value, null, 2))}</pre><button class="secondary" data-resolve="${i}" data-version="${j}">Use this version</button></details>`).join("")}</article>`,
       )
       .join("");
-    $("conflictCount").textContent = String(conflicts.length);
+    const copies = (await S.get("meta", "conflict-copies")) || [];
+    A.conflictCopies = copies;
+    const when = (ms) => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const kindName = { meetings: "Meeting", tasks: "Task", fieldNotes: "Field note", projects: "Project", notes: "Personal note" };
+    if ($("conflictCopies"))
+      $("conflictCopies").innerHTML = copies.length
+        ? copies
+            .map(
+              (c, i) =>
+                `<details class="conflict-copy"><summary><strong>${A.esc(kindName[c.kind] || c.kind)}: ${A.esc(c.title || "Untitled")}</strong> <small>${A.esc((c.fields || []).join(", "))} · replaced ${A.esc(when(c.savedAt))}</small></summary><pre>${A.esc(c.value?.note || JSON.stringify(c.value, null, 2))}</pre><div class="settings-actions"><button class="secondary" data-restore-copy="${i}">Restore this version</button><button class="link-btn" data-dismiss-copy="${i}">Dismiss</button></div></details>`,
+            )
+            .join("")
+        : '<p class="settings-help">None.</p>';
+    $("conflictCount").textContent = String(conflicts.length + copies.length);
+  };
+  A.restoreConflictCopy = async (index, dismissOnly = false) => {
+    const copies = (await S.get("meta", "conflict-copies")) || [],
+      copy = copies[index];
+    if (!copy) return;
+    if (!dismissOnly) {
+      if (!confirm("Replace the current version with this earlier one? The current version stays in history.")) return;
+      await A.flush();
+      if (copy.kind === "notes") {
+        const row = (await ZMinutesPersonalStore.all()).find((r) => r.id === copy.id);
+        await ZMinutesPersonalStore.save({ ...copy.value, recordings: row?.value?.recordings || copy.value.recordings, updated: Date.now() });
+        await A.personal?.render?.();
+      } else {
+        const current = A.data[copy.kind].find((r) => r.id === copy.id);
+        const value = { ...copy.value };
+        if (copy.kind === "meetings" && current) {
+          value.recordings = current.recordings;
+          value.audioId = current.audioId;
+        }
+        A.richNotes?.reset();
+        await A.save(copy.kind, value);
+      }
+    }
+    copies.splice(index, 1);
+    await S.meta("conflict-copies", copies);
+    await A.reload();
+    if (!dismissOnly) A.notice("Earlier version restored.");
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -502,6 +577,10 @@
         } else await S.remove(c.kind, c.id);
         return A.reload();
       }
+      if (b.dataset.restoreCopy !== undefined)
+        return A.restoreConflictCopy(Number(b.dataset.restoreCopy));
+      if (b.dataset.dismissCopy !== undefined)
+        return A.restoreConflictCopy(Number(b.dataset.dismissCopy), true);
       if (b.dataset.insert) {
         A.richNotes?.insertCallout(b.dataset.insert);
         return;
@@ -871,7 +950,7 @@
     }
   });
   window.addEventListener("zminutes:externalchange", () => {
-    if (A.ready && !A.recording) A.run(A.reload);
+    if (A.ready && !A.recording) A.run(() => A.applyRemote());
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) A.run(A.flush);

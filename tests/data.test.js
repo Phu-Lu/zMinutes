@@ -145,7 +145,9 @@ test("concurrent remote change cannot silently hide this device's meeting", asyn
   const meeting = (await S.snapshot()).meetings[0];
   assert.equal(meeting.title, "Phone meeting");
   assert.equal(meeting.note, "Unsynced field notes");
-  assert.equal(M.reduce(await S.all("journal")).conflicts.length, 1);
+  // Concurrent edits are merged automatically; the replaced version stays recoverable.
+  assert.equal(M.reduce(await S.all("journal")).conflicts.length, 0);
+  assert.equal((await S.get("meta", "conflict-copies"))[0].value.title, "Older PC copy");
 });
 test("legacy records mistakenly marked uploaded are queued once for v2 publishing", async () => {
   const { store: S } = repository();
@@ -391,7 +393,7 @@ test("rich Notes migration saves original first, is idempotent, and survives bac
 test("v3 cutover isolates old journal and preserves independent rich Notes conflicts", async () => {
   const { store: S } = repository();
   await S.init();
-  await S.put("meetings", { id: "m", title: "Local", note: "Old" });
+  await S.put("meetings", { id: "m", title: "Local", note: "Old", updated: 2000 });
   await S.cutoverV3();
   const before = await S.pendingV3();
   assert.ok(before.some((op) => op.kind === "meetings"));
@@ -399,11 +401,12 @@ test("v3 cutover isolates old journal and preserves independent rich Notes confl
   const original = (await S.snapshot()).meetings.find((m) => m.id === "m");
   await S.merge([{ app: "zMinutes", format: "changes-v3", ops: [{
     id: "remote-v3", kind: "meetings", entityId: "m", parents: [],
-    value: M.publicValue("meetings", { ...original, title: "Remote" }),
+    value: M.publicValue("meetings", { ...original, title: "Remote", updated: 1000 }),
   }] }], "v3");
   const conflicts = M.reduce((await S.all("journal")).filter((op) => op.protocol === "v3")).conflicts;
-  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts.length, 0);
   assert.equal((await S.snapshot()).meetings.find((m) => m.id === "m").title, "Local");
+  assert.ok((await S.get("meta", "conflict-copies")).some((c) => c.value.title === "Remote"));
   await assert.rejects(() => S.merge([{ app: "zMinutes", format: "changes-v2", ops: [] }], "v3"));
 });
 test("inline Notes photo keeps stable photo ID through backup and restore", async () => {
@@ -425,4 +428,79 @@ test("inline Notes photo keeps stable photo ID through backup and restore", asyn
   assert.ok(meeting.photos[0].mediaId);
   assert.equal(meeting.noteDoc.content[0].content[1].attrs.photoId, meeting.photos[0].id);
   assert.ok(await T.get("media", meeting.photos[0].mediaId));
+});
+
+test("field-level merge keeps both devices' edits and is identical on every device", () => {
+  const meeting = (extra) => M.normalize("meetings", { id: "m", title: "Base", location: "HQ", agenda: [{ id: "a1", text: "One" }], ...extra });
+  const base = { id: "base", kind: "meetings", entityId: "m", parents: [], value: M.publicValue("meetings", meeting({ updated: 1 })) };
+  const pc = { id: "pc", kind: "meetings", entityId: "m", parents: ["base"], value: M.publicValue("meetings", meeting({ title: "PC title", updated: 5,
+    agenda: [{ id: "a1", text: "One" }, { id: "a2", text: "From PC" }] })) };
+  const phone = { id: "phone", kind: "meetings", entityId: "m", parents: ["base"], value: M.publicValue("meetings", meeting({ location: "Site B", updated: 3,
+    agenda: [{ id: "a1", text: "One", done: true }, { id: "a3", text: "From phone" }], recordings: [{ id: "r1", label: "Clip", driveFileId: "drive-1" }] })) };
+  const [r] = M.resolveConflicts([base, pc, phone]);
+  assert.equal(r.value.title, "PC title");
+  assert.equal(r.value.location, "Site B");
+  assert.deepEqual(r.value.agenda.map((a) => a.id).sort(), ["a1", "a2", "a3"]);
+  assert.equal(r.value.agenda.find((a) => a.id === "a1").done, true);
+  assert.equal(r.value.recordings[0].driveFileId, "drive-1");
+  assert.equal(r.losers.length, 0);
+  const [again] = M.resolveConflicts([phone, base, pc]);
+  assert.deepEqual(again.value, r.value);
+  // Two devices writing their own merge change still converge without a new conflict.
+  const m1 = { id: "m1", kind: "meetings", entityId: "m", parents: ["pc", "phone"], value: r.value };
+  const m2 = { id: "m2", kind: "meetings", entityId: "m", parents: ["pc", "phone"], value: again.value };
+  assert.equal(M.reduce([base, pc, phone, m1, m2]).conflicts.length, 0);
+});
+test("same field edited on both devices: newest wins, the other is returned for recovery; edit beats delete", () => {
+  const doc = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const v = (id, parents, text, updated) => ({ id, kind: "meetings", entityId: "m", parents,
+    value: M.publicValue("meetings", { id: "m", title: "T", noteDoc: doc(text), updated }) });
+  const [r] = M.resolveConflicts([v("b", [], "base", 1), v("x", ["b"], "older", 2), v("y", ["b"], "newer", 3)]);
+  assert.equal(r.value.note, "newer");
+  assert.deepEqual(r.fields, ["noteDoc"]);
+  assert.equal(r.losers[0].value.note, "older");
+  const del = { id: "d", kind: "meetings", entityId: "m", parents: ["b"], value: null };
+  const [kept] = M.resolveConflicts([v("b", [], "base", 1), del, v("e", ["b"], "edited", 4)]);
+  assert.equal(kept.value.note, "edited");
+  const [gone] = M.resolveConflicts([v("b", [], "base", 1), del, { ...v("u", ["b"], "base", 1), id: "u" }]);
+  assert.equal(gone.value, null);
+});
+test("typing amends one unsent change; frozen changes and stale tabs are never overwritten", async () => {
+  const { store: S } = repository();
+  await S.init();
+  await S.put("tasks", { id: "t", title: "a" });
+  let heads = (await S.get("entities", "tasks:t")).heads;
+  for (const title of ["ab", "abc", "abcd"]) {
+    await S.put("tasks", { id: "t", title }, heads);
+    heads = (await S.get("entities", "tasks:t")).heads;
+  }
+  const mine = async () => (await S.pending()).filter((o) => o.entityId === "t");
+  assert.equal((await mine()).length, 1);
+  assert.equal((await mine())[0].value.title, "abcd");
+  assert.equal(M.reduce(await S.all("journal")).conflicts.length, 0);
+  await S.freeze(heads);
+  await S.put("tasks", { id: "t", title: "after upload" }, heads);
+  assert.equal((await mine()).length, 2);
+  const stale = heads;
+  const now = (await S.get("entities", "tasks:t")).heads;
+  await S.put("tasks", { id: "t", title: "tab A" }, now);
+  await S.put("tasks", { id: "t", title: "tab B (stale)" }, stale);
+  assert.equal((await S.get("entities", "tasks:t")).heads.length, 2);
+  assert.ok(!(await S.bundle(await S.pending(), "v2")).ops.some((o) => "frozen" in o || "base" in o));
+});
+test("a remote recording reference is received without losing this device's audio", async () => {
+  const { store: S } = repository();
+  await S.init();
+  await S.put("meetings", { id: "m", title: "Meet", recordings: [{ id: "r1", audioId: "local-1", label: "Mine" }] });
+  const mine = (await S.pending()).find((o) => o.entityId === "m");
+  await S.freeze([mine.id]);
+  await S.merge([{ app: "zMinutes", format: "changes-v2", media: {}, ops: [{
+    id: "remote", kind: "meetings", entityId: "m", parents: [mine.id],
+    value: M.publicValue("meetings", { id: "m", title: "Meet", recordings: [
+      { id: "r1", label: "Mine", driveFileId: "drive-r1" }, { id: "r2", label: "Phone clip", driveFileId: "drive-r2" }] }) }] }]);
+  const m = (await S.snapshot()).meetings[0];
+  assert.equal(m.recordings.length, 2);
+  assert.equal(m.recordings[0].audioId, "local-1");
+  assert.equal(m.recordings[1].driveFileId, "drive-r2");
+  assert.equal(m.audioId, "local-1");
 });
