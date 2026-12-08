@@ -425,8 +425,9 @@
           ...tasks()
             .filter((t) => allowed(t) && t.due === day)
             .map((t) => ({ title: t.title, type: "Deadline", tone: "orange" })),
+          // Google / .ics events belong to no project: always show them.
           ...remote
-            .filter((x) => allowed(x) && x.date === day)
+            .filter((x) => x.date === day)
             .map((x) => ({ title: x.title, type: "Google Calendar", tone: "blue", eventId: x.id })),
         ];
       const cells = Array.from({ length: 42 }, (_, i) => {
@@ -438,7 +439,7 @@
       }).join("");
       box.innerHTML =
         head("Calendar", "All meetings, Google Calendar events, and task deadlines in one place.") +
-        `<section class="ov-card calendar-card"><div class="calendar-toolbar"><button class="secondary" data-month="-1" aria-label="Previous month">‹</button><h2>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><select id="calendarProjectFilter" aria-label="Filter calendar by project"><option value="all">All projects</option>${A.data.projects.map(p => `<option value="${e(p.id)}" ${projectId === p.id ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select><button class="secondary" data-month="1" aria-label="Next month">›</button><button class="secondary" data-today>Today</button></div><div class="calendar-grid calendar-weekdays">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => "<span>" + x + "</span>").join("")}</div><div class="calendar-grid">${cells}</div><div class="calendar-selected"><h3>${e(date(A.day))}</h3><div class="calendar-create"><button class="primary" data-create-meeting>+ Meeting</button><button class="secondary" data-create-task>+ Task</button></div>${
+        `<section class="ov-card calendar-card"><div class="calendar-toolbar"><button class="secondary" data-month="-1" aria-label="Previous month">‹</button><h2>${first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><select id="calendarProjectFilter" aria-label="Filter calendar by project"><option value="all">All projects</option>${A.data.projects.map(p => `<option value="${e(p.id)}" ${projectId === p.id ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select><button class="secondary" data-month="1" aria-label="Next month">›</button><button class="secondary" data-today>Today</button><button class="secondary" id="calendarGoogleSyncBtn" title="Sync upcoming meetings from Google Calendar (same as Home)">Sync Google</button></div><div class="calendar-grid calendar-weekdays">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => "<span>" + x + "</span>").join("")}</div><div class="calendar-grid">${cells}</div><div class="calendar-selected"><h3>${e(date(A.day))}</h3><div class="calendar-create"><button class="primary" data-create-meeting>+ Meeting</button><button class="secondary" data-create-task>+ Task</button></div>${
           items(A.day)
             .map(
               (x) =>
@@ -447,6 +448,7 @@
             .join("") || empty("Nothing scheduled.")
         }<div class="calendar-import-actions"><button id="icsBtn" class="link-btn">Export calendar (.ics)</button><label class="link-btn">Import calendar (.ics)<input id="icsImportInput" type="file" accept=".ics,text/calendar" hidden></label></div><p class="settings-help">Import a Google Calendar or company calendar .ics file. Re-import skips duplicate events. Recurring series are not expanded automatically; export individual occurrences if needed.</p></div></section>`;
       $("icsBtn").onclick = () => A.exports.calendar();
+      $("calendarGoogleSyncBtn").onclick = () => A.run(() => window.ZMCalendar.sync());
       $("icsImportInput").onchange = (event) => {
         const file = event.target.files[0];
         event.target.value = "";

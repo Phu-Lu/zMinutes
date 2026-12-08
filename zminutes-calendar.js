@@ -282,21 +282,31 @@
   /* ------------------------------------------------------------------------
      Calendar Storage & Alerts
      ------------------------------------------------------------------------ */
+  const localDay = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   function loadCachedEvents() {
     try {
       const raw = JSON.parse(localStorage.getItem(CAL_CACHE_KEY) || "[]");
-      return Array.isArray(raw) ? raw : [];
+      const today = localDay(new Date());
+      return Array.isArray(raw) ? raw.filter((ev) => String(ev?.date || "") >= today) : [];
     } catch {
       return [];
     }
   }
 
+  // Keeps today's and future events only, so the list shows what is coming
+  // instead of filling up with past invites (and dropping new ones at 50).
   function saveCachedEvents(list) {
     try {
-      const sorted = [...(list || [])].sort((a, b) =>
+      const today = localDay(new Date());
+      const seen = new Set();
+      const sorted = [...(list || [])]
+        .filter((ev) => String(ev.date || "") >= today)
+        .filter((ev) => (seen.has(ev.id) ? false : seen.add(ev.id)))
+        .sort((a, b) =>
         String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
       );
-      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(sorted.slice(0, 50)));
+      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(sorted.slice(0, 150)));
     } catch {}
   }
 
@@ -628,7 +638,7 @@
   async function fetchCalendarEventsWithToken(token) {
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const nextWeek = new Date(now.getTime() + 7 * 86400000).toISOString();
+    const nextWeek = new Date(now.getTime() + 31 * 86400000).toISOString();
     const url =
       "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
       new URLSearchParams({
@@ -636,7 +646,7 @@
         timeMax: nextWeek,
         singleEvents: "true",
         orderBy: "startTime",
-        maxResults: "25",
+        maxResults: "150",
       });
     return fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   }
@@ -721,6 +731,7 @@
 
   window.ZMCalendar = {
     events: loadCachedEvents,
+    sync: () => syncGoogleCalendar(),
     renderWidget: renderCalendarWidget,
     refresh: () => window.ZM?.section === "calendar" && window.ZM.renderSection?.(),
     start: (id, join = false) => {
@@ -989,7 +1000,7 @@
 
       widget.classList.toggle("is-collapsed", isScheduleCollapsed);
 
-      widget.innerHTML =
+      const html =
         `<div class="zm-cal-head zm-fold-header-clickable">` +
         `<div class="zm-cal-title-wrap">${ICONS.calendar}<h2>Upcoming schedule</h2>${allEvents.length ? `<span class="zm-cal-count">${allEvents.length}</span>` : ""}</div>` +
         `<div class="zm-cal-actions">` +
@@ -1029,6 +1040,12 @@
               ? `<div class="zm-cal-more-bar"><button type="button" id="zmCalExpandBtn" class="zm-cal-more-btn">${showAllEvents ? "Show less" : `Show all ${allEvents.length} events`}</button></div>`
               : "")
           : `<p class="zm-cal-empty">No upcoming invites queued. Import an <code>.ics</code> file or click <strong>Sync</strong> to pull from Google Calendar.</p>`);
+
+      // Rewriting identical HTML replaced the buttons on every animation frame
+      // (the DOM observer re-ran this render), so clicks never landed.
+      if (widget.__zmHtml === html) return;
+      widget.innerHTML = html;
+      widget.__zmHtml = html;
 
       const toggleScheduleFold = () => {
         setSectionCollapsed("schedule", !isSectionCollapsed("schedule"));
@@ -1301,7 +1318,7 @@
       for (const m of mutations) {
         // Typing inside an editor adds nodes on every keystroke: ignore those.
         const at = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-        if (at?.closest?.('[contenteditable="true"]')) continue;
+        if (at?.closest?.('[contenteditable="true"], #zmCalendarWidget')) continue;
         if (m.addedNodes && m.addedNodes.length > 0) {
           scheduleEnhancements();
           break;
@@ -1352,43 +1369,8 @@
   if (window.__zmNoteLinkToolsInstalled) return;
   window.__zmNoteLinkToolsInstalled = true;
 
-  document.addEventListener(
-    "paste",
-    (ev) => {
-      const target = ev.target?.closest?.('[contenteditable="true"]');
-      if (!target) return;
-
-      const text = (ev.clipboardData || window.clipboardData)?.getData("text/plain") || "";
-      const trimmed = text.trim();
-      if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return;
-
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-
-      const sel = window.getSelection();
-      if (!sel || !sel.rangeCount) return;
-      const range = sel.getRangeAt(0);
-      range.deleteContents();
-
-      const link = document.createElement("a");
-      link.href = trimmed;
-      link.textContent = trimmed;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-
-      const space = document.createTextNode("\u00A0");
-      range.insertNode(space);
-      range.insertNode(link);
-
-      range.setStartAfter(space);
-      range.collapse(true);
-      sel.removeAllRanges();
-      sel.addRange(range);
-
-      target.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    true,
-  );
+  // Pasted URLs become links through Tiptap's Link extension (linkOnPaste);
+  // editing the editor DOM directly here bypassed Tiptap and its undo history.
 
   const copyBtn = document.createElement("button");
   copyBtn.id = "zmQuickCopyLinkBtn";
