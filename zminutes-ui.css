@@ -1264,3 +1264,14 @@ body .note-callout[data-note-kind="important"]::before {
   .action-review-row .ar-title { grid-column: 2 / -1; }
   .action-review-row .ar-owner { grid-column: 2; }
 }
+
+/* Phone: the note header row (back, group, save state, pin, menu) wraps to
+   two lines instead of pushing the page wider than the screen. */
+@media (max-width: 640px) {
+  #personalView .pn-top-meta { flex-wrap: wrap !important; row-gap: 8px; }
+  #personalView .pn-top-meta .pn-group-picker-label { order: 10; flex: 1 1 100%; min-width: 0; }
+  #personalView .pn-top-meta #pnGroupSelect { flex: 1 1 auto; min-width: 0; width: 100% !important; }
+  #personalView .pn-top-meta #pnSave { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #personalView .pn-top-meta #pnBack { flex: 0 0 auto !important; width: auto !important; }
+  #personalView .pn-top-meta .pn-group-picker-label > span { white-space: nowrap; }
+}
