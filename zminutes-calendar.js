@@ -300,7 +300,9 @@
   function linkedMeeting(ev) {
     const meetings = (window.ZM?.data?.meetings || []).filter((m) => !m.trashed);
     return (
-      meetings.find((m) => m.calendarEventId && m.calendarEventId === ev.id) ||
+      // Same id and same day: occurrences of a repeating .ics event share one UID.
+      meetings.find((m) => m.calendarEventId && m.calendarEventId === ev.id &&
+        (!ev.date || String(m.date || "").slice(0, 10) === ev.date)) ||
       // Of several such copies (each old click made one), the fullest.
       meetings
         .filter((m) => !m.calendarEventId && m.title === (ev.title || "Calendar Meeting") &&
@@ -789,6 +791,8 @@
 
   window.ZMCalendar = {
     events: loadCachedEvents,
+    // Meetings the Home schedule already lists (so Upcoming meetings can skip them).
+    scheduledMeetingIds: () => new Set(scheduleItems().map((ev) => ev.meetingId).filter(Boolean)),
     sync: () => syncGoogleCalendar(),
     renderWidget: renderCalendarWidget,
     refresh: () => window.ZM?.section === "calendar" && window.ZM.renderSection?.(),

@@ -22,10 +22,13 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch({ ...(process.platform === "win32" && process.env.ZMINUTES_BROWSER !== "chromium" ? { channel: "msedge" } : {}), headless: true });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
-    const d = new Date(Date.now() + 86400000), day = d.toISOString().slice(0, 10);
+    const d = new Date(Date.now() + 86400000), day = d.toISOString().slice(0, 10), day2 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     const events = [
       { id: "gcal-1", source: "gcal", title: "Weekly site review", date: day, datetimeLocal: day + "T10:00", time: "10:00", attendees: [{ name: "Lan", role: "PM" }], agenda: ["Budget"] },
       { id: "gcal-2", source: "gcal", title: "Old style meeting", date: day, datetimeLocal: day + "T14:00", time: "14:00", attendees: [], agenda: [] },
+      // A repeating .ics event: every occurrence has the same UID.
+      { id: "ics-weekly", source: "ics", title: "Coursera", date: day, datetimeLocal: day + "T20:30", time: "20:30", attendees: [], agenda: [] },
+      { id: "ics-weekly", source: "ics", title: "Coursera", date: day2, datetimeLocal: day2 + "T20:30", time: "20:30", attendees: [], agenda: [] },
     ];
     await context.addInitScript((list) => localStorage.setItem("zminutes-calendar-events-v1", JSON.stringify(list)), events);
     const page = await context.newPage();
@@ -70,6 +73,23 @@ const server = http.createServer((req, res) => {
       old: ZM.data.meetings.filter((m) => m.title === "Old style meeting").length - 2, // the two blank copies stay
     }));
     assert.deepEqual(counts, { review: 1, old: 1 });
+    // Repeating event: starting the first occurrence must not claim the next one.
+    await page.evaluate(() => ZM.navigate("home"));
+    const occ = page.locator('.zm-cal-start[data-cal-id="ics-weekly"]');
+    await occ.first().waitFor();
+    await occ.first().click();
+    await page.waitForFunction(() => ZM.current()?.title === "Coursera");
+    await page.evaluate(() => ZM.navigate("home"));
+    await page.waitForFunction(() => /Open Note/.test(document.querySelector('.zm-cal-start[data-cal-id="ics-weekly"]')?.textContent || ""));
+    const labels = await occ.allTextContents();
+    assert.ok(/Open Note/.test(labels[0]) && /Start Note/.test(labels[labels.length - 1]), labels.length + ": " + labels.join(" | "));
+
+    // Upcoming meetings lists only meetings that are not already in the schedule.
+    await page.evaluate(async (day) => { await ZM.save("meetings", { id: "own", title: "My own meeting", date: day + "T16:00" }); await ZM.navigate("home"); }, day);
+    await page.locator('#homeMeetings [data-open="own"]').waitFor();
+    const listed = await page.locator("#homeMeetings [data-open]").evaluateAll((els) => els.map((el) => el.dataset.open));
+    // The two blank copies from older builds are not linked, so they stay listed for clean-up.
+    assert.deepEqual(listed, ["blank1", "blank2", "own"]);
     assert.deepEqual(errors, []);
     console.log("PASS calendar: Start Note creates the meeting once, Open Note reopens it (also meetings from older builds)");
   } finally {
