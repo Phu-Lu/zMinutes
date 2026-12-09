@@ -45,6 +45,7 @@
     for (const radio of document.querySelectorAll('input[name="aiMode"]')) radio.checked = radio.value === cfg.aiMode;
     $("localModel").value = L.model(cfg.localModel).key;
     $("whisperModel").value = W.model(cfg.whisperModel).key;
+    setSpokenLanguage(cfg.transcriptionLanguage || "");
     fields();
     localStatus();
   }
@@ -96,7 +97,35 @@
       aiMode: document.querySelector('input[name="aiMode"]:checked')?.value || "online",
       localModel: $("localModel").value || L.DEFAULT,
       whisperModel: $("whisperModel").value || W.DEFAULT,
+      transcriptionLanguage: spokenLanguage(),
     };
+  }
+  // The language people speak in the meeting. Short live chunks give the model
+  // little to go on, so without a hint Mandarin can come back as Korean, or
+  // translated. Settings → AI and the Live draft bar share this one value.
+  const SPOKEN = { vi: "Vietnamese", en: "English", zh: "Mandarin Chinese", ko: "Korean", ja: "Japanese", th: "Thai" };
+  function spokenLanguage() {
+    const value = $("transcriptionLanguage")?.value || "";
+    return SPOKEN[value] ? value : "";
+  }
+  function setSpokenLanguage(value) {
+    for (const id of ["transcriptionLanguage", "liveSpokenLanguage"]) if ($(id)) $(id).value = SPOKEN[value] ? value : "";
+  }
+  $("liveSpokenLanguage")?.addEventListener("change", (event) => {
+    setSpokenLanguage(event.target.value);
+    cfg.transcriptionLanguage = spokenLanguage();
+    localStorage.setItem(KEY, JSON.stringify({ ...A.safeRead(KEY), transcriptionLanguage: cfg.transcriptionLanguage }));
+  });
+  $("transcriptionLanguage")?.addEventListener("change", (event) => { if ($("liveSpokenLanguage")) $("liveSpokenLanguage").value = event.target.value; });
+  function transcriptionPrompt(language) {
+    const name = SPOKEN[language];
+    return [
+      "Transcribe the speech in this audio exactly as it is spoken.",
+      "Do not translate. Keep every word in the language the speaker actually used; people may switch languages mid-sentence.",
+      "Write Chinese in Chinese characters, Japanese in Japanese script, Korean in Hangul, and Vietnamese with full diacritics.",
+      name ? `The speakers mainly speak ${name}${language === "zh" ? " (write it in Simplified Chinese characters)" : ""}, sometimes mixed with English. Transcribe ${name} speech as ${name}; never render it as another language.` : "",
+      "Return only the transcript, with no labels, notes or translation. Return empty text if there is no clear speech.",
+    ].filter(Boolean).join(" ");
   }
   // ---- Offline model (Settings → AI → Online or offline)
   $("localModel").innerHTML = L.MODELS.map((m) =>
@@ -986,12 +1015,14 @@
   }
   async function transcribePart(part, config, signal) {
     const { p, key, model } = config;
+    const language = spokenLanguage();
     if (p === "local")
-      return W.transcribeWav(part, { model, signal, onStatus: (message) => { if (A.aiBusy) $("aiStatus").textContent = message; } });
+      return W.transcribeWav(part, { model, signal, ...(language ? { language } : {}), onStatus: (message) => { if (A.aiBusy) $("aiStatus").textContent = message; } });
     if (p === "openai") {
       const body = new FormData();
       body.append("file", part, "segment.wav");
       body.append("model", model);
+      if (language) body.append("language", language);
       const result = await request("https://api.openai.com/v1/audio/transcriptions", {
         method: "POST", headers: { Authorization: "Bearer " + key }, body,
       }, signal);
@@ -1000,10 +1031,13 @@
     const data = (await S.toDataURL(part)).split(",")[1];
     const result = await request("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [
-        { text: "Transcribe the speech verbatim in its original language. Return only the transcript. Return empty text if there is no speech." },
-        { inlineData: { mimeType: "audio/wav", data } },
-      ] }] }),
+      body: JSON.stringify({
+        contents: [{ parts: [
+          { text: transcriptionPrompt(language) },
+          { inlineData: { mimeType: "audio/wav", data } },
+        ] }],
+        generationConfig: { temperature: 0 },
+      }),
     }, signal);
     return result.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
   }

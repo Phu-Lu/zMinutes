@@ -1303,3 +1303,12 @@ dialog.task-dialog { width: min(520px, calc(100% - 28px)); }
 .task-detail-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .task-detail .dialog-close { position: absolute; right: 10px; top: 8px; background: transparent; border: 0; cursor: pointer; }
 @media (max-width: 480px) { .task-detail-grid { grid-template-columns: 1fr; } .task-detail-actions > * { flex: 1; } }
+
+/* Live draft bar: status, Spoken language, Translate live, Stop — wraps on phones. */
+.live-draft-panel .ai-job-row { flex-wrap: wrap; }
+.live-draft-panel #liveDraftStatus { flex: 1 1 160px; min-width: 0; }
+.live-draft-panel .live-draft-option select { width: auto; min-width: 0; max-width: 170px; }
+@media (max-width: 599px) {
+  .live-draft-panel #liveDraftStatus { flex-basis: 100%; }
+  .live-draft-panel .ai-job-row { align-items: center; gap: 6px 10px; }
+}
