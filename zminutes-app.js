@@ -454,8 +454,7 @@
         await A.navigate("personal");
         return A.personal.open(b.dataset.homeNote);
       }
-      if (b.dataset.homeTaskProject)
-        return A.navigate("tasks", b.dataset.homeTaskProject);
+      if (b.dataset.homeTask) return A.tasks.openDetail(b.dataset.homeTask);
       if (b.dataset.homeFocus) {
         document.getElementById(b.dataset.homeFocus)?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
@@ -777,6 +776,16 @@
       };
     if (t.id === "searchInput") A.renderMeetings(t.value);
   });
+  // Completing a repeating task schedules its next occurrence.
+  A.setTaskStatus = async (task, status) => {
+    await A.save("tasks", { ...task, status });
+    if (status === "done" && task.status !== "done" && task.recurrence && task.due) {
+      const next = new Date(task.due + "T12:00:00");
+      next.setDate(next.getDate() + (task.recurrence === "biweekly" ? 14 : 7));
+      const due = new Date(next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress" });
+    }
+  };
   document.addEventListener("change", (e) => {
     const t = e.target;
     A.run(async () => {
@@ -789,16 +798,7 @@
               ? "done"
               : "in-progress"
             : t.value;
-        await A.save("tasks", {
-          ...task,
-          status,
-        });
-        if (status === "done" && task.status !== "done" && task.recurrence && task.due) {
-          const next = new Date(task.due + "T12:00:00");
-          next.setDate(next.getDate() + (task.recurrence === "biweekly" ? 14 : 7));
-          const due = new Date(next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-          await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress" });
-        }
+        await A.setTaskStatus(task, status);
         return A.render();
       }
       if (m && t.dataset.agendaDone) {

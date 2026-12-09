@@ -35,6 +35,49 @@
       box.querySelectorAll("[data-task-filter]").forEach((button) => button.addEventListener("click", () => { A.taskFilter = button.dataset.taskFilter; A.renderSection(); }));
     },
   };
+  // Task details (opened from Home): see everything about one task, edit it, finish it.
+  function dialog() {
+    let d = document.getElementById("taskDialog");
+    if (d) return d;
+    d = document.createElement("dialog");
+    d.id = "taskDialog";
+    d.className = "task-dialog";
+    d.addEventListener("click", (event) => {
+      if (event.target === d || event.target.closest(".dialog-close")) d.close();
+    });
+    document.body.append(d);
+    return d;
+  }
+  A.tasks.openDetail = (id) => {
+    const task = A.data.tasks.find((x) => x.id === id);
+    if (!task) return;
+    const d = dialog();
+    const done = task.status === "done";
+    const meeting = task.meetingId && A.data.meetings.find((m) => m.id === task.meetingId);
+    const opt = (value, label, current) => `<option value="${esc(value)}" ${current === value ? "selected" : ""}>${esc(label)}</option>`;
+    d.innerHTML = `<form method="dialog" class="task-detail"><button class="dialog-close" type="button" aria-label="Close">×</button><p class="eyebrow">TASK · ${done ? "COMPLETED" : "IN PROGRESS"}</p>
+      <label>Task<textarea name="title" rows="2" required>${esc(task.title)}</textarea></label>
+      <div class="task-detail-grid"><label>Project<select name="projectId">${A.data.projects.map((p) => opt(p.id, p.name, task.projectId)).join("")}</select></label>
+      <label>Due date<input name="due" type="date" value="${esc(task.due || "")}"></label>
+      <label>Remind at<input name="remindAt" type="datetime-local" value="${esc(task.remindAt || "")}"></label>
+      <label>Priority<select name="priority">${[["high", "High"], ["medium", "Medium"], ["low", "Low"]].map(([v, l]) => opt(v, l, task.priority || "medium")).join("")}</select></label></div>
+      ${meeting ? `<p class="task-detail-meeting">From meeting: <button type="button" class="link-btn" data-task-meeting>${esc(meeting.title || "Untitled meeting")} →</button></p>` : ""}
+      <div class="task-detail-actions"><button type="button" class="primary" data-task-finish>${done ? "Reopen task" : "✓ Mark as done"}</button><button type="submit" class="secondary">Save changes</button></div></form>`;
+    const form = d.querySelector("form");
+    const values = () => ({ ...task, title: form.elements.title.value.trim() || task.title, projectId: form.elements.projectId.value, due: form.elements.due.value, remindAt: form.elements.remindAt.value, priority: form.elements.priority.value });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      A.run(async () => { await A.save("tasks", values()); d.close(); A.render(); A.notice?.("Task saved."); });
+    });
+    d.querySelector("[data-task-finish]").addEventListener("click", () => A.run(async () => {
+      await A.setTaskStatus(values(), done ? "in-progress" : "done");
+      d.close();
+      A.render();
+      A.notice?.(done ? "Task reopened." : "Task completed.");
+    }));
+    d.querySelector("[data-task-meeting]")?.addEventListener("click", () => { d.close(); A.run(() => A.open(meeting.id)); });
+    d.showModal();
+  };
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();

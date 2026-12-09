@@ -1293,3 +1293,13 @@ body .note-callout[data-note-kind="important"]::before {
 @media (min-width: 800px) and (max-width: 999px) {
   :is(#_, html) :is(#__, body) .topbar #searchBtn .action-label { display: none; }
 }
+
+/* Task details dialog (opened from Home → Tasks to follow up). */
+dialog.task-dialog { width: min(520px, calc(100% - 28px)); }
+.task-detail :is(textarea, select, input) { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font: 14px var(--font-ui); background: var(--t-surface, #fff); color: inherit; width: 100%; box-sizing: border-box; }
+.task-detail textarea { resize: vertical; font-weight: 600; font-size: 16px; }
+.task-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.task-detail-meeting { margin: 0; font-size: 13px; }
+.task-detail-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.task-detail .dialog-close { position: absolute; right: 10px; top: 8px; background: transparent; border: 0; cursor: pointer; }
+@media (max-width: 480px) { .task-detail-grid { grid-template-columns: 1fr; } .task-detail-actions > * { flex: 1; } }
