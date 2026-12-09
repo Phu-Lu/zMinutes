@@ -294,6 +294,21 @@
     }
   }
 
+  // The meeting already started from this event, if any. Meetings started
+  // before the link was saved are found by the title and time they were
+  // created with.
+  function linkedMeeting(ev) {
+    const meetings = (window.ZM?.data?.meetings || []).filter((m) => !m.trashed);
+    return (
+      meetings.find((m) => m.calendarEventId && m.calendarEventId === ev.id) ||
+      // Of several such copies (each old click made one), the fullest.
+      meetings
+        .filter((m) => !m.calendarEventId && m.title === (ev.title || "Calendar Meeting") &&
+          m.date === (ev.datetimeLocal || (ev.date ? ev.date + "T09:00" : "")))
+        .sort((x, y) => JSON.stringify(y).length - JSON.stringify(x).length)[0]
+    );
+  }
+
   // Keeps today's and future events only, so the list shows what is coming
   // instead of filling up with past invites (and dropping new ones at 50).
   // The Home schedule: Google / Home-imported events plus meetings imported
@@ -328,7 +343,13 @@
     // The same invite may arrive from Google and from the company .ics.
     const key = (ev) => String(ev.title || "").trim().toLowerCase() + "|" + ev.datetimeLocal;
     const taken = new Set(meetings.map(key));
-    return [...meetings, ...loadCachedEvents().filter((ev) => !taken.has(key(ev)))].sort((a, b) =>
+    const events = loadCachedEvents()
+      .filter((ev) => !taken.has(key(ev)))
+      .map((ev) => {
+        const linked = linkedMeeting(ev);
+        return linked ? { ...ev, meetingId: linked.id } : ev;
+      });
+    return [...meetings, ...events].sort((a, b) =>
       String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
     );
   }
@@ -792,9 +813,16 @@
     if (!zm || !model) {
       throw new Error("Workspace chưa sẵn sàng, thử lại sau giây lát.");
     }
-    // Imported company-calendar meetings already exist: open, don't duplicate.
-    if (ev.meetingId) {
-      await zm.open(ev.meetingId, "note");
+    // Imported company-calendar meetings already exist, and so does a
+    // meeting started from this event before: open it, don't duplicate.
+    const existing =
+      (ev.meetingId && zm.data.meetings.find((m) => m.id === ev.meetingId && !m.trashed)) ||
+      (ev.source !== "meeting" && linkedMeeting(ev));
+    if (existing) {
+      // Save the link, so renaming or moving the meeting keeps it.
+      if (ev.source !== "meeting" && !existing.calendarEventId)
+        await zm.save("meetings", { ...existing, calendarEventId: ev.id });
+      await zm.open(existing.id, "note");
       return;
     }
 
@@ -834,6 +862,7 @@
       id,
       projectId,
       title: ev.title || "Calendar Meeting",
+      calendarEventId: ev.id,
       date: ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""),
       location: ev.joinUrl || ev.location || "",
       cloudAudioAllowed: !!cfg.cloudAudio,

@@ -97,7 +97,9 @@
     if (kind === "meetings")
       Object.assign(r, {
         date: text(raw.date),
-        externalCalendarUid: text(raw.externalCalendarUid),
+        externalCalendarUid: text(raw.externalCalendarUid),
+        // Google Calendar / Home-imported event this meeting was started from.
+        calendarEventId: text(raw.calendarEventId),
         calendarSource: text(raw.calendarSource),
         location: text(raw.location),
         noteDoc: noteDoc(raw.noteDoc),
