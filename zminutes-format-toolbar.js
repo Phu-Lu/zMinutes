@@ -170,7 +170,9 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "zm-fmt-sw";
-        b.style.background = hex;
+        // "important": themes (Retro 95) give every button a grey face with
+        // !important, which would otherwise hide the swatch colour.
+        b.style.setProperty("background", hex, "important");
         b.title = hex;
         b.onclick = () => {
           pick(hex);
