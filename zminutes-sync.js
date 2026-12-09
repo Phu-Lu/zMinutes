@@ -271,14 +271,16 @@
     await authorize({ silent });
   }
 
-  async function api(path, options = {}) {
+  async function api(path, { timeout = 45000, ...options } = {}) {
     const controller = new AbortController(),
-      timer = setTimeout(() => controller.abort(), 45000);
+      timer = setTimeout(() => controller.abort(), timeout);
     try {
       const r = await fetch("https://www.googleapis.com/" + path, {
         ...options,
         signal: controller.signal,
         headers: { ...options.headers, Authorization: "Bearer " + token },
+      }).catch((e) => {
+        throw controller.signal.aborted ? timedOut() : e;
       });
       if (!r.ok) {
         if (r.status === 401) {
@@ -301,10 +303,17 @@
         } catch {}
         throw new Error("Drive returned " + r.status + detail);
       }
-      return await r.json();
+      return await r.json().catch((e) => {
+        throw controller.signal.aborted ? timedOut() : e;
+      });
     } finally {
       clearTimeout(timer);
     }
+  }
+  function timedOut() {
+    const error = new Error("Drive took too long to respond. Check the connection and sync again; what was already downloaded is kept.");
+    error.code = "DRIVE_TIMEOUT";
+    return error;
   }
 
   async function list(q) {
@@ -315,7 +324,7 @@
         "drive/v3/files?" +
           new URLSearchParams({
             q,
-            fields: "nextPageToken,files(id,name,modifiedTime,appProperties)",
+            fields: "nextPageToken,files(id,name,size,modifiedTime,appProperties)",
             pageSize: "1000",
             ...(page ? { pageToken: page } : {}),
           }),
@@ -630,6 +639,7 @@
   }
 
   /* ---- Change listing: incremental, with a full scan once a day ---- */
+  const BATCH_FILES = 10, BATCH_BYTES = 20e6;
   const CHANGES_Q = "trashed=false and appProperties has { key='zminutes' and value='changes-v3' }";
   async function listChanges(seenCount) {
     const cursor = (await S.get("meta", "drive-list-v3")) || {};
@@ -644,9 +654,12 @@
   // it is set aside. Network, auth and server errors still fail the sync and
   // are retried.
   const unreadable = (e) => e instanceof SyntaxError || /Drive returned 404\b/.test(e?.message || "");
-  async function downloadChange(id, bad) {
+  // Big change files on a slow phone connection need more than the usual
+  // 45 s: allow about 20 KB/s, up to 10 minutes for one file.
+  const downloadTimeout = (size) => Math.min(600000, 45000 + ((+size || 0) / 20000) * 1000);
+  async function downloadChange({ id, size }, bad) {
     try {
-      return await api("drive/v3/files/" + id + "?alt=media");
+      return await api("drive/v3/files/" + id + "?alt=media", { timeout: downloadTimeout(size) });
     } catch (e) {
       if (!unreadable(e)) throw e;
       console.warn("Skipping unreadable Drive change file", id, e);
@@ -657,7 +670,9 @@
 
   // Merge what is valid; a malformed or incompatible file is set aside and
   // reported once instead of blocking every future sync.
-  async function mergeBundles(entries, bad) {
+  // resolve=false: an early batch of a long first download; concurrent edits
+  // are merged once at the end, after the later files that may settle them.
+  async function mergeBundles(entries, bad, resolve = true) {
     const valid = [];
     for (const entry of entries)
       try {
@@ -669,13 +684,13 @@
       }
     if (!valid.length) return { changed: [], merged: [], accepted: [] };
     try {
-      const result = await S.merge(valid.map((e) => e.bundle), "v3");
+      const result = await S.merge(valid.map((e) => e.bundle), "v3", { resolve });
       return { ...result, accepted: valid.map((e) => e.id) };
     } catch (e) {
       const changed = new Set(), merged = new Set(), accepted = [];
       for (const entry of valid)
         try {
-          const r = await S.merge([entry.bundle], "v3");
+          const r = await S.merge([entry.bundle], "v3", { resolve });
           r.changed.forEach((k) => changed.add(k));
           r.merged.forEach((k) => merged.add(k));
           accepted.push(entry.id);
@@ -788,26 +803,39 @@
         return;
       }
 
-      // 1. Download and merge other devices' changes.
-      const entries = [];
-      for (const f of files)
-        if (!seen.has(f.id) && !bad.has(f.id)) {
-          const bundle = await downloadChange(f.id, bad);
+      // 1. Download and merge other devices' changes, oldest first, a few
+      // files at a time. Each batch is saved before the next one starts, so
+      // on a slow connection a failed download keeps what already arrived
+      // and the next sync carries on from there.
+      const todo = files
+        .filter((f) => !seen.has(f.id) && !bad.has(f.id))
+        .sort((a, b) => (Date.parse(a.modifiedTime) || 0) - (Date.parse(b.modifiedTime) || 0));
+      const mergedKeys = [];
+      let downloaded = 0;
+      for (let i = 0; i < todo.length; ) {
+        const entries = [];
+        let bytes = 0;
+        while (i < todo.length && entries.length < BATCH_FILES && bytes < BATCH_BYTES) {
+          const f = todo[i++];
+          status(`Downloading changes from your other devices… ${i}/${todo.length}`, "downloading");
+          const bundle = await downloadChange(f, bad);
+          bytes += +f.size || 0;
           if (bundle) entries.push({ id: f.id, bundle });
         }
-      let mergedKeys = [];
-      if (entries.length) {
-        status("Merging changes from your other devices…", "downloading");
-        await A.flush();
-        const result = await mergeBundles(entries, bad);
-        await S.acknowledge(entries.filter((e) => result.accepted.includes(e.id)).flatMap((e) => e.bundle.ops.map((op) => op.id)));
-        result.accepted.forEach((id) => seen.add(id));
-        mergedKeys = result.merged;
-        await A.applyRemote(result.changed, result.merged);
+        if (entries.length) {
+          downloaded += entries.length;
+          status("Merging changes from your other devices…", "downloading");
+          await A.flush();
+          const result = await mergeBundles(entries, bad, i >= todo.length);
+          await S.acknowledge(entries.filter((e) => result.accepted.includes(e.id)).flatMap((e) => e.bundle.ops.map((op) => op.id)));
+          result.accepted.forEach((id) => seen.add(id));
+          mergedKeys.push(...result.merged);
+          await A.applyRemote(result.changed, result.merged);
+        }
+        for (const id of bad) seen.add(id);
+        await S.meta("drive-seen-v3", [...seen]);
+        await S.meta("drive-bad-v3", [...bad]);
       }
-      for (const id of bad) seen.add(id);
-      await S.meta("drive-seen-v3", [...seen]);
-      await S.meta("drive-bad-v3", [...bad]);
       await S.meta("drive-list-v3", cursor);
       if (bad.size > badBefore)
         A.notice(`${bad.size - badBefore} Drive change file(s) could not be read and were skipped. Other data synced normally.`, true, { source: "drive-sync" });
@@ -817,7 +845,7 @@
 
       // 3. Upload this device's changes; photos go first as their own files.
       const pending = await S.pendingV3();
-      if (!files.length && !seen.size && !entries.length && !pending.some((op) => op.kind !== "projects" || op.entityId !== "inbox")) {
+      if (!files.length && !seen.size && !downloaded && !pending.some((op) => op.kind !== "projects" || op.entityId !== "inbox")) {
         lastSyncAt = Date.now();
         if (!manual && !notesResult?.hasNotes) {
           status("Drive connected · no meetings yet", "idle");

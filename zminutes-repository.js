@@ -647,8 +647,9 @@
     });
   }
   // Applies remote changes, then merges any concurrent edits field by field.
-  // Returns the entity keys whose visible value changed.
-  async function merge(bundles, protocol = "v2") {
+  // Returns the entity keys whose visible value changed. resolve=false leaves
+  // concurrent edits for a later merge or autoResolve().
+  async function merge(bundles, protocol = "v2", { resolve = true } = {}) {
     const media = [];
     for (const b of bundles) {
       validateBundle(b, protocol);
@@ -681,7 +682,7 @@
         const value = entry ? withLocalAudio(M.normalize(sample.kind, entry.value), prior?.value) : null;
         rows.push({ kind: sample.kind, id: sample.entityId, value, heads });
       }
-      const resolution = await resolveInside(protocol, incoming);
+      const resolution = resolve ? await resolveInside(protocol, incoming) : { ops: [], rows: [], copies: [] };
       const resolvedKeys = new Set(resolution.rows.map((r) => M.key(r.kind, r.id)));
       const priorCopies = await get("meta", "conflict-copies");
       await transaction(["entities", "journal", "media", "meta"], (tx) => {
