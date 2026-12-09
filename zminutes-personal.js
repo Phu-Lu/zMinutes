@@ -584,6 +584,10 @@
         if (!$("pnConsent").checked) job?.controller.abort();
         await patch({ cloudAudioAllowed: $("pnConsent").checked });
       });
+    if (!$("pnEditor").dataset.images) {
+      $("pnEditor").dataset.images = "1";
+      ZMinutesToolbar.acceptImages($("pnEditor"), (file) => run(() => addImage(file)));
+    }
     $("pnImage").onchange = (event) => {
       const file = event.target.files[0];
       event.target.value = "";

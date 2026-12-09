@@ -138,6 +138,7 @@
     event.target.value = "";
     if (file) A.run(() => insertImage(file));
   });
+  ZMinutesToolbar.acceptImages(host, (file) => A.run(() => insertImage(file)));
   const toolbar = ZMinutesToolbar.attach(document.getElementById("noteToolbar"), {
     onImage: () => document.getElementById("noteImageInput").click(),
   });

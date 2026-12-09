@@ -368,5 +368,19 @@
     return { bind, update, run: (cmd) => commands[cmd]?.() };
   }
 
-  window.ZMinutesToolbar = { attach, closePopover };
+  // Pasted or dropped pictures go through the editor's own image handler
+  // (stored as a photo, not as an inline data URL). Capture phase, so the
+  // editor never inserts the raw image itself.
+  function acceptImages(el, onFile) {
+    const images = (list) => [...(list || [])].filter((f) => f.type?.startsWith("image/"));
+    const take = (event, files) => {
+      if (!files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      files.reduce((p, f) => p.then(() => onFile(f)), Promise.resolve());
+    };
+    el.addEventListener("paste", (e) => take(e, images(e.clipboardData?.files)), true);
+    el.addEventListener("drop", (e) => take(e, images(e.dataTransfer?.files)), true);
+  }
+  window.ZMinutesToolbar = { attach, closePopover, acceptImages };
 })();

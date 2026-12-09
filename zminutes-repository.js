@@ -501,6 +501,13 @@
   async function pending() {
     return (await all("journal")).filter((o) => !o.uploaded);
   }
+  // The newest change of every entity (all heads, if edits are concurrent):
+  // the contents of a Drive snapshot.
+  async function headOps(protocol = "v3") {
+    const journal = (await all("journal")).filter((o) => (o.protocol || "v2") === protocol && o.kind !== "files");
+    const wanted = new Set(Object.values(M.reduce(journal).heads).flat());
+    return journal.filter((o) => wanted.has(o.id));
+  }
   async function pendingV3() {
     return (await pending()).filter((o) => o.protocol === "v3");
   }
@@ -737,6 +744,7 @@
     importMissing,
     pending,
     pendingV3,
+    headOps,
     cutoverV3,
     bundle,
     acknowledge,

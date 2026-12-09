@@ -169,3 +169,19 @@
   :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn { min-width: 36px; height: 36px; }
   :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style { min-width: 96px; }
 }
+
+/* Wide screens: the toolbar wraps onto a second row instead of hiding the
+   last buttons (link, table, picture…) behind an invisible horizontal
+   scroll. Phones keep one swipeable row, with a thin scrollbar as a hint. */
+@media (min-width: 700px) {
+  :is(#_, html) :is(#__, body) .zm-fmt { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
+}
+@media (max-width: 699px) {
+  :is(#_, html) :is(#__, body) .zm-fmt { scrollbar-width: thin; padding-bottom: 3px; }
+  :is(#_, html) :is(#__, body) .zm-fmt::-webkit-scrollbar { display: block; height: 3px; }
+  :is(#_, html) :is(#__, body) .zm-fmt::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+}
+/* Phones: the picture button comes first, no swipe needed to find it. */
+@media (max-width: 699px) {
+  :is(#_, html) :is(#__, body) .zm-fmt > [data-fmt="image"] { order: -1; }
+}

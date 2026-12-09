@@ -354,14 +354,14 @@
     ).id);
   }
 
-  async function upload(bundle, namespace = "changes-v3") {
+  async function upload(bundle, namespace = "changes-v3", properties = {}) {
     const batch = crypto.randomUUID(),
       boundary = "zm_" + batch,
       metadata = {
-        name: "zminutes-changes-" + batch + ".json",
+        name: (namespace === SNAPSHOT_NS ? "zminutes-snapshot-" : "zminutes-changes-") + batch + ".json",
         mimeType: "application/json",
         parents: [await getFolder()],
-        appProperties: { zminutes: namespace },
+        appProperties: { zminutes: namespace, ...properties },
       },
       body = new Blob([
         "--" + boundary + "\r\nContent-Type: application/json\r\n\r\n",
@@ -650,6 +650,69 @@
     return { files, full, cursor: { since: newest, full: full ? Date.now() : cursor.full } };
   }
 
+  /* ---- Snapshots: a new device starts from the latest state instead of
+     downloading every change file ever written ---- */
+  const SNAPSHOT_NS = "snapshot-v3", SNAPSHOT_EVERY = 40;
+  const SNAPSHOT_Q = "trashed=false and appProperties has { key='zminutes' and value='" + SNAPSHOT_NS + "' }";
+  const covers = (f) => Number(f.appProperties?.["zminutes-covers"]) || 0;
+  const byCoverage = (a, b) => covers(b) - covers(a) || (Date.parse(b.modifiedTime) || 0) - (Date.parse(a.modifiedTime) || 0);
+
+  // Returns how many change files the snapshot covered (0: none was used).
+  // A snapshot that cannot be read is skipped and every change is
+  // downloaded as before; connection and auth errors still fail the sync.
+  async function loadSnapshot(seen) {
+    const snap = (await list(SNAPSHOT_Q)).sort(byCoverage)[0];
+    if (!snap) return 0;
+    status("Downloading the latest Drive snapshot…", "downloading");
+    let data;
+    try {
+      data = await api("drive/v3/files/" + snap.id + "?alt=media", { timeout: downloadTimeout(snap.size) });
+    } catch (e) {
+      if (!unreadable(e)) throw e;
+      console.warn("Drive snapshot unreadable; downloading every change instead", e);
+      return 0;
+    }
+    try {
+      if (data?.app !== "zMinutes" || data.format !== SNAPSHOT_NS || !Array.isArray(data.covers) || !Array.isArray(data.ops))
+        throw new Error("Invalid Drive snapshot");
+      status("Merging the Drive snapshot…", "downloading");
+      await A.flush();
+      const result = await S.merge([{ app: "zMinutes", format: "changes-v3", ops: data.ops, media: {} }], "v3");
+      data.covers.forEach((id) => seen.add(id));
+      await S.meta("drive-seen-v3", [...seen]);
+      await A.applyRemote(result.changed, result.merged);
+      return data.covers.length;
+    } catch (e) {
+      console.warn("Drive snapshot skipped; downloading every change instead", e);
+      return 0;
+    }
+  }
+
+  // After a complete sync with nothing left to upload: once SNAPSHOT_EVERY
+  // change files have piled up since the last snapshot, save a new one.
+  // Photos it refers to are uploaded as files first (older ones were only
+  // embedded in change files a new device will now skip). The two newest
+  // snapshots are kept.
+  async function maybeWriteSnapshot(seen) {
+    const snaps = (await list(SNAPSHOT_Q)).sort(byCoverage);
+    if (seen.size - (snaps[0] ? covers(snaps[0]) : 0) < SNAPSHOT_EVERY) return false;
+    if ((await S.pendingV3()).length) return false;
+    const { ops } = await S.bundle(await S.headOps("v3"), "v3", false);
+    if (!ops.length) return false;
+    status("Saving a Drive snapshot for new devices…", "uploading");
+    await uploadMedia(photoIds(ops));
+    const coverIds = [...seen];
+    await upload({ app: "zMinutes", format: SNAPSHOT_NS, created: Date.now(), covers: coverIds, ops }, SNAPSHOT_NS,
+      { "zminutes-covers": String(coverIds.length) });
+    for (const old of snaps.slice(1))
+      await api("drive/v3/files/" + old.id + "?fields=id", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trashed: true }),
+      });
+    return true;
+  }
+
   // A change file that is gone or is not JSON will never become readable, so
   // it is set aside. Network, auth and server errors still fail the sync and
   // are retried.
@@ -807,6 +870,8 @@
       // files at a time. Each batch is saved before the next one starts, so
       // on a slow connection a failed download keeps what already arrived
       // and the next sync carries on from there.
+      // A new device starts from the latest snapshot, if there is one.
+      if (!seen.size && files.length) await loadSnapshot(seen);
       const todo = files
         .filter((f) => !seen.has(f.id) && !bad.has(f.id))
         .sort((a, b) => (Date.parse(a.modifiedTime) || 0) - (Date.parse(b.modifiedTime) || 0));
@@ -874,6 +939,13 @@
       }
       lastSyncAt = Date.now();
       await A.renderConflicts();
+      if (!A.conflicts.length)
+        try {
+          await maybeWriteSnapshot(seen);
+        } catch (e) {
+          if (e.code === "DRIVE_AUTH") throw e;
+          console.warn("Drive snapshot not saved; it will be tried after the next sync", e);
+        }
       const stillPending = (await S.pendingV3()).length;
       const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       status(
