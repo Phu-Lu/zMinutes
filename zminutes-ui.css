@@ -1275,3 +1275,21 @@ body .note-callout[data-note-kind="important"]::before {
   #personalView .pn-top-meta #pnBack { flex: 0 0 auto !important; width: auto !important; }
   #personalView .pn-top-meta .pn-group-picker-label > span { white-space: nowrap; }
 }
+
+/* Laptop widths: the top-bar buttons and the sync status keep their size
+   (they used to shrink and overlap, e.g. "Synced" over "Sync"); the
+   breadcrumb shortens with "…" instead, and the Ctrl K hint goes first. */
+@media (min-width: 800px) {
+  :is(#_, html) :is(#__, body) .topbar .top-left { flex: 1 1 auto; min-width: 0; }
+  :is(#_, html) :is(#__, body) .topbar .crumbs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(#_, html) :is(#__, body) .topbar .top-actions { flex: 0 0 auto; }
+  :is(#_, html) :is(#__, body) .topbar .top-actions > * { flex-shrink: 0; }
+  /* Room for the longest status ("Loading Google sign-in…"), also in monospace. */
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden]) { max-width: 230px; }
+}
+@media (min-width: 800px) and (max-width: 1279px) {
+  :is(#_, html) :is(#__, body) .topbar .top-search-kbd { display: none; }
+}
+@media (min-width: 800px) and (max-width: 999px) {
+  :is(#_, html) :is(#__, body) .topbar #searchBtn .action-label { display: none; }
+}
