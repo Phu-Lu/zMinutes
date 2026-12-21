@@ -580,3 +580,9 @@ button:where(:scope, :scope *) { cursor: pointer; }
     .drawer-only .count:where(:scope, :scope *) { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
 }
+@scope (.zp) {
+.cal-controls:where(:scope, :scope *) { margin: -4px 0 12px; }
+.cal-sync:where(:scope, :scope *) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cal-sync .sync-ago:where(:scope, :scope *) { font-size: 12px; }
+.upcoming-line .mark:where(:scope, :scope *) { min-width: 74px; color: var(--muted); font-size: 12px; }
+}

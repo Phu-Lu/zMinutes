@@ -1,5 +1,9 @@
 # zMinutes
 
+## Google Calendar on Home (build 87)
+
+Home → Today's meetings has **Sync Google**, the last sync time and a **Reminders** on/off button (a chime and notification 10 min and 1 min before a meeting); the Calendar page has the same buttons. After a sync, Home and Calendar redraw at once. Below today's meetings, **Coming up** lists the next 7 days. While the Google sign-in from this browser session is still valid, events refresh by themselves on start and every 15 minutes; this never opens a sign-in popup. Tested by `tests/calendar-sync.browser.cjs`.
+
 ## Claude as AI provider (build 86)
 
 Settings → AI → Provider → **Claude API (Anthropic)** uses Claude for recaps, action items, translations and suggested solutions, like Gemini and OpenAI. Paste an API key from the Anthropic Console (platform.claude.com); it is stored only in this browser and never synced. The default model is `claude-opus-5-5`; `claude-sonnet-5-5` and `claude-haiku-5-5` are cheaper. Audio transcription still uses Gemini, OpenAI or Whisper (Claude has no transcription endpoint).

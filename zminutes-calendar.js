@@ -653,13 +653,13 @@
     const clientId = findGoogleClientId();
     if (!clientId) {
       throw new Error(
-        "Chưa có Google OAuth Client ID. Vào Settings → Sync để nhập Client ID trước, hoặc dùng nút 'Import .ics'.",
+        "No Google OAuth Client ID yet. Enter it in Settings → Sync, or import an .ics file on the Calendar page.",
       );
     }
 
     if (!window.google?.accounts?.oauth2) {
       preloadGoogleGis();
-      throw new Error("Đang tải Google Sign-In, bấm Sync lại sau 1 giây.");
+      throw new Error("Google sign-in is still loading. Press Sync again in a second.");
     }
 
     return new Promise((resolve, reject) => {
@@ -711,12 +711,14 @@
     return fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   }
 
-  async function syncGoogleCalendar() {
+  let lastCalendarSync = Number(localStorage.getItem("zminutes-gcal-synced") || 0);
+  async function syncGoogleCalendar(quiet = false) {
     let token = await requestGoogleCalendarToken(false);
     let res = await fetchCalendarEventsWithToken(token);
 
     if (res.status === 401) {
       clearCachedGoogleToken();
+      if (quiet) return; // never open a sign-in popup by itself
       token = await requestGoogleCalendarToken(true);
       res = await fetchCalendarEventsWithToken(token);
     }
@@ -724,10 +726,10 @@
     if (!res.ok) {
       if (res.status === 403) {
         throw new Error(
-          "Google Calendar API (403): Hãy bật 'Google Calendar API' trong Google Cloud Console và thêm email của bạn vào Test Users.",
+          "Google Calendar API (403): turn on 'Google Calendar API' in Google Cloud Console and add your email to Test Users.",
         );
       }
-      throw new Error(`Google Calendar API (${res.status}): Không thể tải danh sách sự kiện.`);
+      throw new Error(`Google Calendar API (${res.status}): could not load your events.`);
     }
 
     const data = await res.json();
@@ -786,7 +788,9 @@
     window.ZMCalendar?.refresh?.();
     renderCalendarWidget();
     checkUpcomingReminders();
-    A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
+    lastCalendarSync = Date.now();
+    try { localStorage.setItem("zminutes-gcal-synced", String(lastCalendarSync)); } catch {}
+    if (!quiet) A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
   }
 
   window.ZMCalendar = {
@@ -796,8 +800,12 @@
     // Meetings the Home schedule already lists (so Upcoming meetings can skip them).
     scheduledMeetingIds: () => new Set(scheduleItems().map((ev) => ev.meetingId).filter(Boolean)),
     sync: () => syncGoogleCalendar(),
+    lastSync: () => lastCalendarSync,
+    alerts: () => alertsEnabled(),
+    toggleAlerts: () => toggleAlertsPermission(),
     renderWidget: renderCalendarWidget,
-    refresh: () => window.ZM?.section === "calendar" && window.ZM.renderSection?.(),
+    // Redraw the screen with new events (not while a meeting is open: its editor may be in use).
+    refresh: () => window.ZM?.ready && !window.ZM.meetingId && window.ZM.section !== "settings" && window.ZM.render?.(),
     start: (id, join = false) => {
       const event = loadCachedEvents().find((item) => item.id === id);
       if (event) return startMeetingFromEvent(event, join);
@@ -1418,8 +1426,19 @@
     zm.render = wrapped;
   }
 
+  // While the Google sign-in from this session is still valid, keep events fresh
+  // without asking: on start, then every 15 minutes. Never opens a popup.
+  let quietSyncing = false;
+  function quietCalendarSync() {
+    if (quietSyncing || !getCachedGoogleToken() || Date.now() - lastCalendarSync < 14 * 60000) return;
+    quietSyncing = true;
+    syncGoogleCalendar(true).then(() => window.ZMCalendar?.refresh?.(), () => {}).finally(() => { quietSyncing = false; });
+  }
+  let quietSyncTimer = 0;
   function bootCalendarModule() {
     preloadGoogleGis();
+    quietCalendarSync();
+    if (!quietSyncTimer) quietSyncTimer = setInterval(quietCalendarSync, 15 * 60000);
     bindZmRenderHook();
     installDomObserver();
     applyAllEnhancements();

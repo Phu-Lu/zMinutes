@@ -315,10 +315,28 @@
       <div class="side">${catTag(ev.c)}<span class="actions">${ev.joinUrl && !past ? `<a class="btn sm blue" href="${esc(ev.joinUrl)}" target="_blank" rel="noopener">Join</a>` : ""}<button class="btn sm" ${notes}>${icon("note", "sm")} Notes</button></span></div>
       <div class="title">${esc(ev.title)}</div></div>`;
   }
+  // Google Calendar controls shared by Home and Calendar: sync, last sync time, reminders.
+  function calendarControls() {
+    const last = window.ZMCalendar?.lastSync?.() || 0;
+    const mins = last ? Math.round((Date.now() - last) / 60000) : -1;
+    const ago = mins < 0 ? "Not synced yet" : mins < 1 ? "Synced just now" : mins < 60 ? `Synced ${mins} min ago` : mins < 1440 ? `Synced ${Math.round(mins / 60)} h ago` : `Synced ${ddmm(dayKey(new Date(last)))}`;
+    const on = !!window.ZMCalendar?.alerts?.();
+    return `<span class="cal-sync"><span class="muted sync-ago">${ago}</span><button class="btn sm" data-action="gcal-sync" title="Pull meetings from Google Calendar">${icon("sync", "sm")} Sync Google</button><button class="btn sm${on ? " blue" : ""}" data-action="cal-alerts" title="Reminder 10 min and 1 min before a meeting" aria-pressed="${on}">${icon("bell", "sm")} ${on ? "Reminders on" : "Reminders off"}</button></span>`;
+  }
+  function comingUp(all = calendarEvents()) {
+    const t = today(), until = addDays(t, 7);
+    const list = all.filter((e) => e.date > t && e.date <= until).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 6);
+    if (!list.length) return "";
+    return `<div class="focus-head">Coming up (next 7 days)</div>` + list.map((ev) => {
+      const notes = ev.id ? `data-action="open-meeting" data-id="${esc(ev.id)}"` : `data-action="start-event" data-id="${esc(ev.eventId)}"`;
+      return `<div class="focus-line upcoming-line"><span class="mark">${DOW[dateOf(ev.date).getDay()]} ${ddmm(ev.date)}</span><div class="txt"><span ${notes} style="cursor:pointer">${esc(ev.title)}</span> <span class="muted">${ev.allDay ? "All day" : fromMin(ev.start)}</span>${ev.joinUrl ? ` <a href="${esc(ev.joinUrl)}" target="_blank" rel="noopener">Join</a>` : ""}</div></div>`;
+    }).join("");
+  }
   function viewHome() {
     const t = today(), hour = new Date().getHours();
     const greet = hour < 12 ? "Good morning!" : hour < 18 ? "Good afternoon!" : "Good evening!";
-    const todays = eventsOn(t).filter((e) => e.kind === "meeting");
+    const allEvents = calendarEvents();
+    const todays = eventsOn(t, allEvents).filter((e) => e.kind === "meeting");
     const tasks = A.data.tasks;
     const toDo = tasks.filter((x) => st(x) === "todo" && isToday(x));
     const urgent = tasks.filter(isUrgent).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
@@ -333,7 +351,7 @@
       <section class="card hero"><div><h1>${greet}</h1><p>${longDate(t)}</p></div>
         <div class="kpis"><a class="kpi blue" href="#" data-action="go" data-section="calendar"><b>${todays.length}</b><span>Meetings today</span></a><a class="kpi green" href="#" data-action="tasks-filter" data-filter="today"><b>${toDo.length}</b><span>To do today</span></a><a class="kpi amber" href="#" data-action="tasks-filter" data-filter="waiting"><b>${waiting.length}</b><span>Waiting</span></a></div></section>
       <div class="home-grid">
-        <section class="card"><h2 class="card-title">🗓️ Today's meetings (Calendar) <span class="right"><button class="btn sm" data-action="new-meeting">${icon("plus", "sm")} New meeting</button></span></h2>${todays.map(meetRow).join("") || '<div class="empty">No meetings today.</div>'}</section>
+        <section class="card"><h2 class="card-title">🗓️ Today's meetings (Calendar) <span class="right"><button class="btn sm" data-action="new-meeting">${icon("plus", "sm")} New meeting</button></span></h2><div class="cal-controls">${calendarControls()}</div>${todays.map(meetRow).join("") || '<div class="empty">No meetings today.</div>'}${comingUp(allEvents)}</section>
         <section class="card"><h2 class="card-title">🎯 Today's focus</h2>
           <div class="focus-head red">● Needs action now (${urgent.length})</div>${urgent.slice(0, 6).map(focusLine).join("") || '<p class="muted">Nothing urgent. Nice.</p>'}
           <div class="focus-head amber">${icon("hourglass")} Waiting for reply (${waiting.length})</div>${waiting.slice(0, 5).map(waitLine).join("") || '<p class="muted">Nobody to chase.</p>'}
@@ -518,7 +536,7 @@
         <p class="cal-sub">🗓️ ${ui.calView === "month" ? "Month view" : ui.calView === "day" ? "Day view" : "Week view"}</p>
         ${grid}${agenda}
         <div class="legend"><span style="--c:#3b82f6">Meeting / Google Calendar</span>${cats().map((c) => `<span style="--c:${esc(c.color)}">${esc(c.name)} task</span>`).join("")}</div>
-        <div class="cal-tools"><button class="btn sm" data-action="gcal-sync">${icon("sync", "sm")} Sync Google Calendar</button><label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
+        <div class="cal-tools">${calendarControls()}<label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
   }
   function monthGrid(anchor, all) {
     const first = anchor.slice(0, 8) + "01", start = weekStart(first), t = today();
@@ -947,6 +965,7 @@
       case "cal-day": ui.calAnchor = el.dataset.day; ui.calView = "day"; A.render(); break;
       case "new-event": { const slot = nextFreeSlot(); newMeeting(null, slot ? `${slot.date}T${fromMin(slot.start)}` : undefined); break; }
       case "gcal-sync": run(() => window.ZMCalendar.sync()); break;
+      case "cal-alerts": run(async () => { await window.ZMCalendar.toggleAlerts(); A.render(); }); break;
       case "ics-export": A.exports?.calendar(); break;
       case "notes-filter": ui.notesFilter = el.dataset.filter; ui.notesTag = ""; ui.keepNote = null; A.render(); break;
       case "notes-tag": ui.notesTag = ui.notesTag === el.dataset.tag ? "" : el.dataset.tag; ui.notesFilter = "all"; ui.keepNote = null; A.render(); break;
