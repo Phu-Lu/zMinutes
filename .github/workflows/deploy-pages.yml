@@ -68,6 +68,7 @@ jobs:
         run: |
           mkdir -p _site
           cp *.html *.css *.js manifest.webmanifest *.svg *.png _site/ 2>/dev/null || true
+          cp -r pro _site/pro
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages

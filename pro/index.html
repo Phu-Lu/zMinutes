@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>zMinutes Pro · Preview</title>
+  <link rel="stylesheet" href="zminutes-polish.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menuBtn" aria-label="Open menu" data-action="drawer"><i data-icon="menu"></i></button>
+      <a class="brand" href="#/home" aria-label="zMinutes Pro – Home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h5M3 14h5M5 19h4" /><circle cx="18" cy="17" r="10" /><path d="M14 17l3 3 6-7M16 4h4" /></svg>
+        <span class="brand-text"><b>zMinutes <em>Pro</em></b><nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav></span>
+      </a>
+      <div class="capture" id="capture">
+        <i data-icon="search"></i>
+        <input id="captureInput" placeholder="Quick add or search… e.g. Send RFID quote @Zebra #urgent tomorrow" aria-label="Quick add or search" autocomplete="off" />
+        <div class="capture-pop" id="capturePop" hidden></div>
+      </div>
+      <div class="top-right">
+        <span class="avatar" title="Phú">P</span>
+        <button class="icon-btn" data-action="bell" aria-label="Notifications"><i data-icon="bell"></i><span class="dot" id="bellDot" hidden></span></button>
+        <div class="bell-pop" id="bellPop" hidden></div>
+        <span class="sync-status"><span class="sync-dot"></span><span>Synced with<br />Google Calendar</span></span>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"></aside>
+    <div class="scrim" data-action="drawer"></div>
+    <main class="view" id="view" tabindex="-1"></main>
+
+    <nav class="bottombar" aria-label="Quick navigation">
+      <a href="#/home" data-nav="home"><i data-icon="home"></i><span>Home</span></a>
+      <a href="#/tasks" data-nav="tasks"><i data-icon="check"></i><span>Tasks</span></a>
+      <a href="#/calendar" data-nav="calendar"><i data-icon="calendar"></i><span>Calendar</span></a>
+      <a href="#/notes" data-nav="notes"><i data-icon="note"></i><span>Notes</span></a>
+    </nav>
+  </div>
+
+  <dialog id="modal" class="modal"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="zminutes-store.js"></script>
+  <script src="zminutes-ui.js"></script>
+</body>
+</html>

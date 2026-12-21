@@ -68,6 +68,8 @@ self.addEventListener("fetch", (e) => {
   // Google sign-in / Drive / Calendar, AI providers and model downloads are
   // never cached here.
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  // The zMinutes Pro preview (/pro/) is a separate page: let it load as is.
+  if (/\/pro(\/|$)/.test(url.pathname)) return;
   // The offline-AI engine (~6 MB) is cached only once someone downloads a
   // model, in its own cache that survives app updates (named by WebLLM
   // version, not build number). Model weights are cached by WebLLM itself.
