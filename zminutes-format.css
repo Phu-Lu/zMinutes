@@ -1,7 +1,10 @@
+/* Legacy screens only (meeting editor, settings, personal notes, dialogs): the
+   zMinutes Pro screens are marked .zp and styled by zminutes-pro.css. */
+@scope (:root) to (.zp) {
 /* Shared formatting toolbar (zminutes-format-toolbar.js) and the rich-text
    content it produces. Uses the same specificity wrapper as zminutes-polish.css
    so the older .note-toolbar rules never leak in. */
-:is(#_, html) :is(#__, body) .zm-fmt {
+:is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *) {
   position: sticky;
   top: 0;
   z-index: 25;
@@ -21,10 +24,10 @@
   background: color-mix(in srgb, var(--surface-subtle) 94%, transparent);
   backdrop-filter: blur(8px);
 }
-:is(#_, html) :is(#__, body) .zm-fmt::-webkit-scrollbar { display: none; }
-:is(#_, html) :is(#__, body) .zm-fmt.is-disabled { opacity: 0.55; }
+:is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *)::-webkit-scrollbar { display: none; }
+:is(#_, html) :is(#__, body) .zm-fmt.is-disabled:where(:scope, :scope *) { opacity: 0.55; }
 
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn {
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:where(:scope, :scope *) {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -43,15 +46,15 @@
   cursor: pointer;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:hover:not(:disabled) { background: var(--brand-soft); color: var(--brand-ink); }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn.is-active {
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:hover:not(:disabled):where(:scope, :scope *) { background: var(--brand-soft); color: var(--brand-ink); }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--focus); outline-offset: 1px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn.is-active:where(:scope, :scope *) {
   background: var(--brand-soft);
   border-color: color-mix(in srgb, var(--brand) 35%, transparent);
   color: var(--brand-ink);
 }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:disabled { opacity: 0.35; cursor: default; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn svg {
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:disabled:where(:scope, :scope *) { opacity: 0.35; cursor: default; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn svg:where(:scope, :scope *) {
   width: 17px;
   height: 17px;
   fill: none;
@@ -60,27 +63,27 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn[data-danger] { color: var(--danger); }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style { min-width: 112px; justify-content: space-between; padding: 0 8px; border-color: var(--zm-border, var(--line)); background: var(--card); }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style svg { width: 14px; height: 14px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-sep { flex: 0 0 1px; align-self: stretch; margin: 6px 4px; background: var(--zm-border, var(--line)); }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-spacer { flex: 1 0 8px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split { display: inline-flex; flex: 0 0 auto; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:first-child { flex-direction: column; gap: 1px; padding: 0 5px; border-radius: 7px 0 0 7px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:last-child { min-width: 18px; padding: 0 1px; border-radius: 0 7px 7px 0; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:last-child svg { width: 12px; height: 12px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-swatch { display: block; width: 16px; height: 3px; border-radius: 2px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-a { font-weight: 800; font-size: 14px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-ab { font-weight: 700; font-size: 12px; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table[hidden] { display: none; }
-:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table .zm-fmt-btn { font-size: 12px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn[data-danger]:where(:scope, :scope *) { color: var(--danger); }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style:where(:scope, :scope *) { min-width: 112px; justify-content: space-between; padding: 0 8px; border-color: var(--zm-border, var(--line)); background: var(--card); }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style svg:where(:scope, :scope *) { width: 14px; height: 14px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-sep:where(:scope, :scope *) { flex: 0 0 1px; align-self: stretch; margin: 6px 4px; background: var(--zm-border, var(--line)); }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-spacer:where(:scope, :scope *) { flex: 1 0 8px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split:where(:scope, :scope *) { display: inline-flex; flex: 0 0 auto; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:first-child:where(:scope, :scope *) { flex-direction: column; gap: 1px; padding: 0 5px; border-radius: 7px 0 0 7px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:last-child:where(:scope, :scope *) { min-width: 18px; padding: 0 1px; border-radius: 0 7px 7px 0; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-split > .zm-fmt-btn:last-child svg:where(:scope, :scope *) { width: 12px; height: 12px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-swatch:where(:scope, :scope *) { display: block; width: 16px; height: 3px; border-radius: 2px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-a:where(:scope, :scope *) { font-weight: 800; font-size: 14px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-ab:where(:scope, :scope *) { font-weight: 700; font-size: 12px; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table:where(:scope, :scope *) { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table[hidden]:where(:scope, :scope *) { display: none; }
+:is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-table .zm-fmt-btn:where(:scope, :scope *) { font-size: 12px; }
 
 /* Personal Notes: toolbar sits on top of its editor card. */
-:is(#_, html) :is(#__, body) #pnFormat.zm-fmt { border: 1px solid var(--zm-border, var(--line)); border-bottom-color: var(--zm-border, var(--line)); margin-bottom: 0; }
+:is(#_, html) :is(#__, body) #pnFormat.zm-fmt:where(:scope, :scope *) { border: 1px solid var(--zm-border, var(--line)); border-bottom-color: var(--zm-border, var(--line)); margin-bottom: 0; }
 
 /* Popovers */
-.zm-fmt-pop {
+.zm-fmt-pop:where(:scope, :scope *) {
   position: fixed;
   z-index: 1000;
   min-width: 180px;
@@ -93,95 +96,96 @@
   box-shadow: 0 12px 32px var(--t-shadow, rgba(40, 35, 57, 0.18));
   font: 13px/1.4 var(--font-ui);
 }
-.zm-fmt-pop[hidden] { display: none; }
-.zm-fmt-pop-title { margin: 2px 4px 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
-.zm-fmt-pop button { font: inherit; }
-.zm-fmt-style-item {
+.zm-fmt-pop[hidden]:where(:scope, :scope *) { display: none; }
+.zm-fmt-pop-title:where(:scope, :scope *) { margin: 2px 4px 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.zm-fmt-pop button:where(:scope, :scope *) { font: inherit; }
+.zm-fmt-style-item:where(:scope, :scope *) {
   display: block; width: 100%; padding: 7px 10px; margin: 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--ink); text-align: left; cursor: pointer;
 }
-.zm-fmt-style-item:hover, .zm-fmt-style-item.on { background: var(--brand-soft); color: var(--brand-ink); }
-.zm-fmt-style-h1 { font-size: 20px !important; font-weight: 750; }
-.zm-fmt-style-h2 { font-size: 17px !important; font-weight: 700; }
-.zm-fmt-style-h3 { font-size: 15px !important; font-weight: 700; }
-.zm-fmt-style-blockquote { font-style: italic; color: var(--muted) !important; }
-.zm-fmt-style-codeBlock { font-family: ui-monospace, Consolas, monospace !important; }
-.zm-fmt-swatches { display: grid; grid-template-columns: repeat(5, 28px); gap: 6px; padding: 0 4px; }
-.zm-fmt-sw { width: 28px; height: 28px; padding: 0; border: 1px solid var(--t-border-strong, rgba(0, 0, 0, 0.12)); border-radius: 50%; cursor: pointer; }
-.zm-fmt-sw:hover { transform: scale(1.1); }
-.zm-fmt-pop-reset { width: 100%; margin-top: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-subtle); color: var(--ink); cursor: pointer; }
-.zm-fmt-grid { display: grid; grid-template-columns: repeat(6, 22px); gap: 3px; padding: 0 4px 4px; }
-.zm-fmt-cell { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); cursor: pointer; }
-.zm-fmt-cell.on { background: var(--brand-soft); border-color: var(--brand); }
-.zm-fmt-link { display: grid; gap: 8px; }
-.zm-fmt-link input { height: 36px; padding: 0 10px; border: 1px solid var(--field-border); border-radius: 8px; font: inherit; }
-.zm-fmt-link-actions { display: flex; gap: 6px; }
-.zm-fmt-link-actions button { height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer; }
+.zm-fmt-style-item:hover:where(:scope, :scope *), .zm-fmt-style-item.on:where(:scope, :scope *) { background: var(--brand-soft); color: var(--brand-ink); }
+.zm-fmt-style-h1:where(:scope, :scope *) { font-size: 20px !important; font-weight: 750; }
+.zm-fmt-style-h2:where(:scope, :scope *) { font-size: 17px !important; font-weight: 700; }
+.zm-fmt-style-h3:where(:scope, :scope *) { font-size: 15px !important; font-weight: 700; }
+.zm-fmt-style-blockquote:where(:scope, :scope *) { font-style: italic; color: var(--muted) !important; }
+.zm-fmt-style-codeBlock:where(:scope, :scope *) { font-family: ui-monospace, Consolas, monospace !important; }
+.zm-fmt-swatches:where(:scope, :scope *) { display: grid; grid-template-columns: repeat(5, 28px); gap: 6px; padding: 0 4px; }
+.zm-fmt-sw:where(:scope, :scope *) { width: 28px; height: 28px; padding: 0; border: 1px solid var(--t-border-strong, rgba(0, 0, 0, 0.12)); border-radius: 50%; cursor: pointer; }
+.zm-fmt-sw:hover:where(:scope, :scope *) { transform: scale(1.1); }
+.zm-fmt-pop-reset:where(:scope, :scope *) { width: 100%; margin-top: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-subtle); color: var(--ink); cursor: pointer; }
+.zm-fmt-grid:where(:scope, :scope *) { display: grid; grid-template-columns: repeat(6, 22px); gap: 3px; padding: 0 4px 4px; }
+.zm-fmt-cell:where(:scope, :scope *) { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); cursor: pointer; }
+.zm-fmt-cell.on:where(:scope, :scope *) { background: var(--brand-soft); border-color: var(--brand); }
+.zm-fmt-link:where(:scope, :scope *) { display: grid; gap: 8px; }
+.zm-fmt-link input:where(:scope, :scope *) { height: 36px; padding: 0 10px; border: 1px solid var(--field-border); border-radius: 8px; font: inherit; }
+.zm-fmt-link-actions:where(:scope, :scope *) { display: flex; gap: 6px; }
+.zm-fmt-link-actions button:where(:scope, :scope *) { height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer; }
 
 /* Content produced by the toolbar */
-.ProseMirror h1 { font-size: 1.6em; line-height: 1.25; margin: 0.6em 0 0.35em; }
-.ProseMirror h2 { font-size: 1.3em; line-height: 1.3; margin: 0.6em 0 0.3em; }
-.ProseMirror h3 { font-size: 1.12em; line-height: 1.35; margin: 0.55em 0 0.25em; }
-.ProseMirror blockquote { margin: 0.6em 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--brand); color: var(--muted); }
-.ProseMirror pre { margin: 0.6em 0; padding: 10px 12px; border-radius: 8px; background: var(--t-surface-inverse, #1f1b2e); color: var(--t-on-accent, #f4f1ff); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
-.ProseMirror code { padding: 1px 4px; border-radius: 4px; background: var(--surface-tint); font: 0.92em ui-monospace, Consolas, monospace; }
-.ProseMirror pre code { padding: 0; background: none; color: inherit; }
-.ProseMirror hr { margin: 1em 0; border: 0; border-top: 2px solid var(--line); }
-.ProseMirror hr.ProseMirror-selectednode { border-top-color: var(--brand); }
-.ProseMirror mark { padding: 0 1px; border-radius: 2px; color: inherit; }
-.ProseMirror a { color: var(--brand-ink); text-decoration: underline; cursor: text; }
-.ProseMirror table { width: 100%; margin: 0.6em 0; border-collapse: collapse; table-layout: fixed; overflow: hidden; }
-.ProseMirror th, .ProseMirror td { position: relative; min-width: 60px; padding: 6px 8px; border: 1px solid var(--field-border); vertical-align: top; }
-.ProseMirror th { background: var(--surface-tint); font-weight: 700; text-align: left; }
-.ProseMirror td > p, .ProseMirror th > p { margin: 0; }
-.ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--t-hover, rgba(115, 96, 242, 0.14)); pointer-events: none; }
-.ProseMirror .tableWrapper { overflow-x: auto; }
-.ProseMirror ul[data-type="taskList"] { padding-left: 0.2em; list-style: none; }
-.ProseMirror ul[data-type="taskList"] li { display: flex; gap: 8px; align-items: flex-start; }
-.ProseMirror ul[data-type="taskList"] li > label { margin-top: 0.3em; }
-.ProseMirror ul[data-type="taskList"] li > div { flex: 1; }
-.ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--muted); text-decoration: line-through; }
+.ProseMirror h1:where(:scope, :scope *) { font-size: 1.6em; line-height: 1.25; margin: 0.6em 0 0.35em; }
+.ProseMirror h2:where(:scope, :scope *) { font-size: 1.3em; line-height: 1.3; margin: 0.6em 0 0.3em; }
+.ProseMirror h3:where(:scope, :scope *) { font-size: 1.12em; line-height: 1.35; margin: 0.55em 0 0.25em; }
+.ProseMirror blockquote:where(:scope, :scope *) { margin: 0.6em 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--brand); color: var(--muted); }
+.ProseMirror pre:where(:scope, :scope *) { margin: 0.6em 0; padding: 10px 12px; border-radius: 8px; background: var(--t-surface-inverse, #1f1b2e); color: var(--t-on-accent, #f4f1ff); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.ProseMirror code:where(:scope, :scope *) { padding: 1px 4px; border-radius: 4px; background: var(--surface-tint); font: 0.92em ui-monospace, Consolas, monospace; }
+.ProseMirror pre code:where(:scope, :scope *) { padding: 0; background: none; color: inherit; }
+.ProseMirror hr:where(:scope, :scope *) { margin: 1em 0; border: 0; border-top: 2px solid var(--line); }
+.ProseMirror hr.ProseMirror-selectednode:where(:scope, :scope *) { border-top-color: var(--brand); }
+.ProseMirror mark:where(:scope, :scope *) { padding: 0 1px; border-radius: 2px; color: inherit; }
+.ProseMirror a:where(:scope, :scope *) { color: var(--brand-ink); text-decoration: underline; cursor: text; }
+.ProseMirror table:where(:scope, :scope *) { width: 100%; margin: 0.6em 0; border-collapse: collapse; table-layout: fixed; overflow: hidden; }
+.ProseMirror th:where(:scope, :scope *), .ProseMirror td:where(:scope, :scope *) { position: relative; min-width: 60px; padding: 6px 8px; border: 1px solid var(--field-border); vertical-align: top; }
+.ProseMirror th:where(:scope, :scope *) { background: var(--surface-tint); font-weight: 700; text-align: left; }
+.ProseMirror td > p:where(:scope, :scope *), .ProseMirror th > p:where(:scope, :scope *) { margin: 0; }
+.ProseMirror .selectedCell:where(:scope, :scope *)::after { content: ""; position: absolute; inset: 0; background: var(--t-hover, rgba(115, 96, 242, 0.14)); pointer-events: none; }
+.ProseMirror .tableWrapper:where(:scope, :scope *) { overflow-x: auto; }
+.ProseMirror ul[data-type="taskList"]:where(:scope, :scope *) { padding-left: 0.2em; list-style: none; }
+.ProseMirror ul[data-type="taskList"] li:where(:scope, :scope *) { display: flex; gap: 8px; align-items: flex-start; }
+.ProseMirror ul[data-type="taskList"] li > label:where(:scope, :scope *) { margin-top: 0.3em; }
+.ProseMirror ul[data-type="taskList"] li > div:where(:scope, :scope *) { flex: 1; }
+.ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div:where(:scope, :scope *) { color: var(--muted); text-decoration: line-through; }
 
 /* Sync chip in the top bar: always shows state; tap to sync now. */
-:is(#_, html) :is(#__, body) .top-sync-status { cursor: pointer; }
-:is(#_, html) :is(#__, body) .top-sync-status[data-state="auth"],
-:is(#_, html) :is(#__, body) .top-sync-status[data-state="error"] { color: var(--danger); }
+:is(#_, html) :is(#__, body) .top-sync-status:where(:scope, :scope *) { cursor: pointer; }
+:is(#_, html) :is(#__, body) .top-sync-status[data-state="auth"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .top-sync-status[data-state="error"]:where(:scope, :scope *) { color: var(--danger); }
 /* Phone: the status is only a colored dot on the Sync button. The pill style
    from zminutes-polish.css made it a 26px blob that covered the button. */
 @media (max-width: 799px) {
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden]) {
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden]):where(:scope, :scope *) {
     width: 10px; height: 10px; min-height: 0; max-width: none; padding: 0; gap: 0;
     font-size: 0; line-height: 0; border-radius: 50%; background: var(--t-warning, #e69a2e); color: transparent;
     box-shadow: 0 0 0 2px var(--t-shadow, #fff); pointer-events: none;
   }
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden])::before { display: none; }
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus[data-state="success"] { background: var(--t-success, #2f9e5c); }
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="auth"], [data-state="error"], [data-state="setup"]) { background: var(--t-danger, #d64545); }
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="offline"], [data-state="paused"]) { background: var(--t-surface-strong, #8a93a3); }
-  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="uploading"], [data-state="downloading"], [data-state="verifying"], [data-state="connecting"]) { background: var(--t-accent, #6c5ce7); }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:not([hidden]):where(:scope, :scope *)::before { display: none; }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus[data-state="success"]:where(:scope, :scope *) { background: var(--t-success, #2f9e5c); }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="auth"], [data-state="error"], [data-state="setup"]):where(:scope, :scope *) { background: var(--t-danger, #d64545); }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="offline"], [data-state="paused"]):where(:scope, :scope *) { background: var(--t-surface-strong, #8a93a3); }
+  :is(#_, html) :is(#__, body) .topbar #syncTopStatus:is([data-state="uploading"], [data-state="downloading"], [data-state="verifying"], [data-state="connecting"]):where(:scope, :scope *) { background: var(--t-accent, #6c5ce7); }
 }
-.drive-audio-toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--font-label); }
-.conflict-copies-title { margin: 16px 0 8px; font-size: 15px; }
-.conflict-copy { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
-.conflict-copy pre { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
+.drive-audio-toggle:where(:scope, :scope *) { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--font-label); }
+.conflict-copies-title:where(:scope, :scope *) { margin: 16px 0 8px; font-size: 15px; }
+.conflict-copy:where(:scope, :scope *) { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.conflict-copy pre:where(:scope, :scope *) { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
 
 @media (max-width: 650px) {
-  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn { min-width: 36px; height: 36px; }
-  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style { min-width: 96px; }
+  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-btn:where(:scope, :scope *) { min-width: 36px; height: 36px; }
+  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-style:where(:scope, :scope *) { min-width: 96px; }
 }
 
 /* Wide screens: the toolbar wraps onto a second row instead of hiding the
    last buttons (link, table, picture…) behind an invisible horizontal
    scroll. Phones keep one swipeable row, with a thin scrollbar as a hint. */
 @media (min-width: 700px) {
-  :is(#_, html) :is(#__, body) .zm-fmt { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
+  :is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *) { flex-wrap: wrap; row-gap: 4px; overflow: visible; }
 }
 @media (max-width: 699px) {
-  :is(#_, html) :is(#__, body) .zm-fmt { scrollbar-width: thin; padding-bottom: 3px; }
-  :is(#_, html) :is(#__, body) .zm-fmt::-webkit-scrollbar { display: block; height: 3px; }
-  :is(#_, html) :is(#__, body) .zm-fmt::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+  :is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *) { scrollbar-width: thin; padding-bottom: 3px; }
+  :is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *)::-webkit-scrollbar { display: block; height: 3px; }
+  :is(#_, html) :is(#__, body) .zm-fmt:where(:scope, :scope *)::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 }
 /* Phones: the picture button comes first, no swipe needed to find it. */
 @media (max-width: 699px) {
-  :is(#_, html) :is(#__, body) .zm-fmt > [data-fmt="image"] { order: -1; }
+  :is(#_, html) :is(#__, body) .zm-fmt > [data-fmt="image"]:where(:scope, :scope *) { order: -1; }
+}
 }

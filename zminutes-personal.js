@@ -18,7 +18,7 @@
   view.addEventListener("click", (ev) => {
     if (ev.target.closest("#pnEmptyNew")) view.querySelector("#pnNew").click();
   });
-  document.querySelector("main.shell").append(view);
+  document.getElementById("main").append(view);
 
   // Sidebar sub-navigation container for Note Groups
   const sbNotesGroups = document.createElement("nav");
@@ -69,8 +69,8 @@
     }
     return [...set].sort((a, b) => a.localeCompare(b));
   }
-  function promptNewGroup() {
-    const name = prompt("Topic group name (e.g., RFID Solutions, Customer POC, Ideas):");
+  async function promptNewGroup() {
+    const name = await A.prompt("New topic group", { label: "Group name", placeholder: "RFID Solutions, Customer POC, Ideas…", ok: "Add group" });
     const clean = String(name || "").trim().replace(/,/g, " ");
     if (!clean) return "";
     saveGroups([...savedGroups(), clean]);
@@ -79,7 +79,7 @@
   }
   async function renameGroup(oldName) {
     if (!oldName) return;
-    const next = prompt("Rename topic group:", oldName);
+    const next = await A.prompt("Rename topic group", { label: "Group name", value: oldName, ok: "Rename" });
     const clean = String(next || "").trim().replace(/,/g, " ");
     if (!clean || clean === oldName) return;
     await flush();
@@ -120,9 +120,10 @@
   async function deleteGroup(groupName) {
     if (!groupName) return;
     if (
-      !confirm(
-        `Remove group "${groupName}"? Notes inside will be kept and moved to Uncategorized.`,
-      )
+      !(await A.confirm(
+        "Notes inside are kept and moved to Uncategorized.",
+        { title: `Remove group “${groupName}”?`, ok: "Remove group" },
+      ))
     )
       return;
     await flush();
@@ -420,7 +421,7 @@
   async function refreshAfterSync() {
     rows = await P.all();
     if (A.section !== "personal") {
-      if (A.section === "home") await A.renderHome?.();
+      if (A.section === "home" || A.section === "notes") await A.renderHome?.();
       return;
     }
     renderList();
@@ -522,7 +523,7 @@
       run(async () => {
         let val = $("pnGroupSelect").value;
         if (val === "__new__") {
-          val = promptNewGroup();
+          val = await promptNewGroup();
           if (!val) {
             $("pnGroupSelect").value = current.value.labels[0] || "";
             return;
@@ -569,8 +570,9 @@
       $("pnDelete").onclick = () =>
         run(async () => {
           if (
-            confirm(
-              "Permanently delete this note? Synced devices will also remove it.",
+            await A.confirm(
+              "Synced devices will also remove it.",
+              { title: "Permanently delete this note?", ok: "Delete note" },
             )
           ) {
             await flush();
@@ -718,8 +720,9 @@
         if (b.dataset.pnReview) return showReview(r);
         if (capture || job) throw new Error("Finish audio work first.");
         if (
-          confirm(
-            "Delete audio from this device? Transcript and note text will be kept.",
+          await A.confirm(
+            "The transcript and note text are kept.",
+            { title: "Delete this audio from this device?", ok: "Delete audio" },
           )
         ) {
           await patch({
@@ -1235,7 +1238,7 @@
       await A.navigate("personal");
     });
   $("pnNew").onclick = () => run(() => createNoteInGroup());
-  $("pnNewGroupBtn").onclick = () => promptNewGroup();
+  $("pnNewGroupBtn").onclick = () => run(() => promptNewGroup());
   $("pnGroupTabs").onclick = (event) => {
     const b = event.target.closest("[data-group-tab]");
     if (!b) return;
@@ -1247,7 +1250,7 @@
   sbNotesGroups.onclick = (event) => {
     const addBtn = event.target.closest("[data-sb-new-group]");
     if (addBtn) {
-      promptNewGroup();
+      run(() => promptNewGroup());
       return;
     }
     const b = event.target.closest("[data-sb-group]");

@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-// Phone layout: no screen in any theme may be wider than the phone, so the
+// Phone layout: no screen may be wider than the phone, so the
 // page cannot be dragged sideways. Inner scrollers (format toolbar, tabs)
 // are fine; the page itself must not scroll horizontally.
 (async () => {
@@ -22,10 +22,9 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch({ ...(process.platform === "win32" && process.env.ZMINUTES_BROWSER !== "chromium" ? { channel: "msedge" } : {}), headless: true });
   const failures = [];
   try {
-    for (const theme of ["default", "retro95", "terminal"]) {
+    for (const theme of ["dark"]) {
       for (const width of [360, 390]) {
         const context = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
-        await context.addInitScript((t) => localStorage.setItem("zminutes-theme", t), theme);
         const page = await context.newPage();
         await page.goto(base);
         await page.waitForFunction(() => window.ZM?.ready);
@@ -64,7 +63,7 @@ const server = http.createServer((req, res) => {
       }
     }
     assert.deepEqual(failures, []);
-    console.log("PASS phone layout: no horizontal page scroll on 11 screens × 3 themes × 2 widths");
+    console.log("PASS phone layout: no horizontal page scroll on 11 screens × 2 widths");
   } finally {
     await browser.close();
     server.close();

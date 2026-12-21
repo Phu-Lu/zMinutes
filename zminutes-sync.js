@@ -1098,9 +1098,10 @@
       ZMinutesModel.validateBackup(raw);
       window.ZMinutesPersonalStore?.validate(raw);
       if (
-        !confirm(
-          "Replace this device’s data with the backup? Current data will be downloaded first.",
-        )
+        !(await A.confirm(
+          "Current data will be downloaded first.",
+          { title: "Replace this device’s data with the backup?", ok: "Replace data" },
+        ))
       )
         return;
       await A.flush();
@@ -1110,13 +1111,13 @@
         }),
         "zMinutes-before-restore-" + Date.now() + ".json",
       );
-      document.querySelector(".app").inert = true;
+      document.querySelector(".zp-app").inert = true;
       try {
         await S.restore(raw);
         await A.reload();
         A.notice("Backup restored.");
       } finally {
-        document.querySelector(".app").inert = false;
+        document.querySelector(".zp-app").inert = false;
       }
     });
   };

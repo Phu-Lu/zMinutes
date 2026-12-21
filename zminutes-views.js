@@ -28,10 +28,7 @@
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m5-10-3 2 3 2"/>',
   };
-  // The Retro 95 theme swaps in its own pixel-art set; every other theme uses the stroke set.
   const icon = (name) => {
-    const retro = document.documentElement.dataset.theme === "retro95" && window.ZMRetroIcons;
-    if (retro && retro.has(name)) return retro.svg(name);
     return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name] || icons.files}</svg>`;
   };
   const paintIcons = () => document.querySelectorAll("[data-ui-icon]").forEach((node) => { node.innerHTML = icon(node.dataset.uiIcon); });

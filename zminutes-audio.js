@@ -429,9 +429,10 @@
             "Finish or cancel the current AI request before deleting audio.",
           );
         if (
-          !confirm(
-            "Delete this audio file from this device? Its transcript, recap, and solutions will stay.",
-          )
+          !(await A.confirm(
+            "Its transcript, recap, and solutions will stay.",
+            { title: "Delete this audio from this device?", ok: "Delete audio" },
+          ))
         )
           return;
         const remaining = m.recordings.filter((r) => r.id !== id),

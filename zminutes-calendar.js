@@ -261,7 +261,7 @@
     btn.innerHTML = "↑ Top";
     document.body.append(btn);
 
-    const shell = document.querySelector("main.shell");
+    const shell = document.getElementById("main");
     const getScrollY = () => Math.max(window.scrollY || 0, shell?.scrollTop || 0);
 
     const updateVisibility = () => {
@@ -791,6 +791,8 @@
 
   window.ZMCalendar = {
     events: loadCachedEvents,
+    // Google / .ics events and imported company meetings, today onward.
+    items: () => scheduleItems(),
     // Meetings the Home schedule already lists (so Upcoming meetings can skip them).
     scheduledMeetingIds: () => new Set(scheduleItems().map((ev) => ev.meetingId).filter(Boolean)),
     sync: () => syncGoogleCalendar(),
@@ -1032,7 +1034,7 @@
 
   function ensureCalendarWidget() {
     const home = document.getElementById("appHomeView");
-    const shell = document.querySelector("main.shell");
+    const shell = document.getElementById("main");
     const visible = isViewVisible(home);
     if (shell) shell.classList.toggle("zm-is-home", visible);
     if (!home) return null;
@@ -1388,7 +1390,7 @@
   function installDomObserver() {
     if (window.__zmDomObserverInstalled) return;
     window.__zmDomObserverInstalled = true;
-    const target = document.querySelector("main.shell") || document.body;
+    const target = document.getElementById("main") || document.body;
     const obs = new MutationObserver((mutations) => {
       for (const m of mutations) {
         // Typing inside an editor adds nodes on every keystroke: ignore those.

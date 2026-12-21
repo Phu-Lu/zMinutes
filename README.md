@@ -1,5 +1,20 @@
 # zMinutes
 
+## Workspace (build 85)
+
+zMinutes has one look: dark, with a sidebar of **Home**, **Categories**, **Calendar**, **All Tasks**, **Notes & Summaries** and **Settings** (a drawer and a bottom bar on phones). The meeting engine is unchanged: recording, live transcription, recap AI, action items, exports, Drive sync, Google Calendar, reminders and offline AI.
+
+- **Categories** group projects (e.g. Zebra, Personal). Each has an icon, colour and full name; projects have an icon, a status (Active, Waiting, Survey, Done) and a category. Projects without one are listed under **Uncategorized** until moved (Project settings).
+- **Home**: today's meetings (Google Calendar, .ics and your own) with Join and Notes, today's focus (urgent, waiting for reply) and the categories with progress.
+- **Project**: its meeting sessions and its tasks. Opening a meeting shows the meeting editor on the left (notes, agenda, people, field notes, recap, record) and the project's action items on the right: this meeting's tasks, all tasks or a Kanban, an add-task box, and **AI recap → action items**, which runs the recap and its action-item review. **Field notes** and **Files** stay one click away in the project header.
+- **All Tasks**: list or Kanban (To do / Waiting / Done), filters (today, waiting, overdue, done, project), drag between columns. Tasks can wait on someone (**Waiting for**), have an owner, tags, a scheduled time block, a repeat and a reminder.
+- **Calendar**: day, week or month; unscheduled tasks on the left, dragged onto the grid or sent to the next free slot with →. Google sync and .ics import/export are on the Calendar page.
+- **Notes & Summaries**: meeting notes and personal notes in one list, filtered by source, "recap pending" or label, with a reader that shows the recap and action items. **Open** goes to the meeting or the personal-note editor.
+- **Quick add** in the top bar (press **/**): `Send RFID quote @Zebra #urgent tomorrow` creates a task in that category's latest project, urgent, due tomorrow; it also lists matching tasks, projects and meetings. Ctrl+K still opens the full search.
+- Confirmations (delete a task, project, category or meeting) are in-app dialogs.
+
+Data stays compatible with sync: categories are stored as project records (`type: "category"`), and the new task fields (`waiting` status, `waitingOn`, `owner`, `scheduledDate`, `scheduledTime`, `tags`) and project fields (`categoryId`, `icon`, `status`, `description`) are normalised in `zminutes-model.js`. **Update every device**: an older build that edits a record drops the fields it does not know. Code: `zminutes-pro.js` and `zminutes-pro.css` (screens), `zminutes-dark.css` (the editor, Settings and dialogs in the same palette). The old and new stylesheets are kept apart with CSS `@scope`. Tested by `tests/workspace-model.test.js` and `tests/pro-app.browser.cjs`.
+
 ## Action items → tasks, share recap
 
 Every recap prompt (Gemini, OpenAI, Ollama, the offline model) also asks for a machine-readable list of action items (title, owner, due date; relative dates resolved against the meeting date). It is removed from the recap text; if a model ignores it, the items under the recap's "Action items" heading are used instead. New items appear under the recap in **Action items found**: tick, edit the task, owner or due date, then **Create N tasks** (they land in the meeting's project, linked to the meeting) or **Dismiss**. The list is saved on the meeting and synced, so it can be reviewed later or on another device. Items that already exist as tasks, or that were created or dismissed before, are not offered again when the recap is regenerated.
@@ -28,20 +43,11 @@ The engine (`zminutes-whisper-worker.js`, Transformers.js + ONNX Runtime Web, bu
 
 Press **Ctrl+K** (or the search button in the top bar; on a phone it is the magnifier) to search everything on this device: meeting titles, notes, recaps, agenda, transcripts, people, tasks, field notes and personal Notes. Matching ignores accents and case, so `hop` finds "họp" and `dang` finds "Đặng". Results show where the words were found; **Enter** opens the item and briefly highlights the matching text.
 
-The same box runs commands: New meeting, Sync now, Go to Home/Notes/Calendar/Tasks, AI or Sync settings, Download backup and Theme: Default/Retro 95/Terminal. Inside the note editor Ctrl+K still inserts a link; **Ctrl+Shift+K** opens the palette from anywhere. Search code: `zminutes-search.js` (tested by `tests/search.test.js` and `tests/search.browser.cjs`).
+The same box runs commands: New meeting, Sync now, Go to Home/Notes/Calendar/Tasks, AI or Sync settings and Download backup. Inside the note editor Ctrl+K still inserts a link; **Ctrl+Shift+K** opens the palette from anywhere. Search code: `zminutes-search.js` (tested by `tests/search.test.js` and `tests/search.browser.cjs`).
 
 ## Settings, reorganised
 
-Settings is split into four tabs, one column each: **General** (appearance, reminders, version/updates), **AI** (recap provider, transcription, defaults; one Save button), **Sync** (Google Drive; setup steps folded under "How to set up") and **Data** (backup, recovery, interrupted recordings, sync conflicts; the tab shows a count when something needs review). Long explanations are folded under "Details".
-
-## Themes: Default, Retro 95, Terminal
-
-**Settings → Appearance** switches the look per device, instantly and without a reload. Notes and sync are not affected.
-
-- **Retro 95**: grey bevelled windows on a teal desktop, navy title bars, square corners and an original 16×16 pixel icon set drawn for zMinutes (`zminutes-icons-retro.js`).
-- **Terminal**: dark, monospace, green prompt (`$`) on section headings, cyan headings, block caret.
-
-The choice is stored in `localStorage` (`zminutes-theme`) and applied in `index.html` before the first paint, so there is no flash of the default look. Colours come from role tokens (`--t-surface`, `--t-text`, `--t-accent`…) that every stylesheet reads with its original colour as the fallback: the Default theme defines none of them and stays pixel-identical (checked by `tests/visual.browser.cjs`). Theme overrides live in `zminutes-themes.css`; `tests/theme.browser.cjs` checks switching, icons, text contrast and reload.
+Settings is split into four tabs, one column each: **General** (reminders, version/updates), **AI** (recap provider, transcription, defaults; one Save button), **Sync** (Google Drive; setup steps folded under "How to set up") and **Data** (backup, recovery, interrupted recordings, sync conflicts; the tab shows a count when something needs review). Long explanations are folded under "Details".
 
 ## Works offline
 

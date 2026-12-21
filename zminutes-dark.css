@@ -1,0 +1,126 @@
+/* zMinutes dark look for the legacy screens (meeting editor, settings, personal
+   notes, dialogs, search palette). Same palette as the Pro screens
+   (zminutes-pro.css); the other stylesheets read these tokens through
+   var(--t-*, fallback), so overriding them here recolours everything. */
+@scope (:root) to (.zp) {
+:root:where(:scope, :scope *) {
+  color-scheme: dark;
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --dk-bg: #0f172a;
+  --dk-panel: #162032;
+  --dk-surface: #1e293b;
+  --dk-surface-2: #243247;
+  --dk-line: #263449;
+  --dk-line-strong: #33445e;
+  --dk-text: #f8fafc;
+  --dk-dim: #94a3b8;
+  --dk-cyan: #22d3ee;
+  --dk-blue: #3b82f6;
+  --dk-green: #10b981;
+  --dk-amber: #f59e0b;
+  --dk-purple: #8b5cf6;
+  --dk-red: #ef4444;
+
+  --ink: var(--dk-text);
+  --muted: var(--dk-dim);
+  --paper: var(--dk-bg);
+  --card: var(--dk-panel);
+  --brand: var(--dk-cyan);
+  --brand-hover: #67e8f9;
+  --brand-ink: var(--dk-cyan);
+  --brand-soft: #123446;
+  --surface-tint: var(--dk-surface);
+  --surface-subtle: var(--dk-surface);
+  --line: var(--dk-line);
+  --field-border: var(--dk-line-strong);
+  --focus: var(--dk-cyan);
+  --lime: #123446;
+  --danger: #f87171;
+
+  --zm-canvas: var(--dk-bg);
+  --zm-surface: var(--dk-panel);
+  --zm-surface-subtle: var(--dk-surface);
+  --zm-surface-hover: var(--dk-surface-2);
+  --zm-border: var(--dk-line);
+  --zm-border-subtle: #1f2b3d;
+  --zm-text: var(--dk-text);
+  --zm-text-secondary: #cbd5e1;
+  --zm-text-muted: var(--dk-dim);
+  --zm-accent: var(--dk-cyan);
+  --zm-accent-hover: #67e8f9;
+  --zm-accent-soft: #123446;
+  --zm-shadow-xs: none;
+  --zm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --zm-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
+
+  --t-surface: var(--dk-panel);
+  --t-surface-alt: var(--dk-surface);
+  --t-surface-strong: var(--dk-surface-2);
+  --t-surface-inverse: #0b1220;
+  --t-overlay: rgba(2, 6, 23, 0.7);
+  --t-hover: var(--dk-surface-2);
+  --t-border: var(--dk-line);
+  --t-border-strong: var(--dk-line-strong);
+  --t-text: var(--dk-text);
+  --t-text-muted: var(--dk-dim);
+  --t-on-accent: #0f172a;
+  --t-accent: var(--dk-cyan);
+  --t-accent-soft: #123446;
+  --t-accent-text: var(--dk-cyan);
+  --t-danger: #f87171;
+  --t-danger-soft: #3b1720;
+  --t-success: #34d399;
+  --t-success-soft: #0f3a2e;
+  --t-warning: #fbbf24;
+  --t-warning-soft: #3a2c0a;
+  --t-shadow: rgba(0, 0, 0, 0.35);
+}
+body:where(:scope, :scope *) { background: var(--dk-bg) !important; color: var(--dk-text); }
+:is(.panel, .settings-card, .ov-card, .tile, .top-more-menu, .mini-menu-list, .personal-list, .personal-detail, .personal-tools, .note-editor-shell, .live-draft-panel, .ai-job-panel, .stat, dialog):where(:scope, :scope *) {
+  background: var(--dk-panel) !important;
+  border-color: var(--dk-line) !important;
+  color: var(--dk-text);
+}
+:is(h1, h2, h3):where(:scope, :scope *) { color: var(--dk-text); }
+a:where(:scope, :scope *) { color: #60a5fa; }
+button.primary:where(:scope, :scope *), .primary:where(:scope, :scope *) {
+  background: var(--dk-cyan) !important;
+  color: #0f172a !important;
+  border-color: var(--dk-cyan) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+button.primary:hover:where(:scope, :scope *), .primary:hover:where(:scope, :scope *) { background: #67e8f9 !important; }
+:is(button.secondary, .secondary):where(:scope, :scope *) { background: var(--dk-surface) !important; color: var(--dk-text) !important; border: 1px solid var(--dk-line-strong) !important; }
+:is(button.ghost, .ghost):where(:scope, :scope *) { color: var(--dk-dim); }
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .ProseMirror, .note-wysiwyg):where(:scope, :scope *) {
+  background: #0b1220 !important;
+  color: var(--dk-text) !important;
+  border-color: var(--dk-line-strong) !important;
+}
+#editorView :is(.title-input, .meta-row input):where(:scope, :scope *) { background: transparent !important; border-color: transparent !important; }
+:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--dk-cyan) !important; outline-offset: 2px !important; }
+:where(:scope, :scope *)::selection { background: #155e75; color: #fff; }
+:where(:scope, :scope *)::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+:where(:scope, :scope *)::-webkit-scrollbar-thumb { background: var(--dk-line-strong); border-radius: 8px; }
+.tab.active:where(:scope, :scope *) { color: var(--dk-cyan) !important; border-color: var(--dk-cyan) !important; }
+.record-btn:where(:scope, :scope *) { background: #3b1720 !important; color: #fca5a5 !important; }
+.record-btn.live:where(:scope, :scope *) { background: var(--dk-red) !important; color: #fff !important; }
+dialog:where(:scope, :scope *)::backdrop { background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(3px); }
+}
+
+/* The meeting editor as the left column of the Project workspace. */
+@scope (:root) to (.zp) {
+  #wsShell #editorView:where(:scope, :scope *) { min-width: 0; padding: 0; }
+  #wsShell .notes-workspace:where(:scope, :scope *) { display: flex; flex-direction: column; gap: 16px; }
+  #wsShell .notes-writing:where(:scope, :scope *), #wsShell .notes-context:where(:scope, :scope *) { width: 100%; min-width: 0; max-width: none; }
+  #wsShell .meeting-header:where(:scope, :scope *) { display: block; padding: 18px 20px; border-radius: 14px; background: #162032; border: 1px solid #263248; margin-bottom: 14px; }
+  #wsShell .meeting-header .title-input:where(:scope, :scope *) { font-size: 22px; width: 100%; }
+  #wsShell .meta-row:where(:scope, :scope *) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #wsShell .meta-row > *:where(:scope, :scope *) { flex: 0 1 auto; min-width: 0; }
+  #wsShell .meta-row #locationInput:where(:scope, :scope *) { flex: 1 1 220px; }
+  #wsShell .tabs:where(:scope, :scope *) { width: 100%; overflow-x: auto; }
+}

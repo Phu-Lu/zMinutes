@@ -67,12 +67,6 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(() => document.querySelector("#commandPalette .cp-row strong")?.textContent === "Go to Tasks");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => ZM.section === "tasks");
-    await page.evaluate(() => ZM.search.open());
-    await page.locator("#commandPaletteInput").fill("theme terminal");
-    await page.waitForFunction(() => document.querySelector("#commandPalette .cp-row strong")?.textContent === "Theme: Terminal");
-    await page.keyboard.press("Enter");
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "terminal");
-    await page.evaluate(() => ZMTheme.set("default"));
     // Arrow keys move the selection.
     await page.evaluate(() => ZM.search.open());
     await page.keyboard.press("ArrowDown");

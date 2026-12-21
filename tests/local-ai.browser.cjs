@@ -122,9 +122,9 @@ const gpuMock = () => {
     await context.setOffline(false);
 
     // 6. Delete the model.
-    page.once("dialog", (d) => d.accept());
     await page.evaluate(() => { ZM.navigate("settings"); ZM.settingsTab("ai"); });
     await page.click("#deleteModelBtn");
+    await page.locator("#modal").getByRole("button", { name: "Delete model" }).click();
     await page.waitForFunction(() => document.querySelector("#localAiStatus").textContent === "Not downloaded");
     assert.equal(await page.evaluate(() => ZMLocalAI.ready("gemma-2-2b")), false);
     assert.deepEqual(errors, []);

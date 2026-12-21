@@ -41,10 +41,9 @@ const send = (args) => {
   const browser = await chromium.launch({ ...(process.platform === "win32" && process.env.ZMINUTES_BROWSER !== "chromium" ? { channel: "msedge" } : {}), headless: true });
   const failures = [];
   try {
-    for (const theme of ["default", "retro95", "terminal"])
+    for (const theme of ["dark"])
       for (const [w, h] of [[1920, 1000], [1280, 800], [1024, 768], [800, 900], [390, 844]]) {
         const context = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
-        await context.addInitScript((t) => localStorage.setItem("zminutes-theme", t), theme);
         const page = await context.newPage();
         await page.goto(base);
         await page.waitForFunction(() => window.ZM?.ready);
@@ -81,7 +80,7 @@ const send = (args) => {
     assert.equal(await page.evaluate(() => ZM.current().photos.length), 2);
 
     // Personal Notes: paste works there too.
-    await page.locator("#personalNotesNav").click();
+    await page.evaluate(() => ZM.navigate("personal"));
     await page.locator("#pnNew").click();
     await page.locator("#pnEditor .ProseMirror").click();
     await page.evaluate(send, ["#pnEditor .ProseMirror", "paste", PNG]);
@@ -92,7 +91,7 @@ const send = (args) => {
 
     if (failures.length) console.log(failures.join(String.fromCharCode(10)));
     assert.deepEqual(failures, []);
-    console.log("PASS note images: picture button on screen at 390-1920 px in all themes; paste and drop store photos in Meeting notes and Notes");
+    console.log("PASS note images: picture button on screen at 390-1920 px; paste and drop store photos in Meeting notes and Notes");
   } finally {
     await browser.close();
     server.close();

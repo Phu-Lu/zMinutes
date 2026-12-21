@@ -84,9 +84,9 @@ onmessage = async ({ data }) => {
     assert.match(await page.locator("#appNotice").textContent(), /Server exploded/);
 
     // Delete.
-    page.once("dialog", (d) => d.accept());
     await page.evaluate(() => { ZM.navigate("settings"); ZM.settingsTab("ai"); });
     await page.click("#deleteWhisperBtn");
+    await page.locator("#modal").getByRole("button", { name: "Delete model" }).click();
     await page.waitForFunction(() => document.querySelector("#whisperStatus").textContent === "Deleted from this device.");
     assert.equal(await page.evaluate(() => ZMLocalASR.ready("whisper-small")), false);
     assert.deepEqual(errors, []);

@@ -1,5 +1,8 @@
+/* Legacy screens only (meeting editor, settings, personal notes, dialogs): the
+   zMinutes Pro screens are marked .zp and styled by zminutes-pro.css. */
+@scope (:root) to (.zp) {
 /* Settings: one column of cards under four tabs (General · AI · Sync · Data). */
-#settingsView .settings-tabs {
+#settingsView .settings-tabs:where(:scope, :scope *) {
   position: sticky;
   top: 0;
   z-index: 5;
@@ -14,8 +17,8 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-#settingsView .settings-tabs::-webkit-scrollbar { display: none; }
-#settingsView .settings-tab {
+#settingsView .settings-tabs:where(:scope, :scope *)::-webkit-scrollbar { display: none; }
+#settingsView .settings-tab:where(:scope, :scope *) {
   flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
@@ -31,22 +34,22 @@
   cursor: pointer;
   white-space: nowrap;
 }
-#settingsView .settings-tab:hover { color: var(--ink); }
-#settingsView .settings-tab[aria-selected="true"] {
+#settingsView .settings-tab:hover:where(:scope, :scope *) { color: var(--ink); }
+#settingsView .settings-tab[aria-selected="true"]:where(:scope, :scope *) {
   background: var(--card);
   color: var(--brand-ink);
   box-shadow: 0 1px 3px var(--t-shadow, rgba(40, 35, 57, 0.12));
 }
-#settingsView .settings-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-#settingsView .settings-tab .badge { min-width: 18px; padding: 1px 6px; border-radius: 99px; font-size: 11px; }
-#settingsView .settings-panels { max-width: 760px; }
-#settingsView .settings-panel { display: grid; gap: 16px; }
-#settingsView .settings-panel[hidden] { display: none; }
-#settingsView .settings-panel > .settings-card { margin: 0; }
-#settingsView .settings-card-head p { margin-top: 3px; }
+#settingsView .settings-tab:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--focus); outline-offset: 1px; }
+#settingsView .settings-tab .badge:where(:scope, :scope *) { min-width: 18px; padding: 1px 6px; border-radius: 99px; font-size: 11px; }
+#settingsView .settings-panels:where(:scope, :scope *) { max-width: 760px; }
+#settingsView .settings-panel:where(:scope, :scope *) { display: grid; gap: 16px; }
+#settingsView .settings-panel[hidden]:where(:scope, :scope *) { display: none; }
+#settingsView .settings-panel > .settings-card:where(:scope, :scope *) { margin: 0; }
+#settingsView .settings-card-head p:where(:scope, :scope *) { margin-top: 3px; }
 /* Polish styles every <details> in Settings as a card; these are plain text toggles. */
-:is(#_, html) #settingsView .settings-more { margin-top: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
-#settingsView .settings-more > summary, :is(#_, html) #settingsView .settings-more > summary {
+:is(#_, html) #settingsView .settings-more:where(:scope, :scope *) { margin-top: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+#settingsView .settings-more > summary:where(:scope, :scope *), :is(#_, html) #settingsView .settings-more > summary:where(:scope, :scope *) {
   padding: 0;
   background: transparent;
   display: inline-flex;
@@ -58,35 +61,36 @@
   cursor: pointer;
   list-style: none;
 }
-#settingsView .settings-more > summary::-webkit-details-marker { display: none; }
-#settingsView .settings-more > summary::after { content: "›"; transition: transform 0.15s; }
-#settingsView .settings-more[open] > summary::after { transform: rotate(90deg); }
-#settingsView .settings-more .settings-help { margin-top: 8px; }
-#settingsView .settings-consent { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
-#settingsView .settings-consent + .settings-consent { margin-top: 8px; }
-#settingsView .drive-sync-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 12px; }
-#settingsView .settings-savebar {
+#settingsView .settings-more > summary:where(:scope, :scope *)::-webkit-details-marker { display: none; }
+#settingsView .settings-more > summary:where(:scope, :scope *)::after { content: "›"; transition: transform 0.15s; }
+#settingsView .settings-more[open] > summary:where(:scope, :scope *)::after { transform: rotate(90deg); }
+#settingsView .settings-more .settings-help:where(:scope, :scope *) { margin-top: 8px; }
+#settingsView .settings-consent:where(:scope, :scope *) { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
+#settingsView .settings-consent + .settings-consent:where(:scope, :scope *) { margin-top: 8px; }
+#settingsView .drive-sync-actions:where(:scope, :scope *) { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 12px; }
+#settingsView .settings-savebar:where(:scope, :scope *) {
   padding: 14px 16px;
   border: 1px dashed var(--line);
   border-radius: var(--radius-card);
 }
-#settingsView .settings-savebar .settings-actions { margin-top: 0; }
-#settingsView .settings-savebar .settings-help { margin-top: 10px; }
+#settingsView .settings-savebar .settings-actions:where(:scope, :scope *) { margin-top: 0; }
+#settingsView .settings-savebar .settings-help:where(:scope, :scope *) { margin-top: 10px; }
 @media (max-width: 599px) {
-  #settingsView .settings-tabs { margin-inline: -2px; }
-  #settingsView .settings-tab { padding-inline: 12px; }
-  #settingsView .drive-sync-actions > button { flex: 1 1 100%; }
+  #settingsView .settings-tabs:where(:scope, :scope *) { margin-inline: -2px; }
+  #settingsView .settings-tab:where(:scope, :scope *) { padding-inline: 12px; }
+  #settingsView .drive-sync-actions > button:where(:scope, :scope *) { flex: 1 1 100%; }
 }
 
 /* AI mode: Online / Auto / Offline */
-:is(#_, html) #settingsView .ai-mode-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
-:is(#_, html) #settingsView .ai-mode { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); background: var(--t-surface, #fff); cursor: pointer; }
-:is(#_, html) #settingsView .ai-mode:has(input:checked) { border-color: var(--t-accent, #7360f2); box-shadow: 0 0 0 1px var(--t-accent, #7360f2) inset; }
-:is(#_, html) #settingsView .ai-mode:has(input:disabled) { opacity: .55; cursor: not-allowed; }
-:is(#_, html) #settingsView .ai-mode input { margin-top: 3px; flex: none; width: auto; }
-:is(#_, html) #settingsView .ai-mode span { display: grid; gap: 2px; }
-:is(#_, html) #settingsView .ai-mode small { color: var(--t-text-muted, #5f6470); font-weight: 400; line-height: 1.35; }
-:is(#_, html) #settingsView .local-model-actions progress { flex: 1 1 160px; min-width: 120px; height: 10px; }
-@media (max-width: 640px) { :is(#_, html) #settingsView .ai-mode-options { grid-template-columns: 1fr; } }
-:is(#_, html) #settingsView .whisper-block { margin: 6px 0 12px; padding: 12px; border: 1px dashed var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); }
-:is(#_, html) #settingsView .whisper-block .settings-help { margin: 6px 0; }
+:is(#_, html) #settingsView .ai-mode-options:where(:scope, :scope *) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+:is(#_, html) #settingsView .ai-mode:where(:scope, :scope *) { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); background: var(--t-surface, #fff); cursor: pointer; }
+:is(#_, html) #settingsView .ai-mode:has(input:checked):where(:scope, :scope *) { border-color: var(--t-accent, #7360f2); box-shadow: 0 0 0 1px var(--t-accent, #7360f2) inset; }
+:is(#_, html) #settingsView .ai-mode:has(input:disabled):where(:scope, :scope *) { opacity: .55; cursor: not-allowed; }
+:is(#_, html) #settingsView .ai-mode input:where(:scope, :scope *) { margin-top: 3px; flex: none; width: auto; }
+:is(#_, html) #settingsView .ai-mode span:where(:scope, :scope *) { display: grid; gap: 2px; }
+:is(#_, html) #settingsView .ai-mode small:where(:scope, :scope *) { color: var(--t-text-muted, #5f6470); font-weight: 400; line-height: 1.35; }
+:is(#_, html) #settingsView .local-model-actions progress:where(:scope, :scope *) { flex: 1 1 160px; min-width: 120px; height: 10px; }
+@media (max-width: 640px) { :is(#_, html) #settingsView .ai-mode-options:where(:scope, :scope *) { grid-template-columns: 1fr; } }
+:is(#_, html) #settingsView .whisper-block:where(:scope, :scope *) { margin: 6px 0 12px; padding: 12px; border: 1px dashed var(--t-border, #d9dce3); border-radius: var(--t-radius, 10px); }
+:is(#_, html) #settingsView .whisper-block .settings-help:where(:scope, :scope *) { margin: 6px 0; }
+}

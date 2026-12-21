@@ -13,8 +13,8 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-// Home → Tasks to follow up: a row opens the task's details (even with no due
-// date), where it can be edited, finished, or its meeting opened.
+// Home → Today's focus: a row opens the task's details, where it can be
+// edited or its meeting opened; the checkbox finishes it.
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = "http://127.0.0.1:" + server.address().port;
@@ -27,32 +27,33 @@ const server = http.createServer((req, res) => {
     await page.goto(base);
     await page.waitForFunction(() => window.ZM?.ready);
     await page.evaluate(async () => {
+      const t = ZM.today();
       await ZM.save("meetings", { id: "m1", title: "SE Bi-Weekly Meeting", date: "2026-12-01T09:00" });
-      await ZM.save("tasks", { id: "t1", title: "Ask Kenny about RFD90", projectId: "inbox", meetingId: "m1", due: "", status: "in-progress" });
-      await ZM.save("tasks", { id: "t2", title: "Performance review", projectId: "inbox", due: "", status: "in-progress" });
+      await ZM.save("tasks", { id: "t1", title: "Ask Kenny about RFD90", projectId: "inbox", meetingId: "m1", due: t, status: "in-progress" });
+      await ZM.save("tasks", { id: "t2", title: "Performance review", projectId: "inbox", due: "", priority: "high", status: "in-progress" });
       await ZM.navigate("home");
     });
-    const row = (id) => page.locator(`#homeTasks [data-home-task="${id}"]`);
-    await row("t2").click();
-    const dlg = page.locator("#taskDialog");
+    const row = (title) => page.locator(".focus-line", { hasText: title });
+    const dlg = page.locator("#modal");
+    await row("Performance review").getByText("Performance review").click();
     await dlg.waitFor({ state: "visible" });
     assert.equal(await dlg.locator("[name=title]").inputValue(), "Performance review");
     await dlg.locator("[name=due]").fill("2026-12-20");
-    await dlg.getByRole("button", { name: "Save changes" }).click();
+    await dlg.getByRole("button", { name: "Save" }).click();
     await dlg.waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => ZM.data.tasks.find((t) => t.id === "t2").due), "2026-12-20");
 
-    await row("t2").click();
-    await dlg.getByRole("button", { name: /Mark as done/ }).click();
-    await dlg.waitFor({ state: "hidden" });
-    assert.equal(await page.evaluate(() => ZM.data.tasks.find((t) => t.id === "t2").status), "done");
-    await page.waitForFunction(() => !document.querySelector('#homeTasks [data-home-task="t2"]'));
+    // Ticking it on Home finishes it and drops it from the focus list.
+    await row("Performance review").getByRole("checkbox").click();
+    await page.waitForFunction(() => ZM.data.tasks.find((t) => t.id === "t2").status === "done");
+    await page.waitForFunction(() => ![...document.querySelectorAll(".focus-line")].some((r) => r.textContent.includes("Performance review")));
 
-    await row("t1").click();
-    await dlg.getByRole("button", { name: /SE Bi-Weekly Meeting/ }).click();
+    // A task from a meeting opens that meeting from its dialog.
+    await row("Ask Kenny about RFD90").getByText("Ask Kenny about RFD90").click();
+    await dlg.getByRole("button", { name: /Open meeting/ }).click();
     await page.waitForFunction(() => ZM.meetingId === "m1");
     assert.deepEqual(errors, []);
-    console.log("PASS home tasks: row opens details, save, mark done, open meeting");
+    console.log("PASS home tasks: focus row opens details, save, tick done, open meeting");
   } finally {
     await browser.close();
     server.close();

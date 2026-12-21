@@ -45,22 +45,8 @@ const server = http.createServer((req, res) => {
   try {
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.waitForFunction(() => ZM.ready);
-    assert.equal(await page.locator("#appHomeView").isVisible(), true);
-    await page.evaluate(() => ZM.navigate("overview"));
-    const navIcons = await page.evaluate(() => {
-      const notes = document.querySelector("#personalNotesNav .ui-icon");
-      const meetings = document.querySelector('[data-go="meetings"] .ui-icon');
-      return {
-        kind: document.querySelector("#personalNotesNav [data-ui-icon]")?.dataset.uiIcon,
-        notes: [notes?.getBoundingClientRect().width, notes?.getBoundingClientRect().height],
-        meetings: [meetings?.getBoundingClientRect().width, meetings?.getBoundingClientRect().height],
-        notebookDetails: notes?.querySelectorAll("rect, path").length,
-      };
-    });
-    assert.equal(navIcons.kind, "notebook");
-    assert.deepEqual(navIcons.notes, navIcons.meetings);
-    assert.ok(navIcons.notebookDetails >= 2);
-    await page.locator("#personalNotesNav").click();
+    assert.equal(await page.locator("#proView .hero").isVisible(), true);
+    await page.evaluate(() => ZM.navigate("personal"));
     await page.locator("#pnNew").click();
     await page.locator("#pnTitle").fill("Personal ideas");
     const editor = page.locator("#pnEditor .ProseMirror");
@@ -100,9 +86,8 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(
       () => document.getElementById("pnPin").textContent === "Unpin",
     );
-    await page.locator("#appHomeNav").click();
-    await page.waitForFunction(() => document.querySelectorAll("#appHomeView .home-stat").length === 4);
-    assert.equal(await page.locator("#appHomeView .home-stat").last().locator("strong").textContent(), "1");
+    await page.evaluate(() => ZM.navigate("notes"));
+    await page.locator(`.note-card[data-id="personal:${id}"]`).waitFor();
     for (const width of [1366, 412]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => ZM.nav(false));
@@ -111,7 +96,8 @@ const server = http.createServer((req, res) => {
       await page.screenshot({ path: path.join(root, "test-results", `home-${width}.png`), fullPage: true });
     }
     await page.setViewportSize({ width: 1366, height: 900 });
-    await page.locator(`#appHomeView [data-home-note="${id}"]`).click();
+    await page.locator(`.note-card[data-id="personal:${id}"]`).click();
+    await page.locator(".note-view").getByRole("button", { name: "Open note" }).click();
     assert.equal(await page.locator("#pnTitle").inputValue(), "Personal ideas");
     for (const width of [1366, 800, 412, 360]) {
       await page.setViewportSize({ width, height: 900 });
@@ -127,7 +113,7 @@ const server = http.createServer((req, res) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.reload();
     await page.waitForFunction(() => ZM.ready);
-    await page.locator("#personalNotesNav").click();
+    await page.evaluate(() => ZM.navigate("personal"));
     await page.locator(`[data-note="${id}"]`).click();
     assert.match(await editor.innerText(), /Xin chào/);
     assert.equal(await editor.locator("img[data-photo-id]").count(), 1);
@@ -193,6 +179,7 @@ const server = http.createServer((req, res) => {
     );
     assert.match(await editor.innerText(), /Voice note transcript/);
     await page.locator("[data-pn-delete-audio]").click();
+    await page.locator("#modal").getByRole("button", { name: "Delete audio" }).click();
     await page.waitForFunction(
       async () =>
         !(await ZMinutesPersonalStore.all())[0].value.recordings[0].audioId,
@@ -252,6 +239,7 @@ const server = http.createServer((req, res) => {
       phone = await contextB.newPage();
     await phone.goto("http://127.0.0.1:" + server.address().port);
     await phone.waitForFunction(() => ZM.ready);
+    await phone.evaluate(() => ZM.navigate("notes"));
     for (const p of [page, phone]) {
       await p.exposeFunction("notesTransport", transport);
       await p.evaluate(
@@ -284,7 +272,7 @@ const server = http.createServer((req, res) => {
     failUpload = false;
     await page.evaluate(() => syncNotes());
     await phone.evaluate(() => syncNotes());
-    assert.equal(await phone.locator(`#appHomeView [data-home-note="${id}"]`).count(), 1, "Home must refresh when Sync downloads a note from another device");
+    assert.equal(await phone.locator(`.note-card[data-id="personal:${id}"]`).count(), 1, "The Notes hub must refresh when Sync downloads a note from another device");
     assert.equal(
       await phone.evaluate(
         async () =>
@@ -307,7 +295,7 @@ const server = http.createServer((req, res) => {
     }, id);
     await page.evaluate(() => syncNotes());
     await phone.evaluate(() => syncNotes());
-    assert.match(await phone.locator(`#appHomeView [data-home-note="${id}"]`).textContent(), /PC edited/, "Home must refresh a note edited on another device");
+    assert.match(await phone.locator(`.note-card[data-id="personal:${id}"]`).textContent(), /PC edited/, "The Notes hub must refresh a note edited on another device");
     await page.evaluate(async (id) => {
       const r = await ZMinutesStore.get("personalNotes", id);
       await ZMinutesPersonalStore.save(

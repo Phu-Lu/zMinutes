@@ -214,7 +214,7 @@
     $("menuBtn").setAttribute("aria-expanded", String(open));
   };
   A.setSidebarCollapsed = (collapsed) => {
-    const appEl = document.querySelector(".app");
+    const appEl = document.querySelector(".zp-app");
     if (appEl) appEl.classList.toggle("sb-collapsed", collapsed);
     const btn = $("sbCollapseBtn");
     if (btn) {
@@ -423,7 +423,7 @@
       copy = copies[index];
     if (!copy) return;
     if (!dismissOnly) {
-      if (!confirm("Replace the current version with this earlier one? The current version stays in history.")) return;
+      if (!(await A.confirm("Replace the current version with this earlier one? The current version stays in history.", { title: "Restore this version?", ok: "Restore", danger: false }))) return;
       await A.flush();
       if (copy.kind === "notes") {
         const row = (await ZMinutesPersonalStore.all()).find((r) => r.id === copy.id);
@@ -507,7 +507,7 @@
         return $("taskTitle").focus();
       }
       if (b.dataset.deleteMeeting) {
-        if (!confirm("Delete this meeting?")) return;
+        if (!(await A.confirm("Its notes, recordings and recap will be deleted.", { title: "Delete this meeting?", ok: "Delete meeting" }))) return;
         await A.flush();
         await S.remove("meetings", b.dataset.deleteMeeting);
         return A.reload();
@@ -517,7 +517,7 @@
         return A.reload();
       }
       if (b.dataset.deleteField) {
-        if (!confirm("Delete this field note?")) return;
+        if (!(await A.confirm("This field note and its photos will be deleted.", { title: "Delete this field note?" }))) return;
         await S.remove("fieldNotes", b.dataset.deleteField);
         return A.reload();
       }
@@ -547,7 +547,7 @@
         await A.flush();
         const m = A.current();
         if (A.richNotes?.referenced(b.dataset.removePhoto)) {
-          if (confirm("This photo is used in Notes. Go to Notes to remove its image first?"))
+          if (await A.confirm("This photo is used in Notes. Remove its image there first.", { title: "Photo in use", ok: "Go to Notes", danger: false }))
             A.richNotes.goToNotes();
           return;
         }
@@ -783,7 +783,8 @@
       const next = new Date(task.due + "T12:00:00");
       next.setDate(next.getDate() + (task.recurrence === "biweekly" ? 14 : 7));
       const due = new Date(next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-      await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress" });
+      // The next occurrence starts unscheduled: its time block belonged to this one.
+      await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress", scheduledDate: "", scheduledTime: "" });
     }
   };
   document.addEventListener("change", (e) => {
@@ -916,22 +917,22 @@
   $("sbClose").onclick = $("scrim").onclick = () => A.nav(false);
   if ($("sbCollapseBtn")) {
     $("sbCollapseBtn").onclick = () => {
-      const appEl = document.querySelector(".app");
+      const appEl = document.querySelector(".zp-app");
       A.setSidebarCollapsed(!appEl?.classList.contains("sb-collapsed"));
     };
   }
   $("newProjectBtn").onclick = () =>
     A.run(async () => {
-      const name = prompt("Project name");
+      const name = await A.prompt("New project", { label: "Project name", ok: "Create project" });
       if (!name?.trim()) return;
       const id = crypto.randomUUID();
       await A.save("projects", { id, name: name.trim(), color: "#0078d4" });
-      await A.navigate("overview", id);
+      await A.navigate("project", id);
     });
   $("moreBtn").onclick = () =>
     A.run(async () => {
       const m = A.current();
-      if (m && confirm("Delete this meeting?")) {
+      if (m && (await A.confirm("Its notes, recordings and recap will be deleted. Its tasks stay.", { title: "Delete this meeting?", ok: "Delete meeting" }))) {
         await A.flush();
         await S.remove("meetings", m.id);
         await A.reload();
@@ -967,7 +968,7 @@
       A.ready = true;
       A.render();
       await A.renderConflicts();
-      document.querySelector(".app").inert = false;
+      document.querySelector(".zp-app").inert = false;
       $("bootScreen").hidden = true;
       window.dispatchEvent(new Event("zminutes:ready"));
     } catch (e) {

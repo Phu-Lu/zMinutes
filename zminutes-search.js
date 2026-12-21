@@ -142,7 +142,9 @@
     { id: "new-meeting", title: "New meeting", hint: "Create", run: go(() => A.newDialog()) },
     { id: "sync", title: "Sync now", hint: "Google Drive", run: () => $("syncBtn")?.click() },
     { id: "home", title: "Go to Home", run: go(() => A.navigate("home")) },
-    { id: "notes", title: "Go to Notes", run: go(() => A.navigate("personal")) },
+    { id: "notes", title: "Go to Notes", hint: "Meeting and personal notes", run: go(() => A.navigate("notes")) },
+    { id: "personal", title: "Personal notes", run: go(() => A.navigate("personal")) },
+    { id: "categories", title: "Go to Categories", run: go(() => A.navigate("categories")) },
     { id: "calendar", title: "Go to Calendar", run: go(() => A.navigate("calendar")) },
     { id: "tasks", title: "Go to Tasks", run: go(() => A.navigate("tasks")) },
     { id: "settings", title: "Open Settings", run: go(() => A.navigate("settings")) },
@@ -176,7 +178,7 @@
   async function openItem(item, query) {
     if (item.kind === "meeting") { await A.open(item.id, "note"); await settle(); flash(query); return; }
     if (item.kind === "note") { await A.navigate("personal"); await A.personal?.open(item.id); await settle(); flash(query, $("personalView")); return; }
-    if (item.kind === "project") { await A.navigate("overview", item.id); return; }
+    if (item.kind === "project") { await A.navigate("project", item.id); return; }
     if (item.kind === "task") {
       if (item.meetingId && A.data.meetings.some((m) => m.id === item.meetingId)) { await A.open(item.meetingId, "note"); await settle(); flash(item.title); return; }
       A.taskFilter = "all";

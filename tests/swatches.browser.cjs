@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
   });
 });
 // The Text color and Highlight popovers show each swatch in its own colour in
-// every theme (Retro 95 used to paint them all button-grey).
+// the dark look (a theme once painted them all button-grey).
 const hexToRgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
@@ -25,9 +25,8 @@ const hexToRgb = (hex) => {
   const browser = await chromium.launch({ ...(process.platform === "win32" && process.env.ZMINUTES_BROWSER !== "chromium" ? { channel: "msedge" } : {}), headless: true });
   const failures = [];
   try {
-    for (const theme of ["default", "retro95", "terminal"]) {
+    for (const theme of ["dark"]) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
-      await context.addInitScript((t) => localStorage.setItem("zminutes-theme", t), theme);
       const page = await context.newPage();
       await page.goto(base);
       await page.waitForFunction(() => window.ZM?.ready);
@@ -48,7 +47,7 @@ const hexToRgb = (hex) => {
     }
     if (failures.length) console.log(failures.join(String.fromCharCode(10)));
     assert.deepEqual(failures, []);
-    console.log("PASS swatches: Text color and Highlight show their colours in all themes");
+    console.log("PASS swatches: Text color and Highlight show their colours");
   } finally {
     await browser.close();
     server.close();

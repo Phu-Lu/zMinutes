@@ -43,55 +43,53 @@ const server = http.createServer((req, res) => {
       await ZM.save("meetings", { id: "old", title: "Old style meeting", date: day + "T14:00", location: "Room 2", agenda: [{ id: "a1", text: "Prepared question" }] });
       await ZM.save("meetings", { id: "blank2", title: "Old style meeting", date: day + "T14:00" });
     }, day);
-    await page.evaluate(() => ZM.navigate("home"));
-    const row = (id) => page.locator(`.zm-cal-start[data-cal-id="${id}"]`);
-    await row("gcal-1").waitFor();
-    assert.match(await row("gcal-1").textContent(), /Start Note/);
+    // The Calendar's day view lists each event once; Notes opens or starts it.
+    const showDay = (d) => page.evaluate(async (d) => { ZMPro.ui.calView = "day"; ZMPro.ui.calAnchor = d; await ZM.navigate("calendar"); }, d);
+    const ev = (title) => page.locator(".agenda .ev", { hasText: title });
+    await showDay(day);
+    await ev("Weekly site review").waitFor({ state: "attached" });
+    assert.equal(await ev("Weekly site review").getAttribute("data-kind"), "event");
 
-    await row("gcal-1").click();
+    await ev("Weekly site review").dispatchEvent("click");
     await page.waitForFunction(() => ZM.meetingId && ZM.current()?.title === "Weekly site review");
     const first = await page.evaluate(() => ZM.meetingId);
     // Prepare it, save, leave.
     await page.evaluate(async () => { await ZM.updateMeeting(ZM.meetingId, { location: "Gate 3" }); await ZM.flush(); });
-    await page.evaluate(() => ZM.navigate("home"));
-    await row("gcal-1").waitFor();
-    assert.match(await row("gcal-1").textContent(), /Open Note/);
-    await row("gcal-1").click();
+    await showDay(day);
+    assert.equal(await ev("Weekly site review").getAttribute("data-kind"), "meeting");
+    await ev("Weekly site review").dispatchEvent("click");
     await page.waitForFunction((id) => ZM.meetingId === id, first);
     assert.equal(await page.evaluate(() => ZM.current().location), "Gate 3");
 
     // The older, unlinked meeting is found and linked too.
-    await page.evaluate(() => ZM.navigate("home"));
-    await row("gcal-2").waitFor();
-    assert.match(await row("gcal-2").textContent(), /Open Note/);
-    await row("gcal-2").click();
+    await showDay(day);
+    assert.equal(await ev("Old style meeting").count(), 1, "blank copies from older builds are not listed beside the event");
+    assert.equal(await ev("Old style meeting").getAttribute("data-id"), "old");
+    await ev("Old style meeting").dispatchEvent("click");
+    await page.waitForFunction(() => ZM.meetingId === "old");
+    await page.evaluate(() => window.ZMCalendar.start("gcal-2"));
     await page.waitForFunction(() => ZM.meetingId === "old");
     assert.equal(await page.evaluate(() => ZM.current().calendarEventId), "gcal-2");
-
     const counts = await page.evaluate(() => ({
       review: ZM.data.meetings.filter((m) => m.title === "Weekly site review").length,
       old: ZM.data.meetings.filter((m) => m.title === "Old style meeting").length - 2, // the two blank copies stay
     }));
     assert.deepEqual(counts, { review: 1, old: 1 });
     // Repeating event: starting the first occurrence must not claim the next one.
-    await page.evaluate(() => ZM.navigate("home"));
-    const occ = page.locator('.zm-cal-start[data-cal-id="ics-weekly"]');
-    await occ.first().waitFor();
-    await occ.first().click();
+    await showDay(day);
+    await ev("Coursera").dispatchEvent("click");
     await page.waitForFunction(() => ZM.current()?.title === "Coursera");
-    await page.evaluate(() => ZM.navigate("home"));
-    await page.waitForFunction(() => /Open Note/.test(document.querySelector('.zm-cal-start[data-cal-id="ics-weekly"]')?.textContent || ""));
-    const labels = await occ.allTextContents();
-    assert.ok(/Open Note/.test(labels[0]) && /Start Note/.test(labels[labels.length - 1]), labels.length + ": " + labels.join(" | "));
+    await showDay(day);
+    assert.equal(await ev("Coursera").getAttribute("data-kind"), "meeting");
+    await showDay(day2);
+    assert.equal(await ev("Coursera").getAttribute("data-kind"), "event");
 
-    // Upcoming meetings lists only meetings that are not already in the schedule.
-    await page.evaluate(async (day) => { await ZM.save("meetings", { id: "own", title: "My own meeting", date: day + "T16:00" }); await ZM.navigate("home"); }, day);
-    await page.locator('#homeMeetings [data-open="own"]').waitFor();
-    const listed = await page.locator("#homeMeetings [data-open]").evaluateAll((els) => els.map((el) => el.dataset.open));
-    // The two blank copies from older builds are not linked, so they stay listed for clean-up.
-    assert.deepEqual(listed, ["blank1", "blank2", "own"]);
+    // An own meeting that is not in the schedule is listed too.
+    await page.evaluate(async (day) => { await ZM.save("meetings", { id: "own", title: "My own meeting", date: day + "T16:00" }); }, day);
+    await showDay(day);
+    assert.equal(await ev("My own meeting").getAttribute("data-id"), "own");
     assert.deepEqual(errors, []);
-    console.log("PASS calendar: Start Note creates the meeting once, Open Note reopens it (also meetings from older builds)");
+    console.log("PASS calendar: Notes on an event creates the meeting once, then reopens it (also meetings from older builds)");
   } finally {
     await browser.close();
     server.close();

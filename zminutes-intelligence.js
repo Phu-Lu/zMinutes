@@ -193,7 +193,7 @@
   $("cancelModelBtn").onclick = () => localJob?.abort();
   $("deleteModelBtn").onclick = () => A.run(async () => {
     const key = $("localModel").value;
-    if (!confirm(`Delete ${L.label(key)} from this device? You can download it again later.`)) return;
+    if (!(await A.confirm("You can download it again later.", { title: `Delete ${L.label(key)} from this device?`, ok: "Delete model" }))) return;
     await L.remove(key);
     $("localModelStatus").textContent = "Deleted from this device.";
   });
@@ -251,7 +251,7 @@
   $("cancelWhisperBtn").onclick = () => asrJob?.abort();
   $("deleteWhisperBtn").onclick = () => A.run(async () => {
     const key = $("whisperModel").value;
-    if (!confirm(`Delete ${W.label(key)} from this device? You can download it again later.`)) return;
+    if (!(await A.confirm("You can download it again later.", { title: `Delete ${W.label(key)} from this device?`, ok: "Delete model" }))) return;
     await W.remove(key);
     $("whisperStatus").textContent = "Deleted from this device.";
   });
@@ -312,8 +312,8 @@
   $("settings-ai").addEventListener("input", () =>
     A.feedback.show("ai-settings", "Unsaved settings", { target: "aiSaveStatus", busy: true }));
   $("clearAiKeysBtn").onclick = () =>
-    A.run(() => {
-      if (!confirm("Clear API keys on this device?")) return;
+    A.run(async () => {
+      if (!(await A.confirm("Saved API keys are removed from this device.", { title: "Clear API keys?", ok: "Clear keys" }))) return;
       cfg.keys = {};
       cfg.transcriptionKey = "";
       $("aiApiKey").value = $("transcriptionApiKey").value = "";

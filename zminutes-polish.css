@@ -1,8 +1,11 @@
+/* Legacy screens only (meeting editor, settings, personal notes, dialogs): the
+   zMinutes Pro screens are marked .zp and styled by zminutes-pro.css. */
+@scope (:root) to (.zp) {
 /* ==========================================================================
    zMinutes Visual Overhaul, Collapsible Panels, MS Word Toolbar & Mobile (v204)
    ========================================================================== */
 
-:root {
+:root:where(:scope, :scope *) {
   --zm-canvas: #f8fafc;
   --zm-surface: #ffffff;
   --zm-surface-subtle: #f1f5f9;
@@ -20,7 +23,7 @@
   --zm-shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
 }
 
-body {
+body:where(:scope, :scope *) {
   background: var(--zm-canvas);
   color: var(--zm-text);
   -webkit-font-smoothing: antialiased;
@@ -29,7 +32,7 @@ body {
 /* --------------------------------------------------------------------------
    0. Universal Collapsible Toggle Button & Floating Back-to-Top Pill
    -------------------------------------------------------------------------- */
-.zm-fold-btn {
+.zm-fold-btn:where(:scope, :scope *) {
   width: 28px;
   height: 28px;
   padding: 0;
@@ -45,26 +48,26 @@ body {
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.16s ease;
 }
 
-.zm-fold-btn:hover {
+.zm-fold-btn:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
   border-color: var(--t-border, #cbd5e1);
 }
 
-.zm-fold-btn svg {
+.zm-fold-btn svg:where(:scope, :scope *) {
   transition: transform 0.18s ease;
 }
 
-.zm-fold-btn[aria-expanded="false"] svg {
+.zm-fold-btn[aria-expanded="false"] svg:where(:scope, :scope *) {
   transform: rotate(-90deg);
 }
 
-.zm-fold-header-clickable {
+.zm-fold-header-clickable:where(:scope, :scope *) {
   cursor: pointer;
   user-select: none;
 }
 
-#zmScrollTopBtn {
+#zmScrollTopBtn:where(:scope, :scope *) {
   position: fixed;
   right: 18px;
   bottom: 18px;
@@ -86,11 +89,11 @@ body {
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
-#zmScrollTopBtn[hidden] {
+#zmScrollTopBtn[hidden]:where(:scope, :scope *) {
   display: none;
 }
 
-#zmScrollTopBtn:hover {
+#zmScrollTopBtn:hover:where(:scope, :scope *) {
   background: var(--zm-accent);
   border-color: var(--zm-accent);
   transform: translateY(-1px);
@@ -99,13 +102,13 @@ body {
 /* --------------------------------------------------------------------------
    1. Sidebar Navigation Polish
    -------------------------------------------------------------------------- */
-:is(#_, html) :is(#__, body) .sb .sb-panel {
+:is(#_, html) :is(#__, body) .sb .sb-panel:where(:scope, :scope *) {
   background: var(--zm-surface);
   border-right: 1px solid var(--zm-border);
 }
 
-:is(#_, html) :is(#__, body) .sb .nav-item,
-:is(#_, html) :is(#__, body) .sb .proj-list button {
+:is(#_, html) :is(#__, body) .sb .nav-item:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .sb .proj-list button:where(:scope, :scope *) {
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
@@ -113,21 +116,21 @@ body {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-:is(#_, html) :is(#__, body) .sb .nav-item:hover,
-:is(#_, html) :is(#__, body) .sb .proj-list button:hover {
+:is(#_, html) :is(#__, body) .sb .nav-item:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .sb .proj-list button:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
 }
 
-:is(#_, html) :is(#__, body) .sb .nav-item.active,
-:is(#_, html) :is(#__, body) .sb .nav-item[aria-current="page"],
-:is(#_, html) :is(#__, body) .sb .proj-list button.active {
+:is(#_, html) :is(#__, body) .sb .nav-item.active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .sb .nav-item[aria-current="page"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .sb .proj-list button.active:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
   font-weight: 650;
 }
 
-:is(#_, html) :is(#__, body) .sb .sb-title {
+:is(#_, html) :is(#__, body) .sb .sb-title:where(:scope, :scope *) {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -139,7 +142,7 @@ body {
 /* --------------------------------------------------------------------------
    2. Sleek Topbar
    -------------------------------------------------------------------------- */
-:is(#_, html) :is(#__, body) .app .topbar {
+:is(#_, html) :is(#__, body) .app .topbar:where(:scope, :scope *) {
   height: 52px;
   padding: 0 4px;
   background: transparent;
@@ -147,27 +150,27 @@ body {
   margin-bottom: 14px;
 }
 
-.shell.zm-is-home .topbar #crumbs,
-.shell.zm-is-home .topbar #newMeetingBtn,
-.shell:has(#appHomeView:not(.hidden)) .topbar #crumbs,
-.shell:has(#appHomeView:not(.hidden)) .topbar #newMeetingBtn {
+.shell.zm-is-home .topbar #crumbs:where(:scope, :scope *),
+.shell.zm-is-home .topbar #newMeetingBtn:where(:scope, :scope *),
+.shell:has(#appHomeView:not(.hidden)) .topbar #crumbs:where(:scope, :scope *),
+.shell:has(#appHomeView:not(.hidden)) .topbar #newMeetingBtn:where(:scope, :scope *) {
   display: none;
 }
 
-:is(#_, html) :is(#__, body) .topbar .crumbs {
+:is(#_, html) :is(#__, body) .topbar .crumbs:where(:scope, :scope *) {
   font-size: 13px;
   font-weight: 500;
   color: var(--zm-text-muted);
 }
 
-:is(#_, html) :is(#__, body) .topbar .top-actions {
+:is(#_, html) :is(#__, body) .topbar .top-actions:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-left: auto;
 }
 
-.topbar #syncBtn {
+.topbar #syncBtn:where(:scope, :scope *) {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -179,12 +182,12 @@ body {
   gap: 6px;
 }
 
-.topbar #syncBtn:hover {
+.topbar #syncBtn:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
 }
 
-.topbar #syncTopStatus:not([hidden]) {
+.topbar #syncTopStatus:not([hidden]):where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -197,7 +200,7 @@ body {
   font-weight: 600;
 }
 
-.topbar #syncTopStatus:not([hidden])::before {
+.topbar #syncTopStatus:not([hidden]):where(:scope, :scope *)::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -205,7 +208,7 @@ body {
   background: var(--t-warning, #f59e0b);
 }
 
-.topbar #newMeetingBtn {
+.topbar #newMeetingBtn:where(:scope, :scope *) {
   height: 32px;
   padding: 0 12px;
   border-radius: 8px;
@@ -218,11 +221,11 @@ body {
   gap: 5px;
 }
 
-.topbar #newMeetingBtn:hover {
+.topbar #newMeetingBtn:hover:where(:scope, :scope *) {
   background: var(--zm-accent-hover);
 }
 
-:is(#_, html) :is(#__, body) .topbar .top-more > summary {
+:is(#_, html) :is(#__, body) .topbar .top-more > summary:where(:scope, :scope *) {
   list-style: none;
   width: 32px;
   height: 32px;
@@ -234,7 +237,7 @@ body {
   cursor: pointer;
 }
 
-:is(#_, html) :is(#__, body) .topbar .top-more > summary:hover {
+:is(#_, html) :is(#__, body) .topbar .top-more > summary:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
 }
@@ -242,14 +245,14 @@ body {
 /* --------------------------------------------------------------------------
    3. Home Dashboard KPIs & Compact Meetings List
    -------------------------------------------------------------------------- */
-#appHomeView .home-kpis,
-#appHomeView .kpi-grid,
-#appHomeView .stats-grid {
+#appHomeView .home-kpis:where(:scope, :scope *),
+#appHomeView .kpi-grid:where(:scope, :scope *),
+#appHomeView .stats-grid:where(:scope, :scope *) {
   gap: 12px;
 }
 
-#appHomeView .kpi-card,
-#appHomeView .stat-card {
+#appHomeView .kpi-card:where(:scope, :scope *),
+#appHomeView .stat-card:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 12px;
@@ -258,24 +261,24 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-#appHomeView .kpi-card:hover,
-#appHomeView .stat-card:hover {
+#appHomeView .kpi-card:hover:where(:scope, :scope *),
+#appHomeView .stat-card:hover:where(:scope, :scope *) {
   border-color: var(--t-border, #cbd5e1);
   box-shadow: var(--zm-shadow-sm);
   transform: translateY(-1px);
 }
 
-#appHomeView .kpi-card strong,
-#appHomeView .stat-card strong {
+#appHomeView .kpi-card strong:where(:scope, :scope *),
+#appHomeView .stat-card strong:where(:scope, :scope *) {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-#homeView .hero {
+#homeView .hero:where(:scope, :scope *) {
   display: none !important;
 }
 
-#homeView .section-head {
+#homeView .section-head:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -284,7 +287,7 @@ body {
   margin-bottom: 12px;
 }
 
-#homeView #searchInput {
+#homeView #searchInput:where(:scope, :scope *) {
   height: 34px;
   padding: 0 12px;
   border-radius: 8px;
@@ -294,13 +297,13 @@ body {
   min-width: 220px;
 }
 
-#homeView #searchInput:focus {
+#homeView #searchInput:focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
-#homeView .meeting-list {
+#homeView .meeting-list:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -311,11 +314,11 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#homeView .meeting-list:empty {
+#homeView .meeting-list:empty:where(:scope, :scope *) {
   display: none;
 }
 
-#homeView .meeting-card {
+#homeView .meeting-card:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   border: 0;
@@ -328,16 +331,16 @@ body {
   transition: background 0.12s ease;
 }
 
-#homeView .meeting-card:last-child {
+#homeView .meeting-card:last-child:where(:scope, :scope *) {
   border-bottom: none;
 }
 
-#homeView .meeting-card:hover {
+#homeView .meeting-card:hover:where(:scope, :scope *) {
   background: var(--zm-surface-hover);
   transform: none;
 }
 
-#homeView .meeting-card .card-main {
+#homeView .meeting-card .card-main:where(:scope, :scope *) {
   flex: 1;
   display: flex;
   align-items: center;
@@ -347,7 +350,7 @@ body {
   min-width: 0;
 }
 
-#homeView .meeting-card .meeting-date {
+#homeView .meeting-card .meeting-date:where(:scope, :scope *) {
   min-width: 132px;
   font-size: 12.5px;
   font-weight: 600;
@@ -356,7 +359,7 @@ body {
   white-space: nowrap;
 }
 
-#homeView .meeting-card .meeting-info {
+#homeView .meeting-card .meeting-info:where(:scope, :scope *) {
   flex: 1;
   display: flex;
   align-items: baseline;
@@ -365,29 +368,29 @@ body {
   flex-wrap: wrap;
 }
 
-#homeView .meeting-card .meeting-info strong {
+#homeView .meeting-card .meeting-info strong:where(:scope, :scope *) {
   font-size: 13.5px;
   font-weight: 650;
   color: var(--zm-text);
 }
 
-#homeView .meeting-card .meeting-info small {
+#homeView .meeting-card .meeting-info small:where(:scope, :scope *) {
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
-#homeView .meeting-card .arrow {
+#homeView .meeting-card .arrow:where(:scope, :scope *) {
   color: var(--zm-text-muted);
   font-size: 13px;
   transition: transform 0.15s ease, color 0.15s ease;
 }
 
-#homeView .meeting-card:hover .arrow {
+#homeView .meeting-card:hover .arrow:where(:scope, :scope *) {
   color: var(--zm-accent);
   transform: translateX(2px);
 }
 
-#homeView .meeting-card .delete-btn {
+#homeView .meeting-card .delete-btn:where(:scope, :scope *) {
   width: 32px;
   height: 32px;
   margin-right: 8px;
@@ -397,11 +400,11 @@ body {
   transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-#homeView .meeting-card:hover .delete-btn {
+#homeView .meeting-card:hover .delete-btn:where(:scope, :scope *) {
   opacity: 1;
 }
 
-#homeView .meeting-card .delete-btn:hover {
+#homeView .meeting-card .delete-btn:hover:where(:scope, :scope *) {
   background: var(--t-danger-soft, #fee2e2);
   color: var(--t-danger, #dc2626);
 }
@@ -409,7 +412,7 @@ body {
 /* --------------------------------------------------------------------------
    4. Meeting Room (#editorView) — Collapsible Header & Segmented Pill Tabs
    -------------------------------------------------------------------------- */
-#editorView .meeting-header {
+#editorView .meeting-header:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -423,12 +426,12 @@ body {
   flex-wrap: wrap;
 }
 
-#editorView .meeting-header > div:first-child {
+#editorView .meeting-header > div:first-child:where(:scope, :scope *) {
   flex: 1;
   min-width: 220px;
 }
 
-#editorView .title-input {
+#editorView .title-input:where(:scope, :scope *) {
   font-size: 20px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -441,35 +444,35 @@ body {
   margin-bottom: 8px;
 }
 
-#editorView .meeting-header.is-collapsed .title-input {
+#editorView .meeting-header.is-collapsed .title-input:where(:scope, :scope *) {
   margin-bottom: 0;
   font-size: 17px;
 }
 
-#editorView .meeting-header.is-collapsed .meta-row {
+#editorView .meeting-header.is-collapsed .meta-row:where(:scope, :scope *) {
   display: none !important;
 }
 
-#editorView .title-input:hover {
+#editorView .title-input:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
-#editorView .title-input:focus {
+#editorView .title-input:focus:where(:scope, :scope *) {
   outline: none;
   background: var(--zm-surface);
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
-#editorView .meta-row {
+#editorView .meta-row:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-#editorView .meta-row input,
-#editorView .meta-row select {
+#editorView .meta-row input:where(:scope, :scope *),
+#editorView .meta-row select:where(:scope, :scope *) {
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -480,20 +483,20 @@ body {
   font-weight: 500;
 }
 
-#editorView .meta-row input:focus,
-#editorView .meta-row select:focus {
+#editorView .meta-row input:focus:where(:scope, :scope *),
+#editorView .meta-row select:focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
 }
 
-#editorView .meeting-header .status {
+#editorView .meeting-header .status:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-#editorView #saveState {
+#editorView #saveState:where(:scope, :scope *) {
   font-size: 12px;
   font-weight: 600;
   color: var(--zm-text-muted);
@@ -503,7 +506,7 @@ body {
 }
 
 /* Segmented Pill Tabs */
-#editorView .tabs {
+#editorView .tabs:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -516,7 +519,7 @@ body {
   overflow-x: auto;
 }
 
-#editorView .tabs .tab {
+#editorView .tabs .tab:where(:scope, :scope *) {
   height: 32px;
   padding: 0 12px;
   border-radius: 7px;
@@ -532,17 +535,17 @@ body {
   transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
-#editorView .tabs .tab:hover {
+#editorView .tabs .tab:hover:where(:scope, :scope *) {
   color: var(--zm-text);
 }
 
-#editorView .tabs .tab.active {
+#editorView .tabs .tab.active:where(:scope, :scope *) {
   background: var(--zm-surface);
   color: var(--zm-accent);
   box-shadow: var(--zm-shadow-xs);
 }
 
-#editorView .tabs .tab .badge {
+#editorView .tabs .tab .badge:where(:scope, :scope *) {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 999px;
@@ -550,7 +553,7 @@ body {
   color: inherit;
 }
 
-#editorView .tabs .tab.active .badge {
+#editorView .tabs .tab.active .badge:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
 }
@@ -558,7 +561,7 @@ body {
 /* --------------------------------------------------------------------------
    5. MS Word-Style Formatting Ribbon Toolbar (Strict 2-ID Single-Row Lock)
    -------------------------------------------------------------------------- */
-#notePanel .notes-writing {
+#notePanel .notes-writing:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -566,8 +569,8 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-:is(#_, html) :is(#__, body) .notes-compose,
-:is(#_, html) :is(#__, body) .zm-word-compose {
+:is(#_, html) :is(#__, body) .notes-compose:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-compose:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--zm-border);
@@ -576,8 +579,8 @@ body {
   overflow: visible;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar,
-:is(#_, html) :is(#__, body) .zm-word-toolbar {
+:is(#_, html) :is(#__, body) .note-toolbar:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar:where(:scope, :scope *) {
   position: sticky;
   top: 0;
   z-index: 25;
@@ -598,16 +601,16 @@ body {
   backdrop-filter: blur(8px);
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar::-webkit-scrollbar,
-:is(#_, html) :is(#__, body) .zm-word-toolbar::-webkit-scrollbar {
+:is(#_, html) :is(#__, body) .note-toolbar:where(:scope, :scope *)::-webkit-scrollbar,
+:is(#_, html) :is(#__, body) .zm-word-toolbar:where(:scope, :scope *)::-webkit-scrollbar {
   display: none;
 }
 
 /* Inline Audio / Auto-Transcribe Strip inside Personal Notes Toolbar */
-:is(#_, html) :is(#__, body) .note-toolbar .record-strip,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip,
-:is(#_, html) :is(#__, body) .note-toolbar > div:first-child:has(button),
-:is(#_, html) :is(#__, body) .zm-word-toolbar > div:first-child:has(button) {
+:is(#_, html) :is(#__, body) .note-toolbar .record-strip:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar > div:first-child:has(button):where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > div:first-child:has(button):where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -619,8 +622,8 @@ body {
   flex-shrink: 0 !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .record-strip button,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip button {
+:is(#_, html) :is(#__, body) .note-toolbar .record-strip button:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .record-strip button:where(:scope, :scope *) {
   width: auto !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -632,8 +635,8 @@ body {
   flex-shrink: 0 !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar label:has(input[type="checkbox"]),
-:is(#_, html) :is(#__, body) .zm-word-toolbar label:has(input[type="checkbox"]) {
+:is(#_, html) :is(#__, body) .note-toolbar label:has(input[type="checkbox"]):where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar label:has(input[type="checkbox"]):where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -650,10 +653,10 @@ body {
 }
 
 /* Standard 24x24px Formatting Buttons */
-:is(#_, html) :is(#__, body) .note-toolbar > button,
-:is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button {
+:is(#_, html) :is(#__, body) .note-toolbar > button:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button:where(:scope, :scope *) {
   position: relative;
   display: inline-flex !important;
   flex-direction: row !important;
@@ -679,42 +682,42 @@ body {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar > button::before,
-:is(#_, html) :is(#__, body) .note-toolbar > button::after,
-:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button::before,
-:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button::after,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button::before,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button::after {
+:is(#_, html) :is(#__, body) .note-toolbar > button:where(:scope, :scope *)::before,
+:is(#_, html) :is(#__, body) .note-toolbar > button:where(:scope, :scope *)::after,
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button:where(:scope, :scope *)::before,
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button:where(:scope, :scope *)::after,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button:where(:scope, :scope *)::before,
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button:where(:scope, :scope *)::after {
   content: none !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar > button:hover,
-:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button:hover,
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button:hover,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button:hover,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button:hover {
+:is(#_, html) :is(#__, body) .note-toolbar > button:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar .note-photo-button:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text);
   border-color: var(--zm-border);
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar > button.active,
-:is(#_, html) :is(#__, body) .note-toolbar > button.is-active,
-:is(#_, html) :is(#__, body) .note-toolbar > button[aria-pressed="true"],
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button.is-active,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button.active,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button.is-active,
-:is(#_, html) :is(#__, body) .zm-word-toolbar > button[aria-pressed="true"],
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button.is-active {
+:is(#_, html) :is(#__, body) .note-toolbar > button.active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar > button.is-active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar > button[aria-pressed="true"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split > button.is-active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button.active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button.is-active:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar > button[aria-pressed="true"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split > button.is-active:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
   border-color: var(--t-border, #c7d2fe);
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar svg,
-:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-icon,
-:is(#_, html) :is(#__, body) .zm-word-toolbar svg,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-icon {
+:is(#_, html) :is(#__, body) .note-toolbar svg:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-icon:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar svg:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-icon:where(:scope, :scope *) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -725,8 +728,8 @@ body {
 }
 
 /* Word Ribbon Group Dividers */
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-sep,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-sep {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-sep:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-sep:where(:scope, :scope *) {
   width: 1px !important;
   height: 15px !important;
   margin: 0 2px !important;
@@ -735,8 +738,8 @@ body {
 }
 
 /* Word Styles Dropdown Button ("Normal ▾") — Forced Single Horizontal Row */
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -758,21 +761,21 @@ body {
   color: var(--zm-text) !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:hover,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:hover {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:hover:where(:scope, :scope *) {
   border-color: var(--t-border, #cbd5e1) !important;
   background: var(--zm-surface-hover) !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn span,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn span {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn span:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn span:where(:scope, :scope *) {
   display: inline !important;
   white-space: nowrap !important;
 }
 
 /* Word Split Color / Highlight Controls */
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split:where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -784,13 +787,13 @@ body {
   flex-shrink: 0 !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split:hover,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split:hover {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split:hover:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main:where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: column !important;
   align-items: center !important;
@@ -805,8 +808,8 @@ body {
   border-bottom-right-radius: 0 !important;
 }
 
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret:where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -822,8 +825,8 @@ body {
   color: var(--zm-text-muted);
 }
 
-.note-toolbar .zm-word-color-bar,
-.zm-word-toolbar .zm-word-color-bar {
+.note-toolbar .zm-word-color-bar:where(:scope, :scope *),
+.zm-word-toolbar .zm-word-color-bar:where(:scope, :scope *) {
   display: block;
   width: 13px;
   height: 3px;
@@ -831,8 +834,8 @@ body {
   background: var(--t-danger, #dc2626);
 }
 
-.note-toolbar .zm-word-hl-bar,
-.zm-word-toolbar .zm-word-hl-bar {
+.note-toolbar .zm-word-hl-bar:where(:scope, :scope *),
+.zm-word-toolbar .zm-word-hl-bar:where(:scope, :scope *) {
   display: block;
   width: 13px;
   height: 3px;
@@ -842,8 +845,8 @@ body {
 }
 
 /* Table Button ("Grid ▾") — Forced Single Horizontal Row */
-:is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn:where(:scope, :scope *) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -861,13 +864,13 @@ body {
 }
 
 /* Right-aligned Undo / Redo on the exact same single line */
-:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-undo,
-:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-undo {
+:is(#_, html) :is(#__, body) .note-toolbar .zm-tb-undo:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-toolbar .zm-tb-undo:where(:scope, :scope *) {
   margin-left: auto !important;
 }
 
 /* Floating Word Popover (Styles, Color Swatches, Table Grid, Link Box) */
-#zmWordPopover {
+#zmWordPopover:where(:scope, :scope *) {
   position: fixed;
   z-index: 10050;
   min-width: 180px;
@@ -880,11 +883,11 @@ body {
   font-size: 13px;
 }
 
-#zmWordPopover[hidden] {
+#zmWordPopover[hidden]:where(:scope, :scope *) {
   display: none;
 }
 
-#zmWordPopover .zm-wp-title {
+#zmWordPopover .zm-wp-title:where(:scope, :scope *) {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -893,7 +896,7 @@ body {
   padding: 2px 6px 6px;
 }
 
-#zmWordPopover .zm-wp-style-item {
+#zmWordPopover .zm-wp-style-item:where(:scope, :scope *) {
   width: 100%;
   display: flex;
   align-items: center;
@@ -907,23 +910,23 @@ body {
   cursor: pointer;
 }
 
-#zmWordPopover .zm-wp-style-item:hover {
+#zmWordPopover .zm-wp-style-item:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
-#zmWordPopover .zm-wp-style-item.is-selected {
+#zmWordPopover .zm-wp-style-item.is-selected:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
 }
 
-#zmWordPopover .zm-wp-swatches {
+#zmWordPopover .zm-wp-swatches:where(:scope, :scope *) {
   display: grid;
   grid-template-columns: repeat(5, 26px);
   gap: 6px;
   padding: 4px;
 }
 
-#zmWordPopover .zm-wp-swatch {
+#zmWordPopover .zm-wp-swatch:where(:scope, :scope *) {
   width: 26px;
   height: 26px;
   border-radius: 6px;
@@ -933,12 +936,12 @@ body {
   transition: transform 0.1s ease;
 }
 
-#zmWordPopover .zm-wp-swatch:hover {
+#zmWordPopover .zm-wp-swatch:hover:where(:scope, :scope *) {
   transform: scale(1.12);
   border-color: var(--zm-text);
 }
 
-#zmWordPopover .zm-wp-reset-btn {
+#zmWordPopover .zm-wp-reset-btn:where(:scope, :scope *) {
   width: 100%;
   margin-top: 6px;
   padding: 6px 8px;
@@ -951,19 +954,19 @@ body {
   cursor: pointer;
 }
 
-#zmWordPopover .zm-wp-reset-btn:hover {
+#zmWordPopover .zm-wp-reset-btn:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
 /* Interactive Table Grid Picker */
-#zmWordPopover .zm-wp-grid {
+#zmWordPopover .zm-wp-grid:where(:scope, :scope *) {
   display: grid;
   grid-template-columns: repeat(6, 22px);
   gap: 4px;
   padding: 4px;
 }
 
-#zmWordPopover .zm-wp-cell {
+#zmWordPopover .zm-wp-cell:where(:scope, :scope *) {
   width: 22px;
   height: 22px;
   border-radius: 4px;
@@ -973,20 +976,20 @@ body {
   padding: 0;
 }
 
-#zmWordPopover .zm-wp-cell.is-hot {
+#zmWordPopover .zm-wp-cell.is-hot:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   border-color: var(--zm-accent);
 }
 
 /* Link Insert Box inside Popover */
-#zmWordPopover .zm-wp-link-form {
+#zmWordPopover .zm-wp-link-form:where(:scope, :scope *) {
   display: grid;
   gap: 8px;
   min-width: 250px;
   padding: 2px;
 }
 
-#zmWordPopover .zm-wp-link-form input {
+#zmWordPopover .zm-wp-link-form input:where(:scope, :scope *) {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -994,13 +997,13 @@ body {
   font-size: 13px;
 }
 
-#zmWordPopover .zm-wp-link-form input:focus {
+#zmWordPopover .zm-wp-link-form input:focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
 }
 
 /* Floating Table Action Pill when cursor is inside a table */
-#zmTableMiniBar {
+#zmTableMiniBar:where(:scope, :scope *) {
   position: fixed;
   z-index: 10020;
   display: inline-flex;
@@ -1014,11 +1017,11 @@ body {
   font-size: 11.5px;
 }
 
-#zmTableMiniBar[hidden] {
+#zmTableMiniBar[hidden]:where(:scope, :scope *) {
   display: none;
 }
 
-#zmTableMiniBar button {
+#zmTableMiniBar button:where(:scope, :scope *) {
   height: 24px;
   padding: 0 8px;
   border: 0;
@@ -1030,17 +1033,17 @@ body {
   cursor: pointer;
 }
 
-#zmTableMiniBar button:hover {
+#zmTableMiniBar button:hover:where(:scope, :scope *) {
   background: var(--zm-accent);
 }
 
-#zmTableMiniBar button.danger:hover {
+#zmTableMiniBar button.danger:hover:where(:scope, :scope *) {
   background: var(--t-danger, #dc2626);
 }
 
 /* Word-grade Rich Document Styles inside BOTH Meeting Notes & Personal Notes */
-#notePanel .note-editor-shell,
-:is(#_, html) :is(#__, body) .zm-word-editor-surface {
+#notePanel .note-editor-shell:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) .zm-word-editor-surface:where(:scope, :scope *) {
   min-height: 350px;
   padding: 16px 18px;
   font-size: 14.5px;
@@ -1048,7 +1051,7 @@ body {
   color: var(--zm-text);
 }
 
-[contenteditable="true"] h1 {
+[contenteditable="true"] h1:where(:scope, :scope *) {
   font-size: 21px;
   font-weight: 750;
   margin: 14px 0 6px;
@@ -1056,21 +1059,21 @@ body {
   color: var(--zm-text);
 }
 
-[contenteditable="true"] h2 {
+[contenteditable="true"] h2:where(:scope, :scope *) {
   font-size: 17.5px;
   font-weight: 700;
   margin: 12px 0 5px;
   color: var(--zm-text);
 }
 
-[contenteditable="true"] h3 {
+[contenteditable="true"] h3:where(:scope, :scope *) {
   font-size: 15px;
   font-weight: 700;
   margin: 10px 0 4px;
   color: var(--zm-text-secondary);
 }
 
-[contenteditable="true"] blockquote {
+[contenteditable="true"] blockquote:where(:scope, :scope *) {
   margin: 8px 0;
   padding: 6px 12px;
   border-left: 3px solid var(--zm-accent);
@@ -1079,7 +1082,7 @@ body {
   border-radius: 0 6px 6px 0;
 }
 
-[contenteditable="true"] pre {
+[contenteditable="true"] pre:where(:scope, :scope *) {
   margin: 8px 0;
   padding: 10px 12px;
   border-radius: 8px;
@@ -1090,14 +1093,14 @@ body {
   overflow-x: auto;
 }
 
-[contenteditable="true"] hr {
+[contenteditable="true"] hr:where(:scope, :scope *) {
   border: 0;
   border-top: 1px solid var(--zm-border);
   margin: 14px 0;
 }
 
-[contenteditable="true"] table,
-#summaryOutput table {
+[contenteditable="true"] table:where(:scope, :scope *),
+#summaryOutput table:where(:scope, :scope *) {
   width: 100%;
   border-collapse: collapse;
   margin: 10px 0;
@@ -1105,10 +1108,10 @@ body {
   background: var(--zm-surface);
 }
 
-[contenteditable="true"] th,
-[contenteditable="true"] td,
-#summaryOutput th,
-#summaryOutput td {
+[contenteditable="true"] th:where(:scope, :scope *),
+[contenteditable="true"] td:where(:scope, :scope *),
+#summaryOutput th:where(:scope, :scope *),
+#summaryOutput td:where(:scope, :scope *) {
   border: 1px solid var(--t-border, #cbd5e1);
   padding: 7px 10px;
   text-align: left;
@@ -1116,14 +1119,14 @@ body {
   min-width: 60px;
 }
 
-[contenteditable="true"] th,
-#summaryOutput th {
+[contenteditable="true"] th:where(:scope, :scope *),
+#summaryOutput th:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   font-weight: 700;
   color: var(--zm-text);
 }
 
-#notePanel .quick-actions {
+#notePanel .quick-actions:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1131,7 +1134,7 @@ body {
   margin-top: 12px;
 }
 
-#notePanel .quick-actions .quick {
+#notePanel .quick-actions .quick:where(:scope, :scope *) {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
@@ -1143,7 +1146,7 @@ body {
   transition: all 0.14s ease;
 }
 
-#notePanel .quick-actions .quick:hover {
+#notePanel .quick-actions .quick:hover:where(:scope, :scope *) {
   border-color: var(--zm-accent);
   background: var(--zm-accent-soft);
   color: var(--zm-accent);
@@ -1151,15 +1154,15 @@ body {
 
 /* Sticky Right Context Column + Collapsible Audio & Transcript Cards */
 @media (min-width: 960px) {
-  #notePanel .notes-context {
+  #notePanel .notes-context:where(:scope, :scope *) {
     position: sticky;
     top: 14px;
     align-self: start;
   }
 }
 
-#notePanel .notes-audio,
-#notePanel .transcript-card {
+#notePanel .notes-audio:where(:scope, :scope *),
+#notePanel .transcript-card:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -1167,54 +1170,54 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#notePanel .notes-side-head {
+#notePanel .notes-side-head:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-#notePanel .notes-side-head h2 {
+#notePanel .notes-side-head h2:where(:scope, :scope *) {
   margin: 0;
   font-size: 14px;
 }
 
-#notePanel .notes-side-head span {
+#notePanel .notes-side-head span:where(:scope, :scope *) {
   margin-left: auto;
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
-#notePanel .notes-audio.is-collapsed > :not(.notes-side-head):not(.record-strip) {
+#notePanel .notes-audio.is-collapsed > :not(.notes-side-head):not(.record-strip):where(:scope, :scope *) {
   display: none !important;
 }
 
-#notePanel .notes-audio.is-collapsed .record-strip {
+#notePanel .notes-audio.is-collapsed .record-strip:where(:scope, :scope *) {
   margin-top: 8px;
   margin-bottom: 0;
 }
 
-#notePanel .transcript-card .card-title {
+#notePanel .transcript-card .card-title:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-#notePanel .transcript-card .card-title small {
+#notePanel .transcript-card .card-title small:where(:scope, :scope *) {
   margin-left: auto;
 }
 
-#notePanel .transcript-card.is-collapsed > :not(.card-title) {
+#notePanel .transcript-card.is-collapsed > :not(.card-title):where(:scope, :scope *) {
   display: none !important;
 }
 
 /* --------------------------------------------------------------------------
    5B. Clean Card Layout for Agenda, People, Field Notes & Recap Tabs
    -------------------------------------------------------------------------- */
-#agendaPanel,
-#peoplePanel,
-#fieldNotesPanel,
-#summaryPanel {
+#agendaPanel:where(:scope, :scope *),
+#peoplePanel:where(:scope, :scope *),
+#fieldNotesPanel:where(:scope, :scope *),
+#summaryPanel:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -1222,19 +1225,19 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#agendaPanel .panel-intro,
-#peoplePanel .panel-intro,
-#fieldNotesPanel .panel-intro,
-#summaryPanel .panel-intro {
+#agendaPanel .panel-intro:where(:scope, :scope *),
+#peoplePanel .panel-intro:where(:scope, :scope *),
+#fieldNotesPanel .panel-intro:where(:scope, :scope *),
+#summaryPanel .panel-intro:where(:scope, :scope *) {
   margin-bottom: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--zm-border-subtle);
 }
 
-#agendaPanel .panel-intro h2,
-#peoplePanel .panel-intro h2,
-#fieldNotesPanel .panel-intro h2,
-#summaryPanel .panel-intro h2 {
+#agendaPanel .panel-intro h2:where(:scope, :scope *),
+#peoplePanel .panel-intro h2:where(:scope, :scope *),
+#fieldNotesPanel .panel-intro h2:where(:scope, :scope *),
+#summaryPanel .panel-intro h2:where(:scope, :scope *) {
   font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -1242,20 +1245,20 @@ body {
   margin: 0;
 }
 
-#agendaPanel .panel-intro p,
-#peoplePanel .panel-intro p,
-#fieldNotesPanel .panel-intro p,
-#summaryPanel .panel-intro p {
+#agendaPanel .panel-intro p:where(:scope, :scope *),
+#peoplePanel .panel-intro p:where(:scope, :scope *),
+#fieldNotesPanel .panel-intro p:where(:scope, :scope *),
+#summaryPanel .panel-intro p:where(:scope, :scope *) {
   font-size: 12.5px;
   color: var(--zm-text-muted);
   margin: 3px 0 0;
 }
 
-#agendaPanel input[type="text"],
-#peoplePanel input[type="text"],
-#fieldNotesPanel input[type="text"],
-#fieldNotesPanel textarea,
-#fieldNotesPanel select {
+#agendaPanel input[type="text"]:where(:scope, :scope *),
+#peoplePanel input[type="text"]:where(:scope, :scope *),
+#fieldNotesPanel input[type="text"]:where(:scope, :scope *),
+#fieldNotesPanel textarea:where(:scope, :scope *),
+#fieldNotesPanel select:where(:scope, :scope *) {
   border-radius: 8px;
   border: 1px solid var(--zm-border);
   background: var(--zm-canvas);
@@ -1263,28 +1266,28 @@ body {
   transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
 }
 
-#agendaPanel input[type="text"]:focus,
-#peoplePanel input[type="text"]:focus,
-#fieldNotesPanel input[type="text"]:focus,
-#fieldNotesPanel textarea:focus,
-#fieldNotesPanel select:focus {
+#agendaPanel input[type="text"]:focus:where(:scope, :scope *),
+#peoplePanel input[type="text"]:focus:where(:scope, :scope *),
+#fieldNotesPanel input[type="text"]:focus:where(:scope, :scope *),
+#fieldNotesPanel textarea:focus:where(:scope, :scope *),
+#fieldNotesPanel select:focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.1));
 }
 
-#agendaPanel ul,
-#peoplePanel ul,
-#fieldNotesPanel ul {
+#agendaPanel ul:where(:scope, :scope *),
+#peoplePanel ul:where(:scope, :scope *),
+#fieldNotesPanel ul:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-#agendaPanel li,
-#peoplePanel li,
-#fieldNotesPanel li {
+#agendaPanel li:where(:scope, :scope *),
+#peoplePanel li:where(:scope, :scope *),
+#fieldNotesPanel li:where(:scope, :scope *) {
   border: 1px solid var(--zm-border-subtle);
   border-radius: 10px;
   background: var(--zm-canvas);
@@ -1292,15 +1295,15 @@ body {
   transition: border-color 0.14s ease, background 0.14s ease;
 }
 
-#agendaPanel li:hover,
-#peoplePanel li:hover,
-#fieldNotesPanel li:hover {
+#agendaPanel li:hover:where(:scope, :scope *),
+#peoplePanel li:hover:where(:scope, :scope *),
+#fieldNotesPanel li:hover:where(:scope, :scope *) {
   border-color: var(--zm-border);
   background: var(--zm-surface);
 }
 
 /* Recap & Suggested Solutions Polish */
-#summaryPanel .panel-intro.split {
+#summaryPanel .panel-intro.split:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1308,14 +1311,14 @@ body {
   flex-wrap: wrap;
 }
 
-#summaryPanel .zm-recap-head-actions {
+#summaryPanel .zm-recap-head-actions:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   margin-left: auto;
 }
 
-#summaryPanel #summaryOutput {
+#summaryPanel #summaryOutput:where(:scope, :scope *) {
   margin-top: 12px;
   padding: 14px 16px;
   border-radius: 10px;
@@ -1326,46 +1329,46 @@ body {
   color: var(--zm-text);
 }
 
-#summaryPanel #summaryOutput h2,
-#summaryPanel #summaryOutput h3 {
+#summaryPanel #summaryOutput h2:where(:scope, :scope *),
+#summaryPanel #summaryOutput h3:where(:scope, :scope *) {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--zm-text);
   margin: 12px 0 6px;
 }
 
-#summaryPanel #summaryOutput h2:first-child,
-#summaryPanel #summaryOutput h3:first-child {
+#summaryPanel #summaryOutput h2:first-child:where(:scope, :scope *),
+#summaryPanel #summaryOutput h3:first-child:where(:scope, :scope *) {
   margin-top: 0;
 }
 
-#summaryPanel .solution-panel {
+#summaryPanel .solution-panel:where(:scope, :scope *) {
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--zm-border);
 }
 
-#summaryPanel.is-recap-collapsed > .settings-shortcut,
-#summaryPanel.is-recap-collapsed > .meeting-ai-consent,
-#summaryPanel.is-recap-collapsed > details,
-#summaryPanel.is-recap-collapsed > #recapStatus,
-#summaryPanel.is-recap-collapsed > #summaryOutput {
+#summaryPanel.is-recap-collapsed > .settings-shortcut:where(:scope, :scope *),
+#summaryPanel.is-recap-collapsed > .meeting-ai-consent:where(:scope, :scope *),
+#summaryPanel.is-recap-collapsed > details:where(:scope, :scope *),
+#summaryPanel.is-recap-collapsed > #recapStatus:where(:scope, :scope *),
+#summaryPanel.is-recap-collapsed > #summaryOutput:where(:scope, :scope *) {
   display: none !important;
 }
 
-#summaryPanel .solution-panel.is-collapsed > :not(.panel-intro) {
+#summaryPanel .solution-panel.is-collapsed > :not(.panel-intro):where(:scope, :scope *) {
   display: none !important;
 }
 
 /* --------------------------------------------------------------------------
    5C. Personal Notes Tab — Compact Notes Sidebar List & Title/Editor Card
    -------------------------------------------------------------------------- */
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)):where(:scope, :scope *) {
   gap: 14px;
 }
 
 /* Left Notes List Column */
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)):where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -1374,8 +1377,8 @@ body {
   align-self: start;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"],
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i] {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i]:where(:scope, :scope *) {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1384,15 +1387,15 @@ body {
   font-size: 13px;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"]:focus,
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i]:focus {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[type="search"]:focus:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) input[placeholder*="Search" i]:focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
   background: var(--zm-surface);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card):where(:scope, :scope *) {
   border: 1px solid transparent;
   border-bottom: 1px solid var(--zm-border-subtle);
   border-radius: 8px;
@@ -1403,33 +1406,33 @@ body {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card):hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card):hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   transform: none;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card).active {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) :is(.note-card, .note-item, .personal-note-item, .meeting-card).active:where(:scope, :scope *) {
   background: var(--zm-accent-soft);
   border-color: var(--t-border, #c7d2fe);
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:where(:scope, :scope *) {
   opacity: 0.35;
   border-radius: 6px;
   transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) *:hover > .delete-btn {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) *:hover > .delete-btn:where(:scope, :scope *) {
   opacity: 1;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:hover:where(:scope, :scope *) {
   background: var(--t-danger-soft, #fee2e2);
   color: var(--t-danger, #dc2626);
 }
 
 /* Right Note Title, Metadata & Editor Wrapper */
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:where(:scope, :scope *) {
   font-size: 20px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -1440,18 +1443,18 @@ body {
   background: transparent;
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:hover {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:focus {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .title-input:focus:where(:scope, :scope *) {
   outline: none;
   background: var(--zm-surface);
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
-:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .meta-row :is(select, input) {
+:is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .meta-row :is(select, input):where(:scope, :scope *) {
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1464,7 +1467,7 @@ body {
 /* --------------------------------------------------------------------------
    6. Upcoming Schedule Widget (#zmCalendarWidget)
    -------------------------------------------------------------------------- */
-#zmCalendarWidget.zm-cal-widget {
+#zmCalendarWidget.zm-cal-widget:where(:scope, :scope *) {
   width: 100%;
   box-sizing: border-box;
   margin: 16px 0 20px;
@@ -1476,7 +1479,7 @@ body {
   overflow: hidden;
 }
 
-#zmCalendarWidget .zm-cal-head {
+#zmCalendarWidget .zm-cal-head:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1487,29 +1490,29 @@ body {
   border-bottom: 1px solid var(--zm-border);
 }
 
-#zmCalendarWidget.is-collapsed .zm-cal-head {
+#zmCalendarWidget.is-collapsed .zm-cal-head:where(:scope, :scope *) {
   border-bottom: 0;
 }
 
-#zmCalendarWidget.is-collapsed .zm-cal-list,
-#zmCalendarWidget.is-collapsed .zm-cal-more-bar,
-#zmCalendarWidget.is-collapsed .zm-cal-empty {
+#zmCalendarWidget.is-collapsed .zm-cal-list:where(:scope, :scope *),
+#zmCalendarWidget.is-collapsed .zm-cal-more-bar:where(:scope, :scope *),
+#zmCalendarWidget.is-collapsed .zm-cal-empty:where(:scope, :scope *) {
   display: none !important;
 }
 
-#zmCalendarWidget .zm-cal-title-wrap {
+#zmCalendarWidget .zm-cal-title-wrap:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--zm-text);
 }
 
-#zmCalendarWidget .zm-cal-title-wrap svg {
+#zmCalendarWidget .zm-cal-title-wrap svg:where(:scope, :scope *) {
   color: var(--zm-text-muted);
   flex-shrink: 0;
 }
 
-#zmCalendarWidget .zm-cal-head h2 {
+#zmCalendarWidget .zm-cal-head h2:where(:scope, :scope *) {
   margin: 0;
   font-size: 14.5px;
   font-weight: 700;
@@ -1517,7 +1520,7 @@ body {
   color: var(--zm-text);
 }
 
-#zmCalendarWidget .zm-cal-count {
+#zmCalendarWidget .zm-cal-count:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1531,14 +1534,14 @@ body {
   font-weight: 700;
 }
 
-#zmCalendarWidget .zm-cal-actions {
+#zmCalendarWidget .zm-cal-actions:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-#zmCalendarWidget .zm-cal-tool-btn {
+#zmCalendarWidget .zm-cal-tool-btn:where(:scope, :scope *) {
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1554,34 +1557,34 @@ body {
   transition: background 0.15s, border-color 0.15s;
 }
 
-#zmCalendarWidget .zm-cal-tool-btn:hover {
+#zmCalendarWidget .zm-cal-tool-btn:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   border-color: var(--t-border, #cbd5e1);
 }
 
-#zmCalendarWidget .zm-cal-tool-btn.is-alert-on {
+#zmCalendarWidget .zm-cal-tool-btn.is-alert-on:where(:scope, :scope *) {
   color: var(--t-success, #15803d);
   background: var(--t-success-soft, #f0fdf4);
   border-color: var(--t-success-soft, #bbf7d0);
 }
 
-#zmCalendarWidget .zm-cal-clear-btn {
+#zmCalendarWidget .zm-cal-clear-btn:where(:scope, :scope *) {
   height: 30px;
   padding: 0 8px;
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
-#zmCalendarWidget .zm-cal-clear-btn:hover {
+#zmCalendarWidget .zm-cal-clear-btn:hover:where(:scope, :scope *) {
   color: var(--t-danger, #dc2626);
 }
 
-#zmCalendarWidget .zm-cal-list {
+#zmCalendarWidget .zm-cal-list:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
 }
 
-#zmCalendarWidget .zm-cal-row {
+#zmCalendarWidget .zm-cal-row:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1592,19 +1595,19 @@ body {
   flex-wrap: wrap;
 }
 
-#zmCalendarWidget .zm-cal-row:last-child {
+#zmCalendarWidget .zm-cal-row:last-child:where(:scope, :scope *) {
   border-bottom: none;
 }
 
-#zmCalendarWidget .zm-cal-row:hover {
+#zmCalendarWidget .zm-cal-row:hover:where(:scope, :scope *) {
   background: var(--zm-surface-hover);
 }
 
-#zmCalendarWidget .zm-cal-row.is-urgent {
+#zmCalendarWidget .zm-cal-row.is-urgent:where(:scope, :scope *) {
   background: var(--t-accent-soft, #fafaff);
 }
 
-#zmCalendarWidget .zm-cal-row-left {
+#zmCalendarWidget .zm-cal-row-left:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1613,7 +1616,7 @@ body {
   flex-wrap: wrap;
 }
 
-#zmCalendarWidget .zm-cal-when {
+#zmCalendarWidget .zm-cal-when:where(:scope, :scope *) {
   min-width: 136px;
   font-size: 12.5px;
   font-weight: 600;
@@ -1622,11 +1625,11 @@ body {
   white-space: nowrap;
 }
 
-#zmCalendarWidget .zm-cal-when.is-today {
+#zmCalendarWidget .zm-cal-when.is-today:where(:scope, :scope *) {
   color: var(--zm-accent);
 }
 
-#zmCalendarWidget .zm-cal-info {
+#zmCalendarWidget .zm-cal-info:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1634,19 +1637,19 @@ body {
   flex-wrap: wrap;
 }
 
-#zmCalendarWidget .zm-cal-ev-title {
+#zmCalendarWidget .zm-cal-ev-title:where(:scope, :scope *) {
   font-size: 13.5px;
   font-weight: 650;
   color: var(--zm-text);
 }
 
-#zmCalendarWidget .zm-cal-meta {
+#zmCalendarWidget .zm-cal-meta:where(:scope, :scope *) {
   font-size: 12px;
   color: var(--zm-text-muted);
   white-space: nowrap;
 }
 
-#zmCalendarWidget .zm-cal-row-btns {
+#zmCalendarWidget .zm-cal-row-btns:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1654,7 +1657,7 @@ body {
   margin-left: auto;
 }
 
-#zmCalendarWidget .zm-cal-join-btn {
+#zmCalendarWidget .zm-cal-join-btn:where(:scope, :scope *) {
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1668,11 +1671,11 @@ body {
   gap: 5px;
 }
 
-#zmCalendarWidget .zm-cal-join-btn:hover {
+#zmCalendarWidget .zm-cal-join-btn:hover:where(:scope, :scope *) {
   background: var(--t-accent-soft, #e0e7ff);
 }
 
-#zmCalendarWidget .zm-cal-start {
+#zmCalendarWidget .zm-cal-start:where(:scope, :scope *) {
   height: 30px;
   padding: 0 11px;
   border-radius: 8px;
@@ -1681,7 +1684,7 @@ body {
   box-shadow: none;
 }
 
-#zmCalendarWidget .zm-cal-remove {
+#zmCalendarWidget .zm-cal-remove:where(:scope, :scope *) {
   width: 26px;
   height: 26px;
   border-radius: 6px;
@@ -1696,23 +1699,23 @@ body {
   transition: opacity 0.15s, background 0.15s, color 0.15s;
 }
 
-#zmCalendarWidget .zm-cal-row:hover .zm-cal-remove {
+#zmCalendarWidget .zm-cal-row:hover .zm-cal-remove:where(:scope, :scope *) {
   opacity: 1;
 }
 
-#zmCalendarWidget .zm-cal-remove:hover {
+#zmCalendarWidget .zm-cal-remove:hover:where(:scope, :scope *) {
   background: var(--t-danger-soft, #fee2e2);
   color: var(--t-danger, #dc2626);
 }
 
-#zmCalendarWidget .zm-cal-more-bar {
+#zmCalendarWidget .zm-cal-more-bar:where(:scope, :scope *) {
   padding: 8px 16px;
   background: var(--t-surface-alt, #fafbfc);
   border-top: 1px solid var(--zm-border-subtle);
   text-align: center;
 }
 
-#zmCalendarWidget .zm-cal-more-btn {
+#zmCalendarWidget .zm-cal-more-btn:where(:scope, :scope *) {
   font-size: 12px;
   font-weight: 600;
   color: var(--zm-accent);
@@ -1722,11 +1725,11 @@ body {
   padding: 2px 8px;
 }
 
-#zmCalendarWidget .zm-cal-more-btn:hover {
+#zmCalendarWidget .zm-cal-more-btn:hover:where(:scope, :scope *) {
   text-decoration: underline;
 }
 
-#zmCalendarWidget .zm-cal-empty {
+#zmCalendarWidget .zm-cal-empty:where(:scope, :scope *) {
   margin: 0;
   padding: 14px 16px;
   font-size: 13px;
@@ -1734,7 +1737,7 @@ body {
 }
 
 /* Status Badges */
-.zm-cal-badge {
+.zm-cal-badge:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1746,12 +1749,12 @@ body {
   color: var(--zm-accent);
 }
 
-.zm-cal-badge.live {
+.zm-cal-badge.live:where(:scope, :scope *) {
   background: var(--t-success-soft, #dcfce7);
   color: var(--t-success, #15803d);
 }
 
-.zm-live-dot {
+.zm-live-dot:where(:scope, :scope *) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -1759,38 +1762,38 @@ body {
   display: inline-block;
 }
 
-.zm-cal-badge.soon {
+.zm-cal-badge.soon:where(:scope, :scope *) {
   background: var(--t-danger-soft, #fee2e2);
   color: var(--t-danger, #b91c1c);
 }
 
-.zm-cal-badge.upcoming {
+.zm-cal-badge.upcoming:where(:scope, :scope *) {
   background: var(--t-warning-soft, #fef3c7);
   color: var(--t-warning, #b45309);
 }
 
-.zm-cal-badge.past {
+.zm-cal-badge.past:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
   color: var(--zm-text-muted);
 }
 
 /* In-Meeting Calendar Dropdown */
-#zmFollowUpMenu {
+#zmFollowUpMenu:where(:scope, :scope *) {
   position: relative;
   display: inline-block;
 }
 
-#zmFollowUpMenu > summary {
+#zmFollowUpMenu > summary:where(:scope, :scope *) {
   list-style: none;
   cursor: pointer;
   user-select: none;
 }
 
-#zmFollowUpMenu > summary::-webkit-details-marker {
+#zmFollowUpMenu > summary:where(:scope, :scope *)::-webkit-details-marker {
   display: none;
 }
 
-#zmFollowUpMenu .zm-cal-drop {
+#zmFollowUpMenu .zm-cal-drop:where(:scope, :scope *) {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
@@ -1805,11 +1808,11 @@ body {
   gap: 2px;
 }
 
-#zmFollowUpMenu:not([open]) .zm-cal-drop {
+#zmFollowUpMenu:not([open]) .zm-cal-drop:where(:scope, :scope *) {
   display: none;
 }
 
-#zmFollowUpMenu .zm-cal-drop-label {
+#zmFollowUpMenu .zm-cal-drop-label:where(:scope, :scope *) {
   padding: 4px 10px 2px;
   font-size: 10.5px;
   font-weight: 700;
@@ -1818,7 +1821,7 @@ body {
   color: var(--zm-text-muted);
 }
 
-#zmFollowUpMenu .zm-cal-drop button {
+#zmFollowUpMenu .zm-cal-drop button:where(:scope, :scope *) {
   width: 100%;
   text-align: left;
   justify-content: flex-start;
@@ -1829,18 +1832,18 @@ body {
   color: var(--zm-text);
 }
 
-#zmFollowUpMenu .zm-cal-drop button:hover {
+#zmFollowUpMenu .zm-cal-drop button:hover:where(:scope, :scope *) {
   background: var(--zm-surface-subtle);
 }
 
-#zmFollowUpMenu .zm-cal-drop hr {
+#zmFollowUpMenu .zm-cal-drop hr:where(:scope, :scope *) {
   border: 0;
   border-top: 1px solid var(--zm-border-subtle);
   margin: 4px 0;
 }
 
 /* Reminder Toast & Note Link Copy Button */
-.zm-cal-reminder-banner {
+.zm-cal-reminder-banner:where(:scope, :scope *) {
   position: fixed;
   right: 18px;
   bottom: 58px;
@@ -1856,53 +1859,53 @@ body {
   gap: 10px;
 }
 
-.zm-cal-reminder-banner[hidden] {
+.zm-cal-reminder-banner[hidden]:where(:scope, :scope *) {
   display: none;
 }
 
-.zm-rem-text {
+.zm-rem-text:where(:scope, :scope *) {
   display: grid;
   gap: 3px;
   font-size: 13.5px;
 }
 
-.zm-rem-text span {
+.zm-rem-text span:where(:scope, :scope *) {
   font-size: 12px;
   color: var(--t-text-muted, #94a3b8);
 }
 
-.zm-rem-actions {
+.zm-rem-actions:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.zm-rem-join {
+.zm-rem-join:where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
 
-[contenteditable="true"],
-[contenteditable="true"] *,
-#noteEditor,
-#noteEditor *,
-#summaryOutput,
-#summaryOutput * {
+[contenteditable="true"]:where(:scope, :scope *),
+[contenteditable="true"] *:where(:scope, :scope *),
+#noteEditor:where(:scope, :scope *),
+#noteEditor *:where(:scope, :scope *),
+#summaryOutput:where(:scope, :scope *),
+#summaryOutput *:where(:scope, :scope *) {
   -webkit-user-select: text;
   user-select: text;
 }
 
-[contenteditable="true"] a,
-#noteEditor a,
-#summaryOutput a {
+[contenteditable="true"] a:where(:scope, :scope *),
+#noteEditor a:where(:scope, :scope *),
+#summaryOutput a:where(:scope, :scope *) {
   color: var(--zm-accent);
   text-decoration: underline;
   cursor: pointer;
 }
 
-#zmQuickCopyLinkBtn {
+#zmQuickCopyLinkBtn:where(:scope, :scope *) {
   position: fixed;
   z-index: 10000;
   height: 24px;
@@ -1922,11 +1925,11 @@ body {
   transition: opacity 0.12s ease, transform 0.12s ease;
 }
 
-#zmQuickCopyLinkBtn[hidden] {
+#zmQuickCopyLinkBtn[hidden]:where(:scope, :scope *) {
   display: none;
 }
 
-#zmQuickCopyLinkBtn:hover {
+#zmQuickCopyLinkBtn:hover:where(:scope, :scope *) {
   background: var(--t-accent, #312e81);
   border-color: var(--zm-accent);
 }
@@ -1934,20 +1937,20 @@ body {
 /* --------------------------------------------------------------------------
    7. Tasks, Projects & Settings Views — Unified Compact Card System (2-ID)
    -------------------------------------------------------------------------- */
-:is(#_, html) #tasksView,
-:is(#_, html) #projectsView,
-:is(#_, html) #settingsView,
-:is(#_, html) :is(#__, body) section[data-section="tasks"],
-:is(#_, html) :is(#__, body) section[data-section="projects"],
-:is(#_, html) :is(#__, body) section[data-section="settings"] {
+:is(#_, html) #tasksView:where(:scope, :scope *),
+:is(#_, html) #projectsView:where(:scope, :scope *),
+:is(#_, html) #settingsView:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) section[data-section="tasks"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) section[data-section="projects"]:where(:scope, :scope *),
+:is(#_, html) :is(#__, body) section[data-section="settings"]:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-:is(#_, html) #tasksView :is(.section-head, .panel-intro),
-:is(#_, html) #projectsView :is(.section-head, .panel-intro),
-:is(#_, html) #settingsView :is(.section-head, .panel-intro) {
+:is(#_, html) #tasksView :is(.section-head, .panel-intro):where(:scope, :scope *),
+:is(#_, html) #projectsView :is(.section-head, .panel-intro):where(:scope, :scope *),
+:is(#_, html) #settingsView :is(.section-head, .panel-intro):where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1956,9 +1959,9 @@ body {
   margin-bottom: 4px;
 }
 
-:is(#_, html) #tasksView :is(.section-head, .panel-intro) :is(h1, h2),
-:is(#_, html) #projectsView :is(.section-head, .panel-intro) :is(h1, h2),
-:is(#_, html) #settingsView :is(.section-head, .panel-intro) :is(h1, h2) {
+:is(#_, html) #tasksView :is(.section-head, .panel-intro) :is(h1, h2):where(:scope, :scope *),
+:is(#_, html) #projectsView :is(.section-head, .panel-intro) :is(h1, h2):where(:scope, :scope *),
+:is(#_, html) #settingsView :is(.section-head, .panel-intro) :is(h1, h2):where(:scope, :scope *) {
   font-size: 18px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -1966,9 +1969,9 @@ body {
   margin: 0;
 }
 
-:is(#_, html) #tasksView :is(input[type="text"], input[type="search"], input[type="date"], select),
-:is(#_, html) #projectsView :is(input[type="text"], input[type="search"], select),
-:is(#_, html) #settingsView :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], select, textarea) {
+:is(#_, html) #tasksView :is(input[type="text"], input[type="search"], input[type="date"], select):where(:scope, :scope *),
+:is(#_, html) #projectsView :is(input[type="text"], input[type="search"], select):where(:scope, :scope *),
+:is(#_, html) #settingsView :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], select, textarea):where(:scope, :scope *) {
   height: 34px;
   padding: 0 11px;
   border-radius: 8px;
@@ -1979,24 +1982,24 @@ body {
   transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
-:is(#_, html) #settingsView textarea {
+:is(#_, html) #settingsView textarea:where(:scope, :scope *) {
   height: auto;
   min-height: 76px;
   padding: 8px 11px;
   line-height: 1.5;
 }
 
-:is(#_, html) #tasksView :is(input, select):focus,
-:is(#_, html) #projectsView :is(input, select):focus,
-:is(#_, html) #settingsView :is(input, select, textarea):focus {
+:is(#_, html) #tasksView :is(input, select):focus:where(:scope, :scope *),
+:is(#_, html) #projectsView :is(input, select):focus:where(:scope, :scope *),
+:is(#_, html) #settingsView :is(input, select, textarea):focus:where(:scope, :scope *) {
   outline: none;
   border-color: var(--zm-accent);
   box-shadow: 0 0 0 3px var(--t-shadow, rgba(79, 70, 229, 0.12));
 }
 
-:is(#_, html) #tasksView :is(button.primary, button.secondary),
-:is(#_, html) #projectsView :is(button.primary, button.secondary),
-:is(#_, html) #settingsView :is(button.primary, button.secondary) {
+:is(#_, html) #tasksView :is(button.primary, button.secondary):where(:scope, :scope *),
+:is(#_, html) #projectsView :is(button.primary, button.secondary):where(:scope, :scope *),
+:is(#_, html) #settingsView :is(button.primary, button.secondary):where(:scope, :scope *) {
   height: 34px;
   padding: 0 13px;
   border-radius: 8px;
@@ -2009,7 +2012,7 @@ body {
 }
 
 /* --- 7A. Tasks View (#tasksView) --- */
-:is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs) {
+:is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs):where(:scope, :scope *) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2020,7 +2023,7 @@ body {
   flex-wrap: wrap;
 }
 
-:is(#_, html) #tasksView :is(.task-filters button, .filter-bar button, .tabs .tab) {
+:is(#_, html) #tasksView :is(.task-filters button, .filter-bar button, .tabs .tab):where(:scope, :scope *) {
   height: 30px;
   padding: 0 11px;
   border-radius: 7px;
@@ -2032,13 +2035,13 @@ body {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-:is(#_, html) #tasksView :is(.task-filters button.active, .filter-bar button.active, .tabs .tab.active) {
+:is(#_, html) #tasksView :is(.task-filters button.active, .filter-bar button.active, .tabs .tab.active):where(:scope, :scope *) {
   background: var(--zm-surface);
   color: var(--zm-accent);
   box-shadow: var(--zm-shadow-xs);
 }
 
-:is(#_, html) #tasksView :is(.task-list, ul) {
+:is(#_, html) #tasksView :is(.task-list, ul):where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -2052,11 +2055,11 @@ body {
   list-style: none;
 }
 
-:is(#_, html) #tasksView :is(.task-list, ul):empty {
+:is(#_, html) #tasksView :is(.task-list, ul):empty:where(:scope, :scope *) {
   display: none;
 }
 
-:is(#_, html) #tasksView :is(.task-item, .task-row, li) {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li):where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2070,15 +2073,15 @@ body {
   transition: background 0.12s ease;
 }
 
-:is(#_, html) #tasksView :is(.task-item, .task-row, li):last-child {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li):last-child:where(:scope, :scope *) {
   border-bottom: none;
 }
 
-:is(#_, html) #tasksView :is(.task-item, .task-row, li):hover {
+:is(#_, html) #tasksView :is(.task-item, .task-row, li):hover:where(:scope, :scope *) {
   background: var(--zm-surface-hover);
 }
 
-:is(#_, html) #tasksView input[type="checkbox"] {
+:is(#_, html) #tasksView input[type="checkbox"]:where(:scope, :scope *) {
   width: 16px;
   height: 16px;
   accent-color: var(--zm-accent);
@@ -2086,19 +2089,19 @@ body {
   flex-shrink: 0;
 }
 
-:is(#_, html) #tasksView :is(.task-meta, small, .badge) {
+:is(#_, html) #tasksView :is(.task-meta, small, .badge):where(:scope, :scope *) {
   font-size: 11.5px;
   color: var(--zm-text-muted);
 }
 
-:is(#_, html) #tasksView .badge {
+:is(#_, html) #tasksView .badge:where(:scope, :scope *) {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--zm-surface-subtle);
   font-weight: 600;
 }
 
-:is(#_, html) #tasksView .delete-btn {
+:is(#_, html) #tasksView .delete-btn:where(:scope, :scope *) {
   width: 28px;
   height: 28px;
   border-radius: 6px;
@@ -2107,17 +2110,17 @@ body {
   transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-:is(#_, html) #tasksView :is(li, .task-item, .task-row):hover .delete-btn {
+:is(#_, html) #tasksView :is(li, .task-item, .task-row):hover .delete-btn:where(:scope, :scope *) {
   opacity: 1;
 }
 
-:is(#_, html) #tasksView .delete-btn:hover {
+:is(#_, html) #tasksView .delete-btn:hover:where(:scope, :scope *) {
   background: var(--t-danger-soft, #fee2e2);
   color: var(--t-danger, #dc2626);
 }
 
 /* --- 7B. Projects View (#projectsView) --- */
-:is(#_, html) #projectsView :is(.project-create, .add-row, form) {
+:is(#_, html) #projectsView :is(.project-create, .add-row, form):where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2129,13 +2132,13 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-:is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list) {
+:is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list):where(:scope, :scope *) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
 }
 
-:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li) {
+:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li):where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2148,33 +2151,33 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li):hover {
+:is(#_, html) #projectsView :is(.project-card, .proj-card, .project-list > div, .project-list > li):hover:where(:scope, :scope *) {
   border-color: var(--t-border, #cbd5e1);
   box-shadow: var(--zm-shadow-sm);
   transform: translateY(-1px);
 }
 
-:is(#_, html) #projectsView :is(.project-card, .proj-card) :is(strong, h3) {
+:is(#_, html) #projectsView :is(.project-card, .proj-card) :is(strong, h3):where(:scope, :scope *) {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--zm-text);
   margin: 0;
 }
 
-:is(#_, html) #projectsView :is(.project-card, .proj-card) small {
+:is(#_, html) #projectsView :is(.project-card, .proj-card) small:where(:scope, :scope *) {
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
 /* --- 7C. Settings View (#settingsView) --- */
-:is(#_, html) #settingsView .settings-grid {
+:is(#_, html) #settingsView .settings-grid:where(:scope, :scope *) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 14px;
   align-items: start;
 }
 
-:is(#_, html) #settingsView :is(.settings-card, .card, section, details) {
+:is(#_, html) #settingsView :is(.settings-card, .card, section, details):where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -2182,12 +2185,12 @@ body {
   box-shadow: var(--zm-shadow-xs);
 }
 
-:is(#_, html) #settingsView details {
+:is(#_, html) #settingsView details:where(:scope, :scope *) {
   padding: 0;
   overflow: hidden;
 }
 
-:is(#_, html) #settingsView details > summary {
+:is(#_, html) #settingsView details > summary:where(:scope, :scope *) {
   list-style: none;
   padding: 13px 16px;
   font-size: 14px;
@@ -2202,42 +2205,42 @@ body {
   user-select: none;
 }
 
-:is(#_, html) #settingsView details > summary::-webkit-details-marker {
+:is(#_, html) #settingsView details > summary:where(:scope, :scope *)::-webkit-details-marker {
   display: none;
 }
 
-:is(#_, html) #settingsView details > summary::after {
+:is(#_, html) #settingsView details > summary:where(:scope, :scope *)::after {
   content: "▾";
   font-size: 12px;
   color: var(--zm-text-muted);
   transition: transform 0.16s ease;
 }
 
-:is(#_, html) #settingsView details:not([open]) > summary::after {
+:is(#_, html) #settingsView details:not([open]) > summary:where(:scope, :scope *)::after {
   transform: rotate(-90deg);
 }
 
-:is(#_, html) #settingsView details[open] > summary {
+:is(#_, html) #settingsView details[open] > summary:where(:scope, :scope *) {
   border-bottom: 1px solid var(--zm-border-subtle);
 }
 
-:is(#_, html) #settingsView details > :not(summary) {
+:is(#_, html) #settingsView details > :not(summary):where(:scope, :scope *) {
   margin-left: 16px;
   margin-right: 16px;
 }
 
-:is(#_, html) #settingsView details > :last-child {
+:is(#_, html) #settingsView details > :last-child:where(:scope, :scope *) {
   margin-bottom: 16px;
 }
 
-:is(#_, html) #settingsView :is(.settings-card, .card) :is(h2, h3) {
+:is(#_, html) #settingsView :is(.settings-card, .card) :is(h2, h3):where(:scope, :scope *) {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--zm-text);
   margin: 0 0 6px;
 }
 
-:is(#_, html) #settingsView label {
+:is(#_, html) #settingsView label:where(:scope, :scope *) {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2246,7 +2249,7 @@ body {
   color: var(--zm-text-secondary);
 }
 
-:is(#_, html) #settingsView label:has(input[type="checkbox"]) {
+:is(#_, html) #settingsView label:has(input[type="checkbox"]):where(:scope, :scope *) {
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -2254,14 +2257,14 @@ body {
   cursor: pointer;
 }
 
-:is(#_, html) #settingsView input[type="checkbox"] {
+:is(#_, html) #settingsView input[type="checkbox"]:where(:scope, :scope *) {
   width: 16px;
   height: 16px;
   accent-color: var(--zm-accent);
   cursor: pointer;
 }
 
-:is(#_, html) #settingsView :is(.hint, small, p) {
+:is(#_, html) #settingsView :is(.hint, small, p):where(:scope, :scope *) {
   font-size: 12.5px;
   color: var(--zm-text-muted);
   line-height: 1.5;
@@ -2271,16 +2274,16 @@ body {
    8. Mobile & Touch PWA Optimization (@media max-width: 768px & 480px)
    -------------------------------------------------------------------------- */
 @media (hover: none) and (pointer: coarse) {
-  #homeView .meeting-card .delete-btn,
-  #zmCalendarWidget .zm-cal-remove,
-  #tasksView .delete-btn,
-  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn {
+  #homeView .meeting-card .delete-btn:where(:scope, :scope *),
+  #zmCalendarWidget .zm-cal-remove:where(:scope, :scope *),
+  #tasksView .delete-btn:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) .delete-btn:where(:scope, :scope *) {
     opacity: 0.72;
   }
 }
 
 @media (max-width: 768px) {
-  :is(#_, html) :is(#__, body) .app .topbar {
+  :is(#_, html) :is(#__, body) .app .topbar:where(:scope, :scope *) {
     height: auto;
     min-height: 48px;
     padding: 6px 2px;
@@ -2288,7 +2291,7 @@ body {
     margin-bottom: 10px;
   }
 
-  :is(#_, html) :is(#__, body) .topbar .crumbs {
+  :is(#_, html) :is(#__, body) .topbar .crumbs:where(:scope, :scope *) {
     font-size: 12px;
     max-width: 44vw;
     overflow: hidden;
@@ -2296,168 +2299,168 @@ body {
     white-space: nowrap;
   }
 
-  .topbar #syncBtn,
-  .topbar #newMeetingBtn {
+  .topbar #syncBtn:where(:scope, :scope *),
+  .topbar #newMeetingBtn:where(:scope, :scope *) {
     height: 34px;
     padding: 0 10px;
     font-size: 12px;
   }
 
   /* Prevent mobile browser auto-zoom on input/select focus (16px threshold) */
-  #homeView #searchInput,
-  #editorView .meta-row input,
-  #editorView .meta-row select,
-  #agendaPanel input[type="text"],
-  #peoplePanel input[type="text"],
-  #fieldNotesPanel input[type="text"],
-  #fieldNotesPanel textarea,
-  #fieldNotesPanel select,
-  #tasksView input[type="text"],
-  #tasksView input[type="search"],
-  #tasksView input[type="date"],
-  #tasksView select,
-  #projectsView input[type="text"],
-  #projectsView input[type="search"],
-  #projectsView select,
-  #settingsView input[type="text"],
-  #settingsView input[type="password"],
-  #settingsView input[type="url"],
-  #settingsView input[type="number"],
-  #settingsView select,
-  #settingsView textarea,
-  #zmWordPopover .zm-wp-link-form input {
+  #homeView #searchInput:where(:scope, :scope *),
+  #editorView .meta-row input:where(:scope, :scope *),
+  #editorView .meta-row select:where(:scope, :scope *),
+  #agendaPanel input[type="text"]:where(:scope, :scope *),
+  #peoplePanel input[type="text"]:where(:scope, :scope *),
+  #fieldNotesPanel input[type="text"]:where(:scope, :scope *),
+  #fieldNotesPanel textarea:where(:scope, :scope *),
+  #fieldNotesPanel select:where(:scope, :scope *),
+  #tasksView input[type="text"]:where(:scope, :scope *),
+  #tasksView input[type="search"]:where(:scope, :scope *),
+  #tasksView input[type="date"]:where(:scope, :scope *),
+  #tasksView select:where(:scope, :scope *),
+  #projectsView input[type="text"]:where(:scope, :scope *),
+  #projectsView input[type="search"]:where(:scope, :scope *),
+  #projectsView select:where(:scope, :scope *),
+  #settingsView input[type="text"]:where(:scope, :scope *),
+  #settingsView input[type="password"]:where(:scope, :scope *),
+  #settingsView input[type="url"]:where(:scope, :scope *),
+  #settingsView input[type="number"]:where(:scope, :scope *),
+  #settingsView select:where(:scope, :scope *),
+  #settingsView textarea:where(:scope, :scope *),
+  #zmWordPopover .zm-wp-link-form input:where(:scope, :scope *) {
     font-size: 16px;
     min-height: 36px;
   }
 
   /* Home Dashboard KPIs & Compact Meetings List */
-  #appHomeView .home-kpis,
-  #appHomeView .kpi-grid,
-  #appHomeView .stats-grid {
+  #appHomeView .home-kpis:where(:scope, :scope *),
+  #appHomeView .kpi-grid:where(:scope, :scope *),
+  #appHomeView .stats-grid:where(:scope, :scope *) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  #appHomeView .kpi-card,
-  #appHomeView .stat-card {
+  #appHomeView .kpi-card:where(:scope, :scope *),
+  #appHomeView .stat-card:where(:scope, :scope *) {
     padding: 11px 12px;
   }
 
-  #homeView .section-head {
+  #homeView .section-head:where(:scope, :scope *) {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
   }
 
-  #homeView #searchInput {
+  #homeView #searchInput:where(:scope, :scope *) {
     width: 100%;
     min-width: 0;
   }
 
-  #homeView .meeting-card .card-main {
+  #homeView .meeting-card .card-main:where(:scope, :scope *) {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
     padding: 10px 12px;
   }
 
-  #homeView .meeting-card .meeting-date {
+  #homeView .meeting-card .meeting-date:where(:scope, :scope *) {
     min-width: 0;
     font-size: 11.5px;
   }
 
-  #homeView .meeting-card .arrow {
+  #homeView .meeting-card .arrow:where(:scope, :scope *) {
     display: none;
   }
 
   /* Upcoming Schedule Widget (#zmCalendarWidget) */
-  #zmCalendarWidget .zm-cal-head {
+  #zmCalendarWidget .zm-cal-head:where(:scope, :scope *) {
     padding: 10px 12px;
     gap: 8px;
   }
 
-  #zmCalendarWidget .zm-cal-actions {
+  #zmCalendarWidget .zm-cal-actions:where(:scope, :scope *) {
     width: 100%;
     justify-content: flex-start;
   }
 
-  #zmCalendarWidget .zm-cal-tool-btn {
+  #zmCalendarWidget .zm-cal-tool-btn:where(:scope, :scope *) {
     height: 32px;
     font-size: 12px;
   }
 
-  #zmCalendarWidget .zm-cal-row {
+  #zmCalendarWidget .zm-cal-row:where(:scope, :scope *) {
     padding: 10px 12px;
     gap: 8px;
   }
 
-  #zmCalendarWidget .zm-cal-row-left {
+  #zmCalendarWidget .zm-cal-row-left:where(:scope, :scope *) {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
     width: 100%;
   }
 
-  #zmCalendarWidget .zm-cal-when {
+  #zmCalendarWidget .zm-cal-when:where(:scope, :scope *) {
     min-width: 0;
     font-size: 11.5px;
   }
 
-  #zmCalendarWidget .zm-cal-row-btns {
+  #zmCalendarWidget .zm-cal-row-btns:where(:scope, :scope *) {
     width: 100%;
     margin-left: 0;
     justify-content: flex-end;
     padding-top: 2px;
   }
 
-  #zmCalendarWidget .zm-cal-join-btn,
-  #zmCalendarWidget .zm-cal-start {
+  #zmCalendarWidget .zm-cal-join-btn:where(:scope, :scope *),
+  #zmCalendarWidget .zm-cal-start:where(:scope, :scope *) {
     height: 32px;
   }
 
   /* Meeting Room Header & Full-Width Swipeable Segmented Tabs */
-  #editorView .meeting-header {
+  #editorView .meeting-header:where(:scope, :scope *) {
     padding: 10px 12px;
     gap: 8px;
   }
 
-  #editorView .meeting-header > div:first-child {
+  #editorView .meeting-header > div:first-child:where(:scope, :scope *) {
     min-width: 0;
     width: 100%;
   }
 
-  #editorView .title-input {
+  #editorView .title-input:where(:scope, :scope *) {
     font-size: 18px;
     padding: 4px 6px;
   }
 
-  #editorView .meta-row {
+  #editorView .meta-row:where(:scope, :scope *) {
     width: 100%;
     gap: 6px;
   }
 
-  #editorView .meta-row input,
-  #editorView .meta-row select {
+  #editorView .meta-row input:where(:scope, :scope *),
+  #editorView .meta-row select:where(:scope, :scope *) {
     flex: 1 1 130px;
     min-width: 0;
   }
 
-  #editorView .meeting-header .status {
+  #editorView .meeting-header .status:where(:scope, :scope *) {
     width: 100%;
     justify-content: flex-end;
   }
 
-  #editorView .tabs {
+  #editorView .tabs:where(:scope, :scope *) {
     display: flex;
     width: 100%;
     scrollbar-width: none;
   }
 
-  #editorView .tabs::-webkit-scrollbar {
+  #editorView .tabs:where(:scope, :scope *)::-webkit-scrollbar {
     display: none;
   }
 
-  #editorView .tabs .tab {
+  #editorView .tabs .tab:where(:scope, :scope *) {
     flex: 0 0 auto;
     height: 34px;
     padding: 0 11px;
@@ -2465,87 +2468,87 @@ body {
   }
 
   /* MS Word Ribbon Toolbar & Editor on Touch Screens */
-  #notePanel .notes-writing {
+  #notePanel .notes-writing:where(:scope, :scope *) {
     padding: 10px;
     border-radius: 12px;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar {
+  :is(#_, html) :is(#__, body) .note-toolbar:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar:where(:scope, :scope *) {
     padding: 6px !important;
     gap: 3px !important;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar > button,
-  :is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar > button,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button {
+  :is(#_, html) :is(#__, body) .note-toolbar > button:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .note-toolbar > .note-photo-button:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar > button:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar > .note-photo-button:where(:scope, :scope *) {
     width: 32px !important;
     min-width: 32px !important;
     max-width: 32px !important;
     height: 32px !important;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-style-btn:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-style-btn:where(:scope, :scope *) {
     height: 32px !important;
     min-width: 78px !important;
     padding: 0 8px !important;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-color-main:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-color-main:where(:scope, :scope *) {
     width: 28px !important;
     min-width: 28px !important;
     max-width: 28px !important;
     height: 32px !important;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-split .zm-word-caret:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-split .zm-word-caret:where(:scope, :scope *) {
     width: 15px !important;
     min-width: 15px !important;
     max-width: 15px !important;
     height: 32px !important;
   }
 
-  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn,
-  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn {
+  :is(#_, html) :is(#__, body) .note-toolbar .zm-word-table-btn:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-toolbar .zm-word-table-btn:where(:scope, :scope *) {
     height: 32px !important;
     padding: 0 8px !important;
   }
 
-  #notePanel .note-editor-shell,
-  :is(#_, html) :is(#__, body) .zm-word-editor-surface {
+  #notePanel .note-editor-shell:where(:scope, :scope *),
+  :is(#_, html) :is(#__, body) .zm-word-editor-surface:where(:scope, :scope *) {
     min-height: 250px;
     padding: 12px;
     font-size: 15px;
   }
 
   /* Constrain Floating Word Popovers & Table MiniBar inside Mobile Viewport */
-  #zmWordPopover {
+  #zmWordPopover:where(:scope, :scope *) {
     max-width: calc(100vw - 20px);
   }
 
-  #zmWordPopover .zm-wp-link-form {
+  #zmWordPopover .zm-wp-link-form:where(:scope, :scope *) {
     min-width: 0;
     width: min(280px, calc(100vw - 40px));
   }
 
-  #zmTableMiniBar {
+  #zmTableMiniBar:where(:scope, :scope *) {
     max-width: calc(100vw - 20px);
     flex-wrap: wrap;
     left: 10px !important;
   }
 
   /* Personal Notes Tab: Stack Compact Note List Above Editor */
-  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) {
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)):where(:scope, :scope *) {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
 
-  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)) {
+  :is(#_, html) :is(#__, body) :is(#notesView, #personalNotesView, .shell > :not(#editorView):has(.zm-word-compose)) > div:first-child:not(:has(.zm-word-compose)):where(:scope, :scope *) {
     width: 100%;
     max-height: 220px;
     overflow-y: auto;
@@ -2553,54 +2556,54 @@ body {
   }
 
   /* 4 Meeting Panels, Tasks, Projects & Settings */
-  #agendaPanel,
-  #peoplePanel,
-  #fieldNotesPanel,
-  #summaryPanel {
+  #agendaPanel:where(:scope, :scope *),
+  #peoplePanel:where(:scope, :scope *),
+  #fieldNotesPanel:where(:scope, :scope *),
+  #summaryPanel:where(:scope, :scope *) {
     padding: 12px;
     border-radius: 12px;
   }
 
-  :is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs) {
+  :is(#_, html) #tasksView :is(.task-filters, .filter-bar, .tabs):where(:scope, :scope *) {
     display: flex;
     width: 100%;
     overflow-x: auto;
   }
 
-  :is(#_, html) #tasksView :is(.task-item, .task-row, li) {
+  :is(#_, html) #tasksView :is(.task-item, .task-row, li):where(:scope, :scope *) {
     padding: 10px 12px;
     gap: 10px;
   }
 
-  :is(#_, html) #tasksView input[type="checkbox"],
-  :is(#_, html) #settingsView input[type="checkbox"] {
+  :is(#_, html) #tasksView input[type="checkbox"]:where(:scope, :scope *),
+  :is(#_, html) #settingsView input[type="checkbox"]:where(:scope, :scope *) {
     width: 20px;
     height: 20px;
   }
 
-  :is(#_, html) #projectsView :is(.project-create, .add-row, form) {
+  :is(#_, html) #projectsView :is(.project-create, .add-row, form):where(:scope, :scope *) {
     flex-direction: column;
     align-items: stretch;
   }
 
-  :is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list),
-  :is(#_, html) #settingsView .settings-grid {
+  :is(#_, html) #projectsView :is(.project-grid, .projects-grid, .project-list):where(:scope, :scope *),
+  :is(#_, html) #settingsView .settings-grid:where(:scope, :scope *) {
     grid-template-columns: 1fr;
     gap: 10px;
   }
 
-  :is(#_, html) #settingsView :is(.settings-card, .card, section) {
+  :is(#_, html) #settingsView :is(.settings-card, .card, section):where(:scope, :scope *) {
     padding: 12px 14px;
   }
 
   /* Safe-Area Insets for Floating Reminder Toast & Back-to-Top Button */
-  #zmScrollTopBtn {
+  #zmScrollTopBtn:where(:scope, :scope *) {
     right: 12px;
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     height: 36px;
   }
 
-  .zm-cal-reminder-banner {
+  .zm-cal-reminder-banner:where(:scope, :scope *) {
     left: 12px;
     right: 12px;
     bottom: calc(58px + env(safe-area-inset-bottom, 0px));
@@ -2610,19 +2613,20 @@ body {
 }
 
 @media (max-width: 480px) {
-  #appHomeView .home-kpis,
-  #appHomeView .kpi-grid,
-  #appHomeView .stats-grid {
+  #appHomeView .home-kpis:where(:scope, :scope *),
+  #appHomeView .kpi-grid:where(:scope, :scope *),
+  #appHomeView .stats-grid:where(:scope, :scope *) {
     grid-template-columns: 1fr;
   }
 
-  :is(#_, html) :is(#__, body) .topbar .crumbs {
+  :is(#_, html) :is(#__, body) .topbar .crumbs:where(:scope, :scope *) {
     display: none;
   }
 
-  #zmFollowUpMenu .zm-cal-drop {
+  #zmFollowUpMenu .zm-cal-drop:where(:scope, :scope *) {
     right: auto;
     left: 0;
     max-width: calc(100vw - 24px);
   }
+}
 }

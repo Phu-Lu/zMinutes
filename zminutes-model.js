@@ -1,6 +1,8 @@
 /* Shared contract and order-independent immutable change reducer. */
 (function (root) {
   const kinds = ["projects", "meetings", "tasks", "fieldNotes", "files"];
+  const projectStatuses = ["active", "waiting", "survey", "done"];
+  const timeRange = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
   const text = (v) => (typeof v === "string" ? v : "");
   const list = (v) =>
     Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
@@ -88,6 +90,12 @@
         ...r,
         name: text(raw.name).trim() || "Untitled project",
         color: /^#[a-f0-9]{6}$/i.test(raw.color) ? raw.color : "#0078d4",
+        // A category is stored as a project record so older builds keep syncing.
+        type: raw.type === "category" && raw.id !== "inbox" ? "category" : "",
+        categoryId: raw.type === "category" ? "" : text(raw.categoryId),
+        icon: [...text(raw.icon).trim()].slice(0, 4).join(""),
+        status: projectStatuses.includes(raw.status) ? raw.status : "active",
+        description: text(raw.description),
       };
     Object.assign(r, {
       projectId: text(raw.projectId) || "inbox",
@@ -184,7 +192,13 @@
         remindAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw.remindAt)
           ? raw.remindAt
           : "",
-        status: raw.status === "done" ? "done" : "in-progress",
+        status: raw.status === "done" || raw.status === "waiting" ? raw.status : "in-progress",
+        waitingOn: text(raw.waitingOn),
+        owner: text(raw.owner),
+        scheduledDate: /^\d{4}-\d{2}-\d{2}$/.test(raw.scheduledDate) ? raw.scheduledDate : "",
+        // "HH:MM-HH:MM" on scheduledDate; kept only when the range is valid.
+        scheduledTime: /^\d{4}-\d{2}-\d{2}$/.test(raw.scheduledDate) && timeRange.test(raw.scheduledTime) && raw.scheduledTime.slice(0, 5) < raw.scheduledTime.slice(6) ? raw.scheduledTime : "",
+        tags: [...new Set((Array.isArray(raw.tags) ? raw.tags : []).filter((x) => typeof x === "string").map((x) => x.trim().replace(/^#/, "")).filter(Boolean))].slice(0, 20),
         priority: ["high", "medium", "low"].includes(raw.priority) ? raw.priority : "medium",
         recurrence: ["weekly", "biweekly"].includes(raw.recurrence) ? raw.recurrence : "",
         parentId: text(raw.parentId),

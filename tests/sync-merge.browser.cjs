@@ -158,7 +158,7 @@ const meeting = (page) => page.evaluate(() => ZM.data.meetings.find((m) => m.id 
     const syncing = B.page.evaluate(() => ZM.sync.sync(false));
     await B.page.keyboard.type(" and more", { delay: 15 });
     await syncing;
-    assert.equal(await B.page.evaluate(() => document.querySelector(".app").inert), false, "app must not be frozen by sync");
+    assert.equal(await B.page.evaluate(() => document.querySelector(".zp-app").inert), false, "app must not be frozen by sync");
     assert.ok(await B.page.evaluate(() => !!document.activeElement?.closest(".ProseMirror")), "editor keeps focus during sync");
     await B.page.evaluate(() => ZM.flush());
     assert.match((await meeting(B.page)).note, /and more$/);
