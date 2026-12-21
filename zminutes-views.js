@@ -349,7 +349,7 @@
     // A recap written by the on-device model can be redone online later.
     const aiCfg = A.safeRead("zminutes-ai-settings-v1") || {};
     $("redoOnlineBtn").hidden = !localRecap || !navigator.onLine || aiCfg.aiMode === "offline" ||
-      !["gemini", "openai", "ollama"].includes(aiCfg.provider);
+      !["gemini", "openai", "claude", "ollama"].includes(aiCfg.provider);
     $("meetingCloudAudioEnabled").checked = m.cloudAudioAllowed;
     $("liveCloudHelpBtn").hidden = m.cloudAudioAllowed;
     $("liveCloudHint").textContent = m.cloudAudioAllowed

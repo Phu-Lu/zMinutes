@@ -16,6 +16,7 @@
   const defaults = {
     gemini: "gemini-2.5-flash",
     openai: "gpt-4.1-mini",
+    claude: "claude-opus-5-5",
     ollama: "qwen2.5:3b",
     quick: "",
   };
@@ -57,13 +58,15 @@
     );
     $("ollamaUrlField").classList.toggle("hidden", p !== "ollama");
     $("apiKeyLabel").textContent =
-      p === "gemini" ? "Gemini API key" : "OpenAI API key";
+      p === "gemini" ? "Gemini API key" : p === "claude" ? "Claude API key (Anthropic Console)" : "OpenAI API key";
     $("aiHelp").textContent =
       p === "quick"
         ? "A structured extract of your notes; no AI model or network request."
         : p === "ollama"
           ? "Connect to your local Ollama installation. Allow this site origin in Ollama."
-          : "The selected provider receives the meeting text when you generate a recap.";
+          : p === "claude"
+            ? "Claude receives the meeting text when you generate a recap. Model: claude-opus-5-5 (best), claude-sonnet-5-5 (cheaper) or claude-haiku-5-5 (cheapest). The key is stored only in this browser."
+            : "The selected provider receives the meeting text when you generate a recap.";
     const transcriptProvider = $("transcriptionProvider").value;
     $("transcriptionModel").placeholder =
       transcriptProvider === "gemini"
@@ -366,15 +369,15 @@
       }))
       .filter((block) => block.text);
   }
-  async function request(url, options, signal) {
+  async function request(url, options, signal, timeoutMs = 90000) {
     const controller = new AbortController(),
       abort = () => controller.abort(signal.reason);
     if (signal.aborted) throw new DOMException("Canceled", "AbortError");
     signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
       () =>
-        controller.abort(new Error("AI request timed out after 90 seconds")),
-      90000,
+        controller.abort(new Error(`AI request timed out after ${Math.round(timeoutMs / 1000)} seconds`)),
+      timeoutMs,
     );
     try {
       const r = await fetch(url, { ...options, signal: controller.signal }),
@@ -435,6 +438,7 @@
     }
     if (!key)
       throw new Error("Enter the selected provider API key in Settings.");
+    if (c.provider === "claude") return (await claude(key, c.model, prompt, signal)).text;
     if (c.provider === "gemini") {
       const d = await request(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -475,6 +479,58 @@
         .join("") ||
       ""
     );
+  }
+  // Anthropic Messages API, called from the browser with the user's own key.
+  // Claude 5-generation models get the server-side fallback on a refusal.
+  const CLAUDE_FALLBACK = /^claude-(opus-5|sonnet-5-5|fable-5-[12])/;
+  async function claude(key, model, prompt, signal, { webSearch = false } = {}) {
+    model = model || defaults.claude;
+    const fallback = CLAUDE_FALLBACK.test(model);
+    const messages = [{ role: "user", content: prompt }];
+    let text = "", sources = [], searched = false;
+    // A server tool may pause a long turn; resend to let it finish.
+    for (let turn = 0; turn < 4; turn++) {
+      const d = await request(
+        "https://api.anthropic.com/v1/messages",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": "2026-10-21",
+            "anthropic-dangerous-direct-browser-access": "true",
+            ...(fallback ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {}),
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 16000,
+            messages,
+            ...(fallback ? { fallbacks: "default" } : {}),
+            ...(webSearch ? { tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 5 }] } : {}),
+          }),
+        },
+        signal,
+        300000,
+      );
+      if (d.stop_reason === "refusal")
+        throw new Error("Claude declined this request" + (d.stop_details?.explanation ? ": " + d.stop_details.explanation : "."));
+      for (const block of d.content || []) {
+        if (block.type === "text") {
+          text += block.text || "";
+          for (const cite of block.citations || [])
+            if (/^https?:\/\//i.test(cite.url || "")) sources.push({ title: cite.title || cite.url, url: cite.url });
+        } else if (block.type === "web_search_tool_result") {
+          searched = true;
+          if (Array.isArray(block.content))
+            for (const r of block.content)
+              if (/^https?:\/\//i.test(r.url || "")) sources.push({ title: r.title || r.url, url: r.url });
+        }
+      }
+      if (d.stop_reason !== "pause_turn") break;
+      messages.push({ role: "assistant", content: d.content });
+    }
+    sources = [...new Map(sources.map((s) => [s.url, s])).values()];
+    return { text, sources, searched };
   }
   async function sourceDigest(m, c, signal) {
     const sources = noteSources(m);
@@ -629,7 +685,7 @@
     return run(id, async (m, c, signal) => {
       if (c.provider === "quick")
         throw new Error(
-          "Select Gemini, OpenAI, or Ollama in Settings for suggested solutions.",
+          "Select Gemini, OpenAI, Claude, or Ollama in Settings for suggested solutions.",
         );
       if (c.provider === "local") m.solutionGrounding = false;
       if (m.solutionGrounding && c.provider === "ollama")
@@ -637,7 +693,7 @@
           "Offline Ollama has no built-in web search. Turn off web sources to use project data only.",
         );
       const key = c.keys?.[c.provider];
-      if ((c.provider === "gemini" || c.provider === "openai") && !key && !(c.aiMode === "auto" && L.ready(c.localModel)))
+      if (["gemini", "openai", "claude"].includes(c.provider) && !key && !(c.aiMode === "auto" && L.ready(c.localModel)))
         throw new Error("Enter your selected provider API key in Settings.");
       const project = A.data.projects.find((p) => p.id === m.projectId);
       const related = A.data.meetings
@@ -683,7 +739,7 @@
         JSON.stringify(context).slice(0, 36000);
       let result,
         sources = [];
-      if (c.provider === "gemini" || c.provider === "openai") {
+      if (["gemini", "openai", "claude"].includes(c.provider)) {
         // Auto mode: if the online call fails, answer from project data offline.
         try {
           ({ result, sources } = await onlineSolutions(m, c, key, prompt, signal));
@@ -710,7 +766,13 @@
       if (!key) throw new Error("No API key for " + c.provider);
       let result,
         sources = [];
-      if (c.provider === "gemini") {
+      if (c.provider === "claude") {
+        const r = await claude(key, c.model, prompt, signal, { webSearch: !!m.solutionGrounding });
+        if (m.solutionGrounding && !r.searched)
+          throw new Error("Claude did not run web search. Existing solutions were kept.");
+        result = r.text;
+        sources = r.sources;
+      } else if (c.provider === "gemini") {
         const response = await request(
           "https://generativelanguage.googleapis.com/v1beta/models/" +
             encodeURIComponent(c.model) +
@@ -944,7 +1006,7 @@
     try {
       await run(id, async (m, c, signal) => {
         if (c.provider === "quick")
-          throw new Error("Choose Gemini, OpenAI, or local Ollama in Settings to translate.");
+          throw new Error("Choose Gemini, OpenAI, Claude, or local Ollama in Settings to translate.");
         // The offline model has a small context window: translate in smaller parts.
         const chunks = translationChunks(source, c.provider === "local" || (c.aiMode === "auto" && L.ready(c.localModel)) ? 2400 : 8000), translated = [], detected = new Set();
         for (let i = 0; i < chunks.length; i++) {
@@ -1158,7 +1220,7 @@
   async function translateLive(meetingId, snippet, signal) {
     const language = requireTranslationLanguage();
     const c = effective(structuredClone(read()));
-    if (c.provider === "quick") throw new Error("choose Gemini, OpenAI, Ollama or the offline model in Settings");
+    if (c.provider === "quick") throw new Error("choose Gemini, OpenAI, Claude, Ollama or the offline model in Settings");
     const m = A.data.meetings.find((item) => item.id === meetingId);
     if (!m) throw new Error("Meeting not found");
     const prompt = `Translate the following meeting speech into ${language}. Detect the source language automatically. Return ONLY the translation text, with no commentary, labels, or quotation marks. Keep names, numbers, and technical terms accurate. If the text is already in ${language}, return it unchanged.\n\n${snippet}`;

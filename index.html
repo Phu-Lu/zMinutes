@@ -7,19 +7,19 @@
   <meta name="description" content="A private, local-first meeting notebook." />
   <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
   <meta name="zm-whisper-worker" content="zminutes-whisper-worker.bundle.js?asr=4.3.2" />
-  <link rel="manifest" href="manifest.webmanifest?v=85" />
+  <link rel="manifest" href="manifest.webmanifest?v=86" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
-  <link rel="stylesheet" href="zminutes-tokens.css?v=85" />
-  <link rel="stylesheet" href="styles.css?v=85" />
-  <link rel="stylesheet" href="zminutes-v2.css?v=85" />
-  <link rel="stylesheet" href="zminutes-layout.css?v=85" />
-  <link rel="stylesheet" href="zminutes-ui.css?v=85" />
-  <link rel="stylesheet" href="zminutes-polish.css?v=85" />
-  <link rel="stylesheet" href="zminutes-format.css?v=85" />
-  <link rel="stylesheet" href="zminutes-settings.css?v=85" />
-  <link rel="stylesheet" href="zminutes-search.css?v=85" />
-  <link rel="stylesheet" href="zminutes-dark.css?v=85" />
-  <link rel="stylesheet" href="zminutes-pro.css?v=85" />
+  <link rel="stylesheet" href="zminutes-tokens.css?v=86" />
+  <link rel="stylesheet" href="styles.css?v=86" />
+  <link rel="stylesheet" href="zminutes-v2.css?v=86" />
+  <link rel="stylesheet" href="zminutes-layout.css?v=86" />
+  <link rel="stylesheet" href="zminutes-ui.css?v=86" />
+  <link rel="stylesheet" href="zminutes-polish.css?v=86" />
+  <link rel="stylesheet" href="zminutes-format.css?v=86" />
+  <link rel="stylesheet" href="zminutes-settings.css?v=86" />
+  <link rel="stylesheet" href="zminutes-search.css?v=86" />
+  <link rel="stylesheet" href="zminutes-dark.css?v=86" />
+  <link rel="stylesheet" href="zminutes-pro.css?v=86" />
   <title>zMinutes</title>
 </head>
 <body>
@@ -140,7 +140,7 @@
       <div id="agendaPanel" class="panel hidden"><div class="panel-intro"><h2>Questions & agenda</h2><p>Prepare ahead of time, or add a question while you meet.</p></div><form id="agendaForm" class="add-row"><input id="agendaInput" placeholder="Example: Can we agree on the design deadline?" autocomplete="off"/><button class="primary" type="submit">Add</button></form><div class="agenda-tools"><label class="upload-list"><input id="agendaUpload" type="file" accept=".txt,.csv,text/plain,text/csv" />↑ Import question list</label><small>One question per line. Supports .txt and .csv.</small></div><div id="agendaList" class="check-list"></div></div>
       <div id="fieldPanel" class="panel hidden"><div class="panel-intro"><h2>Field notes</h2><p>Take a photo or attach one, then annotate it on the spot.</p></div><div class="photo-actions"><label class="photo-choice"><input id="photoCameraInput" type="file" accept="image/*" capture="environment" /><span class="camera-icon">⌁</span><strong>Take photo</strong><small>Open your camera</small></label><label class="photo-choice"><input id="photoInput" type="file" accept="image/*" multiple /><span class="camera-icon">▧</span><strong>Choose from device</strong><small>Upload saved images</small></label></div><div id="photoList" class="photo-grid"></div></div>
       <div id="stakeholdersPanel" class="panel hidden"><div class="panel-intro"><h2>Stakeholders</h2><p>Track who joined this meeting and their role.</p></div><form id="stakeholderForm" class="add-row"><input id="stakeholderName" required placeholder="Name" autocomplete="off"><input id="stakeholderRole" placeholder="Role / organization" autocomplete="off"><button class="primary" type="submit">Add person</button></form><div id="stakeholderList" class="stakeholder-list"></div></div>
-      <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section id="actionReview" class="action-review" aria-label="Action items found" hidden></section><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini or OpenAI)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="copyRecapBtn" class="secondary" type="button">⧉ Copy recap</button><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
+      <div id="summaryPanel" class="panel hidden"><div class="panel-intro split"><div><h2>Meeting recap</h2><p>Uses notes, agenda, tasks, people, and every transcript segment in this meeting.</p></div><button id="generateSummaryBtn" class="primary">✦ Generate recap</button></div><p class="settings-shortcut">AI provider and API keys are managed in <button type="button" id="manageAiBtn" class="text-button">Settings</button>.</p><label class="ai-consent meeting-ai-consent"><input id="meetingCloudAudioEnabled" type="checkbox"> Allow cloud transcription for this meeting's recordings</label><details><summary>Customize recap prompt</summary><textarea id="summaryPromptInput" class="note-input prompt-input" placeholder="Leave blank for the default recap prompt"></textarea><p>Saved for this meeting. The meeting data is added automatically.</p></details><p id="recapStatus" class="recap-status" role="status" aria-live="polite" hidden></p><article id="summaryOutput" class="summary-output empty"><p>No recap yet. Generate one when the meeting ends.</p></article><section id="actionReview" class="action-review" aria-label="Action items found" hidden></section><section class="solution-panel"><div class="panel-intro split"><div><h2>Suggested solutions</h2><p>Uses meeting and field notes from this project. Review suggestions before acting.</p></div><button id="generateSolutionsBtn" class="primary">✦ Suggest solutions</button></div><label>Your question or desired outcome<textarea id="solutionPromptInput" class="note-input prompt-input" placeholder="What problem should the suggestions solve?"></textarea></label><label class="ai-consent"><input id="solutionGroundingInput" type="checkbox" checked> Search the web for external sources (Gemini, OpenAI or Claude)</label><p class="settings-help">Web search may use your selected provider's API quota. Project context is sent to that provider when you generate solutions. Ollama uses project data only.</p><article id="solutionOutput" class="summary-output empty"><p>No suggested solutions yet.</p></article><div id="solutionSources"></div></section><div class="export-row"><button id="copyRecapBtn" class="secondary" type="button">⧉ Copy recap</button><button id="pdfBtn" class="primary">↓ Save as PDF</button><details class="mini-menu menu-up"><summary class="secondary">More ▾</summary><div class="mini-menu-list"><button id="docBtn" class="ghost">↓ Download Word</button><button id="packageBtn" class="ghost">↓ Raw Data</button><button id="shareBtn" class="ghost">↗ Share</button><button id="emailBtn" class="ghost">✉ Email</button></div></details></div></div>
     </section>
     <aside id="wsSide" class="zp ws-side" aria-label="Action items and project tasks"></aside>
     </div>
@@ -157,7 +157,7 @@
       <div class="settings-panels">
       <div id="settings-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general" data-settings-panel="general">
         <section class="settings-card"><div class="settings-card-head"><div><h2>Reminders</h2><p>Upcoming meetings and unfinished tasks, while zMinutes is open.</p></div></div><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><details class="settings-more"><summary>Details</summary><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></details></section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 85</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 86</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
       </div>
       <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
         <section id="aiModeCard" class="settings-card ai-mode-card"><div class="settings-card-head"><div><h2>Online or offline</h2><p>Where recaps, translations and suggestions are written.</p></div><span id="localAiStatus" class="settings-status">Not downloaded</span></div>
@@ -169,7 +169,7 @@
           <details class="settings-more"><summary>Details</summary><p class="settings-help">The offline model runs inside this browser on your graphics chip (WebGPU: recent Chrome or Edge on PC or Android). It is downloaded once per browser and kept in browser storage: not synced, not in backups. It is slower and less accurate than Gemini or OpenAI, and long meetings are condensed in parts first. Offline transcription (Whisper) is set up under Transcription below.</p></details>
         </section>
         <section class="settings-card"><div class="settings-card-head"><div><h2>Online provider</h2><p>Which online AI writes recaps and translations.</p></div><span id="aiStatus" class="settings-status">Offline quick draft</span></div>
-          <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
+          <div class="ai-setting-grid settings-grid"><label>Provider<select id="aiProvider"><option value="gemini">Gemini API</option><option value="openai">OpenAI API (ChatGPT)</option><option value="claude">Claude API (Anthropic)</option><option value="ollama">Ollama (local)</option><option value="quick">Offline quick draft</option></select></label><label>Model<input id="aiModel" value="gemini-2.5-flash" /></label>
             <label id="apiKeyField"><span id="apiKeyLabel">API key</span><input id="aiApiKey" type="password" autocomplete="off" placeholder="Paste key for selected provider" /></label><label id="ollamaUrlField" class="hidden">Ollama URL<input id="ollamaUrl" value="http://localhost:11434" /></label>
           </div><p id="aiHelp" class="settings-help">Choose Gemini, OpenAI, local Ollama, or an offline draft.</p>
         </section>
@@ -206,33 +206,33 @@
   <div class="zp toast" id="toast" role="status" hidden></div>
   <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
   <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
-  <script src="zminutes-model.js?v=85"></script>
-  <script src="zminutes-repository.js?v=85"></script>
-  <script src="zminutes-app.js?v=85"></script>
-  <script src="zminutes-feedback.js?v=85"></script>
-  <script src="zminutes-views.js?v=85"></script>
-  <script src="zminutes-settings.js?v=85"></script>
-  <script src="zminutes-editor.bundle.js?v=85"></script>
-  <script src="zminutes-format-toolbar.js?v=85"></script>
-  <script src="zminutes-rich-notes.js?v=85"></script>
-  <script src="zminutes-capture.js?v=85"></script>
-  <script src="zminutes-audio.js?v=85"></script>
-  <script src="zminutes-local-ai.js?v=85"></script>
-  <script src="zminutes-local-asr.js?v=85"></script>
-  <script src="zminutes-intelligence.js?v=85"></script>
-  <script src="zminutes-live.js?v=85"></script>
-  <script src="zminutes-exports.js?v=85"></script>
-  <script src="zminutes-actions.js?v=85"></script>
-  <script src="zminutes-sync.js?v=85"></script>
-  <script src="zminutes-recovery.js?v=85"></script>
-  <script src="zminutes-reminders.js?v=85"></script>
-  <script src="zminutes-personal-store.js?v=85"></script>
-  <script src="zminutes-personal.js?v=85"></script>
-  <script src="zminutes-calendar.js?v=85"></script>
-  <script src="zminutes-tasks.js?v=85"></script>
-  <script src="zminutes-personal-export.js?v=85"></script>
-  <script src="zminutes-search.js?v=85"></script>
-  <script src="zminutes-pro.js?v=85"></script>
-  <script src="zminutes-pwa.js?v=85"></script>
+  <script src="zminutes-model.js?v=86"></script>
+  <script src="zminutes-repository.js?v=86"></script>
+  <script src="zminutes-app.js?v=86"></script>
+  <script src="zminutes-feedback.js?v=86"></script>
+  <script src="zminutes-views.js?v=86"></script>
+  <script src="zminutes-settings.js?v=86"></script>
+  <script src="zminutes-editor.bundle.js?v=86"></script>
+  <script src="zminutes-format-toolbar.js?v=86"></script>
+  <script src="zminutes-rich-notes.js?v=86"></script>
+  <script src="zminutes-capture.js?v=86"></script>
+  <script src="zminutes-audio.js?v=86"></script>
+  <script src="zminutes-local-ai.js?v=86"></script>
+  <script src="zminutes-local-asr.js?v=86"></script>
+  <script src="zminutes-intelligence.js?v=86"></script>
+  <script src="zminutes-live.js?v=86"></script>
+  <script src="zminutes-exports.js?v=86"></script>
+  <script src="zminutes-actions.js?v=86"></script>
+  <script src="zminutes-sync.js?v=86"></script>
+  <script src="zminutes-recovery.js?v=86"></script>
+  <script src="zminutes-reminders.js?v=86"></script>
+  <script src="zminutes-personal-store.js?v=86"></script>
+  <script src="zminutes-personal.js?v=86"></script>
+  <script src="zminutes-calendar.js?v=86"></script>
+  <script src="zminutes-tasks.js?v=86"></script>
+  <script src="zminutes-personal-export.js?v=86"></script>
+  <script src="zminutes-search.js?v=86"></script>
+  <script src="zminutes-pro.js?v=86"></script>
+  <script src="zminutes-pwa.js?v=86"></script>
 </body>
 </html>

@@ -1,5 +1,11 @@
 # zMinutes
 
+## Claude as AI provider (build 86)
+
+Settings → AI → Provider → **Claude API (Anthropic)** uses Claude for recaps, action items, translations and suggested solutions, like Gemini and OpenAI. Paste an API key from the Anthropic Console (platform.claude.com); it is stored only in this browser and never synced. The default model is `claude-opus-5-5`; `claude-sonnet-5-5` and `claude-haiku-5-5` are cheaper. Audio transcription still uses Gemini, OpenAI or Whisper (Claude has no transcription endpoint).
+
+The app calls `https://api.anthropic.com/v1/messages` directly from the browser (`anthropic-dangerous-direct-browser-access`), API version `2026-10-21`, up to 16,000 output tokens, 5-minute timeout. If Claude declines a request, the newer models retry once on a fallback model (`fallbacks: "default"`), otherwise the reason is shown. Suggested solutions with "Search the web" use Claude's web search tool and list its sources. Code: `claude()` in `zminutes-intelligence.js` (tested by `tests/claude.browser.cjs` with a mocked API).
+
 ## Workspace (build 85)
 
 zMinutes has one look: dark, with a sidebar of **Home**, **Categories**, **Calendar**, **All Tasks**, **Notes & Summaries** and **Settings** (a drawer and a bottom bar on phones). The meeting engine is unchanged: recording, live transcription, recap AI, action items, exports, Drive sync, Google Calendar, reminders and offline AI.
@@ -23,7 +29,7 @@ Every recap prompt (Gemini, OpenAI, Ollama, the offline model) also asks for a m
 
 ## Offline AI on this device
 
-Settings → AI → **Online or offline** adds a language model that runs inside the browser (WebLLM on WebGPU: recent Chrome or Edge on PC or Android). The online providers (Gemini, OpenAI, Ollama) are unchanged.
+Settings → AI → **Online or offline** adds a language model that runs inside the browser (WebLLM on WebGPU: recent Chrome or Edge on PC or Android). The online providers (Gemini, OpenAI, Claude, Ollama) are unchanged.
 
 - **Online**: the provider you choose, as before (default).
 - **Auto**: the online provider when it works. If there is no connection, or the online call fails (network, timeout, quota, missing key), the downloaded model writes the recap instead; the app says so, and the recap shows **Redo online** for later.
