@@ -147,6 +147,7 @@
     { id: "categories", title: "Go to Categories", run: go(() => A.navigate("categories")) },
     { id: "calendar", title: "Go to Calendar", run: go(() => A.navigate("calendar")) },
     { id: "tasks", title: "Go to Tasks", run: go(() => A.navigate("tasks")) },
+    { id: "timeline", title: "Go to Timeline", hint: "Projects and tasks on a Gantt chart", run: go(() => A.navigate("timeline")) },
     { id: "settings", title: "Open Settings", run: go(() => A.navigate("settings")) },
     { id: "settings-ai", title: "AI settings", hint: "Settings → AI", run: go(async () => { await A.navigate("settings"); A.settingsTab?.("ai"); }) },
     { id: "settings-sync", title: "Sync settings", hint: "Settings → Sync", run: go(async () => { await A.navigate("settings"); A.settingsTab?.("sync"); }) },

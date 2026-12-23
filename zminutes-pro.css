@@ -607,3 +607,87 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .cal-sync .sync-ago:where(:scope, :scope *) { font-size: 12px; }
 .upcoming-line .mark:where(:scope, :scope *) { min-width: 74px; color: var(--muted); font-size: 12px; }
 }
+
+/* ---------- Timeline (Gantt) ---------- */
+@scope (.zp) {
+.tl-card:where(:scope, :scope *) { padding: 0 0 14px; overflow: hidden; }
+.tl:where(:scope, :scope *) { --left: 270px; overflow: auto; max-height: max(420px, calc(100vh - 300px)); overscroll-behavior-x: contain; }
+.tl-in:where(:scope, :scope *) { width: calc(var(--left) + var(--w)); }
+.tl-head:where(:scope, :scope *) { position: sticky; top: 0; z-index: 5; display: flex; height: 52px; background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.tl-corner:where(:scope, :scope *) { position: sticky; left: 0; z-index: 1; flex: none; width: var(--left); padding: 16px 14px; font-weight: 600; color: var(--muted); background: var(--surface); border-right: 1px solid var(--line-strong); }
+.tl-scale:where(:scope, :scope *) { width: var(--w); overflow: hidden; }
+.tl-months:where(:scope, :scope *), .tl-cells:where(:scope, :scope *) { display: flex; height: 26px; }
+.tl-months > span:where(:scope, :scope *) { flex: none; padding: 4px 8px; border-left: 1px solid var(--line-strong); font-size: 13px; white-space: nowrap; overflow: clip; }
+.tl-months b:where(:scope, :scope *) { position: sticky; left: calc(var(--left) + 8px); font-weight: 600; }
+.tl-cells > span:where(:scope, :scope *) { flex: none; padding: 3px 0 0 4px; border-left: 1px solid var(--line); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.tl[data-zoom="week"] .tl-cells > span:where(:scope, :scope *) { padding-left: 0; text-align: center; }
+.tl-cells > .now:where(:scope, :scope *) { color: var(--cyan); font-weight: 700; }
+.tl-body:where(:scope, :scope *) { position: relative; }
+.tl-row:where(:scope, :scope *) { display: flex; height: 36px; }
+.tl-row.project:where(:scope, :scope *) { height: 46px; }
+.tl-row.cat:where(:scope, :scope *) { height: 32px; }
+.tl-name:where(:scope, :scope *) { position: sticky; left: 0; z-index: 3; flex: none; display: flex; align-items: center; gap: 8px; width: var(--left); padding: 0 10px 0 38px; background: var(--panel); border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+.tl-row.project .tl-name:where(:scope, :scope *) { padding-left: 6px; }
+.tl-row.cat .tl-name:where(:scope, :scope *) { padding-left: 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.03em; background: var(--surface); }
+.tl-row.cat .swatch:where(:scope, :scope *) { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.tl-fold:where(:scope, :scope *) { width: 28px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.tl-open:where(:scope, :scope *) { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: transparent; color: var(--text); text-align: left; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tl-open:hover:where(:scope, :scope *) { color: var(--cyan); }
+.tl-open b:where(:scope, :scope *) { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tl-open small:where(:scope, :scope *) { display: block; font-size: 12px; color: var(--muted); }
+.tl-open small.ok:where(:scope, :scope *), .tl-open small.done:where(:scope, :scope *) { color: #34d399; }
+.tl-open small.risk:where(:scope, :scope *) { color: #fbbf24; }
+.tl-open small.late:where(:scope, :scope *) { color: #f87171; }
+.tl-row.is-done.task .tl-open:where(:scope, :scope *) { color: var(--faint); text-decoration: line-through; }
+.tl-track:where(:scope, :scope *) { position: relative; flex: none; width: var(--w); border-bottom: 1px solid var(--line); background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: calc(var(--px) * 7) 100%; }
+.tl[data-zoom="week"] .tl-row:not(.cat) .tl-track:where(:scope, :scope *) { background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px), linear-gradient(90deg, transparent calc(var(--px) * 5), rgba(148, 163, 184, 0.08) calc(var(--px) * 5)); background-size: var(--px) 100%, calc(var(--px) * 7) 100%; }
+.tl-row.cat .tl-track:where(:scope, :scope *) { background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+.tl-track[data-draw]:where(:scope, :scope *) { cursor: crosshair; user-select: none; }
+.tl-bar:where(:scope, :scope *) { --b: #64748b; position: absolute; z-index: 2; top: 7px; height: 22px; padding: 0; border: 1px solid var(--b); border-radius: 6px; background: color-mix(in srgb, var(--b) 38%, var(--bg-2)); color: var(--text); font-size: 12px; line-height: 20px; text-align: left; overflow: hidden; white-space: nowrap; cursor: grab; user-select: none; }
+.tl-bar.project:where(:scope, :scope *) { top: 10px; height: 26px; line-height: 24px; border-radius: 8px; font-weight: 700; background: color-mix(in srgb, var(--b) 18%, var(--bg-2)); }
+.tl-bar.todo:where(:scope, :scope *) { --b: #3b82f6; }
+.tl-bar.ok:where(:scope, :scope *), .tl-bar.done:where(:scope, :scope *) { --b: #10b981; }
+.tl-bar.risk:where(:scope, :scope *), .tl-bar.waiting:where(:scope, :scope *) { --b: #f59e0b; }
+.tl-bar.late:where(:scope, :scope *) { --b: #ef4444; }
+.tl-bar.task.done:where(:scope, :scope *) { opacity: 0.55; }
+.tl-bar .fill:where(:scope, :scope *) { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--b) 55%, transparent); }
+.tl-bar .txt:where(:scope, :scope *) { position: relative; padding: 0 8px; }
+.tl-bar .edge:where(:scope, :scope *) { position: absolute; top: 0; bottom: 0; width: min(8px, 33%); cursor: ew-resize; }
+.tl-bar .edge.l:where(:scope, :scope *) { left: 0; }
+.tl-bar .edge.r:where(:scope, :scope *) { right: 0; }
+.tl-bar.dragging:where(:scope, :scope *) { overflow: visible; outline: 2px solid var(--cyan); cursor: grabbing; }
+.tl-bar:focus-visible:where(:scope, :scope *), .tl-meet:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.tl-hint:where(:scope, :scope *) { position: sticky; left: calc(var(--left) + 12px); height: 100%; padding: 0; border: 0; background: transparent; color: var(--faint); font-size: 12px; cursor: inherit; }
+.tl-hint:hover:where(:scope, :scope *) { color: var(--muted); }
+.tl-meet:where(:scope, :scope *) { position: absolute; z-index: 2; bottom: 1px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 1px solid var(--bg-2); border-radius: 2px; background: #60a5fa; transform: rotate(45deg); cursor: pointer; }
+.tl-links:where(:scope, :scope *) { position: absolute; z-index: 1; left: var(--left); top: 0; width: var(--w); pointer-events: none; }
+.tl-links > path:where(:scope, :scope *) { fill: none; stroke: #94a3b8; stroke-width: 1.5; }
+.tl-links > path.bad:where(:scope, :scope *) { stroke: #f87171; }
+.tl-links marker path:where(:scope, :scope *) { fill: #94a3b8; }
+.tl-links marker.bad path:where(:scope, :scope *) { fill: #f87171; }
+.tl-today:where(:scope, :scope *) { position: absolute; z-index: 1; top: 0; bottom: 0; left: calc(var(--left) + var(--x)); width: 2px; margin-left: -1px; background: var(--cyan); opacity: 0.7; pointer-events: none; }
+.tl-legend:where(:scope, :scope *) { padding: 0 16px; }
+.tl-legend .dia:where(:scope, :scope *)::before { transform: rotate(45deg); }
+.tl-tip:where(:scope, :scope *) { margin: 6px 16px 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 960px) {
+  .tl:where(:scope, :scope *) { --left: 158px; max-height: none; }
+  .tl-name:where(:scope, :scope *) { padding-left: 8px; }
+  .tl-row.project .tl-name:where(:scope, :scope *) { padding-left: 0; gap: 2px; }
+  .tl-open:where(:scope, :scope *) { font-size: 13px; }
+  .tl-corner:where(:scope, :scope *) { padding: 16px 10px; }
+}
+@media (hover: none) { .tl-tip:where(:scope, :scope *) { display: none; } }
+}
+
+/* Timeline and Calendar together */
+@scope (.zp) {
+.tl-row.cal:where(:scope, :scope *) { height: 40px; }
+.tl-row.cal .tl-name:where(:scope, :scope *) { padding-left: 14px; background: var(--surface); }
+.tl-dot:where(:scope, :scope *) { position: absolute; z-index: 2; top: 11px; width: 18px; height: 18px; margin-left: -9px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(#3b82f6 0 7px, transparent 7.5px); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; cursor: pointer; }
+.tl[data-zoom="quarter"] .tl-dot:where(:scope, :scope *) { width: 8px; margin-left: -4px; background: radial-gradient(#3b82f6 0 3px, transparent 3.5px); }
+.tl-busy:where(:scope, :scope *) { position: absolute; z-index: 1; top: 8px; height: 23px; padding: 0 6px; border: 1px solid #3b82f6; border-radius: 6px; background: color-mix(in srgb, #3b82f6 22%, var(--bg-2)); color: var(--text); font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.tl-slot:where(:scope, :scope *) { position: absolute; z-index: 2; bottom: 1px; height: 5px; padding: 0; border: 0; border-radius: 3px; background: var(--cyan); cursor: pointer; }
+.tl-dot:focus-visible:where(:scope, :scope *), .tl-busy:focus-visible:where(:scope, :scope *), .tl-slot:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--text); outline-offset: 1px; }
+.tl-tools:where(:scope, :scope *) { margin: 12px 16px 0; }
+.ev.plan-ev:where(:scope, :scope *) { border-left-style: dashed; }
+}

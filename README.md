@@ -1,5 +1,17 @@
 # zMinutes
 
+## Timeline (build 91)
+
+**Timeline** in the sidebar is a Gantt chart of your projects and tasks, grouped by category, so work and personal plans can be seen together or apart.
+
+- A task has a start and a due date, a project a start and a target date. Drag a bar to move it, drag its ends to change the dates, or drag on an empty row to set dates. On phones, tap the bar and edit the dates in the form.
+- Each project shows its progress and state: on track, behind (much less work done than time used), overdue tasks, or late.
+- A task can **start after** another one of the same project. Moving a task past the next one offers to move the following tasks too.
+- **Calendar:** start and due dates show in the Calendar's all-day row. The Timeline's Calendar row shows meetings and Google events, and a cyan mark shows a task's time slot.
+- **Google Calendar:** **Timeline on Google** (off at first, set on each device) adds open tasks and projects with a date from today on as private all-day events that do not mark you busy. A project needs a target date. Moving one in Google moves it here at the next sync; if both sides changed, Google wins. Deleting one in Google never erases a date here.
+
+Update zMinutes on all devices: an older build drops the new dates when it saves a task or project. Tested by `tests/timeline.browser.cjs` against a simulated Google Calendar.
+
 ## Two-way Google Calendar (build 89)
 
 On the Calendar page (day and week), drag on an empty slot to add a meeting or a task, drag an event to move it, drag its bottom edge to change its length, or press its pencil to edit it. On phones, use the pencil in the list and **Add meeting**. Escape cancels a drag; times snap to 15 minutes.

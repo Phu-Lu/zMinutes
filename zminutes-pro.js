@@ -8,11 +8,12 @@
   const q = (sel, root = document) => root.querySelector(sel);
   const byId = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const PRO = ["home", "categories", "category", "project", "tasks", "calendar", "notes"];
+  const PRO = ["home", "categories", "category", "project", "tasks", "timeline", "calendar", "notes"];
   const PROJECT_SECTIONS = ["project", "overview", "meetings", "field", "files"];
 
   // ---------- icons ----------
   const ICONS = {
+    gantt: "M4 5h9M8 12h9M13 19h7M4 5v14",
     home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
     folder: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
     calendar: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4",
@@ -72,7 +73,7 @@
   const toMin = (hhmm) => { const [h, m] = String(hhmm || "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
   const fromMin = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
   const nowKey = () => { const d = new Date(); return `${today()}T${fromMin(d.getHours() * 60 + d.getMinutes())}`; };
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
   const ago = (ts) => {
     if (!ts) return "never";
     const min = Math.round((Date.now() - ts) / 60000);
@@ -205,6 +206,7 @@
       ${ui.catsOpen ? `<div class="tree">${tree}</div>` : ""}
       ${item("calendar", "calendar", "Calendar", sec === "calendar")}
       ${item("tasks", "check", "All Tasks", sec === "tasks")}
+      ${item("timeline", "gantt", "Timeline", sec === "timeline")}
       ${item("notes", "note", "Notes &amp; Summaries", sec === "notes" || sec === "personal")}
       ${item("settings", "settings", "Settings", sec === "settings")}
       <button class="nav-item drawer-only" data-action="sync-now">${icon("sync")}<span>Sync now</span><span class="count">${esc(byId("syncState")?.textContent || "")}</span></button>
@@ -285,7 +287,7 @@
         : allDay ? "Change all-day events in Google Calendar."
         : ev.canEdit === undefined ? "Press Sync Google first, then you can change this event."
         : !ev.canEdit ? "Only the organizer can change this event." : "";
-      out.push({ kind: "meeting", id: ev.meetingId || "", eventId: ev.source === "meeting" ? "" : ev.id, title: ev.title, date: ev.date, start, end, allDay, joinUrl: ev.joinUrl || "", c: catOf(meeting(ev.meetingId)), google, locked, place: ev.place || "" });
+      out.push({ kind: "meeting", id: ev.meetingId || "", eventId: ev.source === "meeting" ? "" : ev.id, title: ev.title, date: ev.date, endDate: ev.endDate || ev.date, start, end, allDay, joinUrl: ev.joinUrl || "", c: catOf(meeting(ev.meetingId)), google, locked, place: ev.place || "" });
     }
     for (const m of A.data.meetings) {
       if (listed.has(m.id) || !mDay(m) || m.trashed || eventKeys.has(evKey(m.title, m.date))) continue;
@@ -295,13 +297,29 @@
     }
     return out;
   }
+  // Start and due dates from the Timeline, shown with the all-day events.
+  function planOn(key) {
+    const item = (r, type, label, c) => ({ kind: "plan", type, id: r.id, label, title: type === "project" ? `${r.icon || "📁"} ${r.name}` : r.title, date: key, start: 0, end: DAY_MIN - 1, allDay: true, locked: true, color: c?.color || "#94a3b8", c, done: r.status === "done" });
+    const out = [];
+    for (const p of projects()) {
+      if (p.dueDate === key) out.push(item(p, "project", "Target", catOfProject(p)));
+      else if (p.startDate === key) out.push(item(p, "project", "Start", catOfProject(p)));
+    }
+    for (const t of A.data.tasks) {
+      // A task with a time slot that day is on the grid already.
+      if (t.scheduledDate === key && t.scheduledTime) continue;
+      if (t.due === key) out.push(item(t, "task", "Due", catOf(t)));
+      else if (t.startDate === key) out.push(item(t, "task", "Start", catOf(t)));
+    }
+    return out;
+  }
   function eventsOn(key, all = calendarEvents()) {
-    const meetings = all.filter((e) => e.date === key).map((e) => ({ ...e, color: "#3b82f6" }));
+    const meetings = all.filter((e) => (e.allDay && e.endDate ? e.date <= key && key <= e.endDate : e.date === key)).map((e) => ({ ...e, color: "#3b82f6" }));
     const tasks = A.data.tasks.filter((t) => t.scheduledDate === key && t.scheduledTime).map((t) => {
       const [a, b] = t.scheduledTime.split("-"), c = catOf(t);
       return { kind: "task", id: t.id, title: t.title, start: toMin(a), end: toMin(b), color: c?.color || "#94a3b8", c, done: t.status === "done" };
     });
-    const list = [...meetings, ...tasks].sort((x, y) => x.start - y.start || y.end - x.end);
+    const list = [...meetings, ...tasks, ...planOn(key)].sort((x, y) => x.start - y.start || y.end - x.end);
     const lanes = [];
     for (const ev of list) {
       if (ev.allDay) { ev.lane = 0; ev.lanes = 1; continue; } // shown in its own row
@@ -332,6 +350,11 @@
     const on = !!window.ZMCalendar?.alerts?.();
     return `<span class="cal-sync"><span class="muted sync-ago">${ago}</span><button class="btn sm" data-action="gcal-sync" title="Pull meetings from Google Calendar">${icon("sync", "sm")} Sync Google</button><button class="btn sm${on ? " blue" : ""}" data-action="cal-alerts" title="Reminder 10 min and 1 min before a meeting" aria-pressed="${on}">${icon("bell", "sm")} ${on ? "Reminders on" : "Reminders off"}</button></span>`;
   }
+  const planToggle = () => {
+    if (!window.ZMCalendar?.connected?.()) return "";
+    const on = window.ZMCalendar.timeline();
+    return `<button class="btn sm${on ? " blue" : ""}" data-action="plan-google" aria-pressed="${on}" title="Show tasks and projects with dates as all-day events in Google Calendar">${icon("gantt", "sm")} ${on ? "Timeline on Google: on" : "Timeline on Google: off"}</button>`;
+  };
   function comingUp(all = calendarEvents()) {
     const t = today(), until = addDays(t, 7);
     const list = all.filter((e) => e.date > t && e.date <= until).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 6);
@@ -417,7 +440,7 @@
   // ---------- Screen: Project (no meeting open) and the workspace column ----------
   function projectHead(p) {
     const fieldCount = A.data.fieldNotes.filter((f) => f.projectId === p.id).length;
-    return `<div class="ws-title">${esc(p.icon || "📁")} ${esc(p.name)} <span class="actions"><button class="btn" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button class="btn" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder")} Files</button><button class="btn" data-action="join" data-project="${p.id}">${icon("video")} Join Meet</button><button class="btn" data-action="share-project" data-project="${p.id}">${icon("share")} Share</button><button class="btn" data-action="edit-project" data-project="${p.id}">${icon("settings")} Project settings</button></span></div>`;
+    return `<div class="ws-title">${esc(p.icon || "📁")} ${esc(p.name)} <span class="actions"><button class="btn" data-action="go-timeline" data-project="${p.id}">${icon("gantt")} Timeline</button><button class="btn" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button class="btn" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder")} Files</button><button class="btn" data-action="join" data-project="${p.id}">${icon("video")} Join Meet</button><button class="btn" data-action="share-project" data-project="${p.id}">${icon("share")} Share</button><button class="btn" data-action="edit-project" data-project="${p.id}">${icon("settings")} Project settings</button></span></div>`;
   }
   function viewProject(id) {
     const p = project(id);
@@ -478,7 +501,7 @@
       }).join("") || '<div class="empty">No tasks match this filter.</div>';
     }
     return `<section class="card tasks-head"><div class="top"><div><h1>${icon("check")} All tasks (global)</h1><p>${open.length} open • ${overdue.length} overdue • ${waiting.length} waiting</p></div>
-        <div class="seg"><button class="${ui.tasksView === "list" ? "active" : ""}" data-action="tasks-view" data-view="list">${icon("list", "sm")} List</button><button class="${ui.tasksView === "kanban" ? "active" : ""}" data-action="tasks-view" data-view="kanban">${icon("columns", "sm")} Kanban</button></div></div>
+        <div class="seg"><button class="${ui.tasksView === "list" ? "active" : ""}" data-action="tasks-view" data-view="list">${icon("list", "sm")} List</button><button class="${ui.tasksView === "kanban" ? "active" : ""}" data-action="tasks-view" data-view="kanban">${icon("columns", "sm")} Kanban</button><button data-action="go-timeline" data-project="${esc(ui.tasksProject)}">${icon("gantt", "sm")} Timeline</button></div></div>
       <div class="controls">${chip("all", "All", "", n("all"))}${chip("today", "Today", "", n("today"))}${chip("waiting", "Waiting", "amber", n("waiting"))}${chip("overdue", "Overdue", "red", n("overdue"))}${chip("done", "Done")}<span class="vsep"></span>
         <select class="field" data-change="tasks-project" aria-label="Filter by project"><option value="">Project: All</option>${projectOptions(ui.tasksProject)}</select>
         <button class="btn primary" data-action="new-task" ${ui.tasksProject ? `data-project="${esc(ui.tasksProject)}"` : ""}>${icon("plus")} Quick task</button></div></section>
@@ -506,9 +529,9 @@
     const editable = ev.kind === "meeting" && !ev.locked;
     const w = 100 / ev.lanes;
     const style = positioned ? `top:${top}px;height:${height}px;left:calc(${w * ev.lane}% + 3px);width:calc(${w}% - 6px);right:auto;` : "";
-    const target = ev.kind === "task" ? `data-kind="task" data-id="${esc(ev.id)}"` : ev.id ? `data-kind="meeting" data-id="${esc(ev.id)}"` : `data-kind="event" data-id="${esc(ev.eventId)}"`;
+    const target = ev.kind === "plan" ? `data-kind="plan-${ev.type}" data-id="${esc(ev.id)}"` : ev.kind === "task" ? `data-kind="task" data-id="${esc(ev.id)}"` : ev.id ? `data-kind="meeting" data-id="${esc(ev.id)}"` : `data-kind="event" data-id="${esc(ev.eventId)}"`;
     return `<div role="button" tabindex="0" class="ev ${ev.kind}-ev${ev.done ? " done-ev" : ""}${ev.locked ? " locked" : ""}" style="--c:${ev.color};${style}" data-ev="${esc(key)}" data-action="open-event" ${target}>
-      <span class="t"><span class="sq${ev.kind === "meeting" ? " round" : ""}"></span>${ev.allDay ? "All day" : `${fromMin(ev.start)}${positioned ? "–" : " – "}${fromMin(ev.end)}`}</span>${esc(ev.title)}${ev.google ? " <span class='faint'>(Google)</span>" : ""}
+      <span class="t"><span class="sq${ev.kind === "meeting" ? " round" : ""}"></span>${ev.kind === "plan" ? ev.label : ev.allDay ? "All day" : `${fromMin(ev.start)}${positioned ? "–" : " – "}${fromMin(ev.end)}`}</span>${esc(ev.title)}${ev.google ? " <span class='faint'>(Google)</span>" : ""}
       ${height > 60 || !positioned ? `<br>${catTag(ev.c)}` : ""}${editable ? `<button class="ev-edit" type="button" data-action="edit-event" data-id="${esc(key)}" aria-label="Edit “${esc(ev.title)}”" title="Edit time and details">${icon("edit", "sm")}</button>` : ""}${positioned && !ev.locked ? '<span class="rs"></span>' : ""}</div>`;
   }
   function viewCalendar() {
@@ -558,14 +581,14 @@
         <p class="cal-sub">🗓️ ${ui.calView === "month" ? "Month view" : ui.calView === "day" ? "Day view" : "Week view"}${ui.calView === "month" ? "" : ' <span class="tip">Drag on an empty slot to add, drag an event to move it, drag its bottom edge to change its length</span>'}</p>
         ${grid}${agenda}
         <div class="legend"><span style="--c:#3b82f6">Meeting / Google Calendar</span>${cats().map((c) => `<span style="--c:${esc(c.color)}">${esc(c.name)} task</span>`).join("")}</div>
-        <div class="cal-tools">${calendarControls()}${window.ZMCalendar?.connected?.() ? `<button class="btn sm${window.ZMCalendar.taskBlocks() ? " blue" : ""}" data-action="task-blocks" aria-pressed="${window.ZMCalendar.taskBlocks()}" title="Show scheduled tasks as private busy blocks in Google Calendar">${icon("check", "sm")} ${window.ZMCalendar.taskBlocks() ? "Tasks on Google: on" : "Tasks on Google: off"}</button>` : ""}<label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
+        <div class="cal-tools">${calendarControls()}${window.ZMCalendar?.connected?.() ? `<button class="btn sm${window.ZMCalendar.taskBlocks() ? " blue" : ""}" data-action="task-blocks" aria-pressed="${window.ZMCalendar.taskBlocks()}" title="Show scheduled tasks as private busy blocks in Google Calendar">${icon("check", "sm")} ${window.ZMCalendar.taskBlocks() ? "Tasks on Google: on" : "Tasks on Google: off"}</button>` : ""}${planToggle()}<label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
   }
   function monthGrid(anchor, all) {
     const first = anchor.slice(0, 8) + "01", start = weekStart(first), t = today();
     const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
     return `<div class="month">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<div class="mh">${d}</div>`).join("")}${cells.map((k) => {
       const evs = eventsOn(k, all);
-      return `<div class="md${k.slice(0, 7) !== anchor.slice(0, 7) ? " other" : ""}${k === t ? " today" : ""}" data-action="cal-day" data-day="${k}"><span class="dn">${Number(k.slice(8))}</span>${evs.slice(0, 3).map((ev) => `<span class="pill" style="--c:${ev.color}">${ev.allDay ? "" : fromMin(ev.start) + " "}${esc(ev.title)}</span>`).join("")}${evs.length > 3 ? `<span class="faint">+${evs.length - 3} more</span>` : ""}</div>`;
+      return `<div class="md${k.slice(0, 7) !== anchor.slice(0, 7) ? " other" : ""}${k === t ? " today" : ""}" data-action="cal-day" data-day="${k}"><span class="dn">${Number(k.slice(8))}</span>${evs.slice(0, 3).map((ev) => `<span class="pill" style="--c:${ev.color}">${ev.kind === "plan" ? ev.label + ": " : ev.allDay ? "" : fromMin(ev.start) + " "}${esc(ev.title)}</span>`).join("")}${evs.length > 3 ? `<span class="faint">+${evs.length - 3} more</span>` : ""}</div>`;
     }).join("")}</div>`;
   }
   // Next free hour on a weekday, from now, skipping lunch and busy slots.
@@ -594,9 +617,10 @@
     toast(`Scheduled ${DOW[dateOf(slot.date).getDay()]} ${ddmm(slot.date)}, ${fromMin(slot.start)}–${fromMin(slot.end)}`);
     await pushTask(id);
   }
-  // Update the task's busy block in Google (does nothing while that is off).
-  async function pushTask(id) {
-    try { await window.ZMCalendar?.pushTask?.(id); }
+  const pushTask = (id) => pushPlan({ tasks: [id] });
+  // Update tasks and projects in Google (does nothing for the parts that are off).
+  async function pushPlan(changed) {
+    try { await window.ZMCalendar?.pushPlan?.(changed); }
     catch (err) { A.notice(`Saved here, but Google Calendar was not updated: ${err.message}`, true); }
   }
 
@@ -808,13 +832,14 @@
     else if (sec === "category") { const c = category(A.proCategory); html = viewCategory(A.proCategory); crumbs = [HOME, { label: "Categories", attrs: 'data-action="go" data-section="categories"' }, { label: `${esc(c?.icon || "")} ${esc(c?.name || "")}` }]; }
     else if (PROJECT_SECTIONS.includes(sec)) { const p = project(A.project); html = viewProject(A.project); crumbs = [HOME, catCrumb(catOfProject(p)), { label: `${esc(p?.icon || "📁")} ${esc(p?.name || "")}` }]; }
     else if (sec === "tasks") { html = viewTasks(); crumbs = [HOME, { label: `${icon("check", "sm")} All Tasks` }]; }
+    else if (sec === "timeline") { html = timeline.view(); crumbs = [HOME, { label: `${icon("gantt", "sm")} Timeline` }]; }
     else if (sec === "calendar") { html = viewCalendar(); crumbs = [HOME, { label: `${icon("calendar", "sm")} Calendar` }]; }
     else if (sec === "notes") { html = viewNotes(); crumbs = [HOME, { label: `${icon("note", "sm")} Notes &amp; Summaries` }]; }
     else { html = viewHome(); crumbs = [{ label: "Home" }]; }
-    if (html !== null) { byId("proView").innerHTML = html; hydrateIcons(byId("proView")); }
+    if (html !== null) { byId("proView").innerHTML = html; hydrateIcons(byId("proView")); if (sec === "timeline") timeline.mounted(); }
     renderSidebar();
     renderCrumbs(crumbs);
-    const bottom = A.meetingId || PROJECT_SECTIONS.includes(sec) ? "" : sec === "personal" ? "notes" : sec;
+    const bottom = A.meetingId || PROJECT_SECTIONS.includes(sec) ? "" : sec === "personal" ? "notes" : sec === "timeline" ? "tasks" : sec;
     document.querySelectorAll("#bottombar a").forEach((a) => a.classList.toggle("active", a.dataset.section === bottom));
     byId("bellDot").hidden = !A.data.tasks.some(isOverdue);
     hydrateIcons();
@@ -914,14 +939,16 @@
     const x = t || { status: "in-progress", priority: "medium", projectId: defaults.projectId || (project(A.project) ? A.project : "inbox"), ...defaults };
     const [from, to] = (x.scheduledTime || "").split("-");
     const meetingOptions = meetingsOf(x.projectId).map((m) => opt(m.id, `${mDay(m) ? ddmm(mDay(m)) + " · " : ""}${esc(m.title || "Untitled meeting")}`, x.meetingId)).join("");
+    const precede = timeline.canPrecede({ id: "", ...x });
     openModal(`<h3>${t ? "Edit task" : "New task"}</h3>
       <label>Task<input class="field" name="title" required value="${esc(x.title || "")}" placeholder="What needs doing? (@Category #urgent tomorrow works too)"></label>
       <div class="two"><label>Status<select class="field" name="status">${opt("in-progress", "To do", x.status)}${opt("waiting", "Waiting", x.status)}${opt("done", "Done", x.status)}</select></label>
         <label>Priority<select class="field" name="priority">${opt("high", "High / urgent", x.priority)}${opt("medium", "Normal", x.priority)}${opt("low", "Low", x.priority)}</select></label></div>
       <label>Project<select class="field" name="projectId">${projectOptions(x.projectId)}</select></label>
       ${meetingOptions ? `<label>From meeting<select class="field" name="meetingId"><option value="">No linked meeting</option>${meetingOptions}</select></label>` : ""}
-      <div class="two"><label>Due date<input class="field" type="date" name="due" value="${esc(x.due || "")}"></label><label>Owner<input class="field" name="owner" value="${esc(x.owner || "")}" placeholder="Me, Kenny…"></label></div>
-      <label>Waiting for<input class="field" name="waitingOn" value="${esc(x.waitingOn || "")}" placeholder="Reply from Kenny, quote, file…"></label>
+      <div class="two"><label>Start date<input class="field" type="date" name="startDate" value="${esc(x.startDate || "")}"></label><label>Due date<input class="field" type="date" name="due" value="${esc(x.due || "")}"></label></div>
+      ${precede.length ? `<label>Starts after<select class="field" name="afterId"><option value="">Nothing</option>${precede.map((y) => opt(y.id, esc(y.title), x.afterId)).join("")}</select></label>` : ""}
+      <div class="two"><label>Owner<input class="field" name="owner" value="${esc(x.owner || "")}" placeholder="Me, Kenny…"></label><label>Waiting for<input class="field" name="waitingOn" value="${esc(x.waitingOn || "")}" placeholder="Reply, quote, file…"></label></div>
       <div class="two"><label>Scheduled day<input class="field" type="date" name="scheduledDate" value="${esc(x.scheduledDate || "")}"></label><label>Time<span style="display:flex;gap:6px"><input class="field" type="time" name="from" value="${esc(from || "")}" style="flex:1" aria-label="From"><input class="field" type="time" name="to" value="${esc(to || "")}" style="flex:1" aria-label="To"></span></label></div>
       <div class="two"><label>Repeat<select class="field" name="recurrence">${opt("", "Does not repeat", x.recurrence || "")}${opt("weekly", "Weekly", x.recurrence)}${opt("biweekly", "Every 2 weeks", x.recurrence)}</select></label><label>Remind me<input class="field" type="datetime-local" name="remindAt" value="${esc(x.remindAt || "")}"></label></div>
       <label>Tags<input class="field" name="tags" value="${esc((x.tags || []).join(" "))}" placeholder="rfid poc"></label>
@@ -937,11 +964,15 @@
         priority: parsed && parsed.priority !== "medium" ? parsed.priority : fd.get("priority"),
         projectId: parsed?.projectId && !defaults.projectId ? parsed.projectId : fd.get("projectId"),
         meetingId: fd.get("meetingId") ?? x.meetingId ?? "",
-        due: fd.get("due") || parsed?.due || "", owner: String(fd.get("owner")).trim(), waitingOn: String(fd.get("waitingOn")).trim(),
+        startDate: fd.get("startDate"), due: fd.get("due") || parsed?.due || "", owner: String(fd.get("owner")).trim(), waitingOn: String(fd.get("waitingOn")).trim(),
         scheduledDate: sd || "", scheduledTime: sd && from && to ? `${from}-${to}` : "",
         recurrence: fd.get("recurrence"), remindAt: fd.get("remindAt") || "",
         tags: [...String(fd.get("tags")).split(/[\s,]+/), ...(parsed?.tags || [])].filter(Boolean),
       };
+      // A link only makes sense inside one project.
+      const after = fd.get("afterId") ?? x.afterId ?? "";
+      value.afterId = after && task(after)?.projectId === value.projectId ? after : "";
+      if (value.startDate && value.due && value.startDate > value.due) throw new Error("The start date must not be after the due date.");
       if (t) {
         await A.save("tasks", { ...value, status: t.status });
         if (status !== t.status) await A.setTaskStatus(task(t.id), status);
@@ -971,17 +1002,20 @@
       <div class="two" style="grid-template-columns:90px 1fr"><label>Icon<input class="field" name="icon" value="${esc(x.icon || "📁")}" maxlength="4"></label><label>Name<input class="field" name="name" required value="${esc(x.name || "")}"></label></div>
       <label>Category<select class="field" name="categoryId"><option value="">Uncategorized</option>${cats().map((c) => opt(c.id, `${esc(c.icon || "")} ${esc(c.name)}`, x.categoryId)).join("")}</select></label>
       <label>Status<select class="field" name="status">${Object.entries(STATUS).map(([k, l]) => opt(k, l, x.status)).join("")}</select></label>
+      <div class="two"><label>Start date<input class="field" type="date" name="startDate" value="${esc(x.startDate || "")}"></label><label>Target date<input class="field" type="date" name="dueDate" value="${esc(x.dueDate || "")}"></label></div>
       <label>Description<input class="field" name="description" value="${esc(x.description || "")}" placeholder="Optional"></label>
       <div class="foot">${p && p.id !== "inbox" ? `<button class="btn ghost" type="button" data-modal-action="delete" style="color:#f87171">Delete project</button>` : ""}<span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary">${p ? "Save" : "Create project"}</button></div>`,
     async (fd) => {
-      const value = { icon: String(fd.get("icon") || "📁").trim(), name: String(fd.get("name")).trim(), categoryId: fd.get("categoryId"), status: fd.get("status"), description: String(fd.get("description")).trim() };
-      if (p) { await save("projects", { ...p, ...value }); toast("Project saved"); }
+      const value = { icon: String(fd.get("icon") || "📁").trim(), name: String(fd.get("name")).trim(), categoryId: fd.get("categoryId"), status: fd.get("status"), description: String(fd.get("description")).trim(), startDate: fd.get("startDate"), dueDate: fd.get("dueDate") };
+      if (value.startDate && value.dueDate && value.startDate > value.dueDate) throw new Error("The start date must not be after the target date.");
+      if (p) { await save("projects", { ...p, ...value }); toast("Project saved"); await pushPlan({ projects: [p.id] }); }
       else {
         const id = crypto.randomUUID();
         await A.save("projects", { id, color: "#0078d4", ...value });
         if (value.categoryId) ui.expanded.add(value.categoryId);
         await A.navigate("project", id);
         toast("Project created");
+        await pushPlan({ projects: [id] });
       }
     }, { delete: () => run(async () => {
       if (!(await confirmDialog(`“${esc(p.name)}” will be deleted. Its meetings, tasks and field notes move to Personal Workspace.`, { title: "Delete this project?", ok: "Delete project" }))) return;
@@ -994,6 +1028,7 @@
       A.section = "category";
       await A.reload();
       toast("Project deleted");
+      await pushPlan({ projects: [p.id] });
     }) });
   }
   function categoryModal(c) {
@@ -1040,6 +1075,8 @@
     A.newDialog(when);
   }
 
+  const timeline = window.ZMTimeline({ A, ui, esc, icon, today, dateOf, addDays, weekStart, ddmm, plural, projectsIn, projectOptions, toast, calendarEvents, planToggle, push: pushPlan, categories: catsWithUncat, confirm: confirmDialog });
+
   // ---------- events ----------
   function closeMenus() { document.querySelectorAll(".zp .menu-pop").forEach((p) => { p.hidden = true; }); }
   document.addEventListener("click", (e) => {
@@ -1078,6 +1115,8 @@
       case "edit-task": prevent(); { const t = task(id); if (t) taskModal(t); } break;
       case "new-task": taskModal(null, { status: el.dataset.status === "waiting" ? "waiting" : "in-progress", projectId: el.dataset.project || (A.meetingId ? A.current()?.projectId : PROJECT_SECTIONS.includes(A.section) ? A.project : undefined) }); break;
       case "tasks-filter": prevent(); ui.tasksFilter = el.dataset.filter; if (A.section === "tasks" && !A.meetingId) A.render(); else goSection("tasks"); break;
+      case "go-timeline": timeline.show(el.dataset.project); goSection("timeline"); break;
+      case "tl-zoom": case "tl-cat": case "tl-done": case "tl-today": case "tl-fold": timeline.action(a, el); break;
       case "tasks-view": ui.tasksView = el.dataset.view; A.render(); break;
       case "cat-tab": ui.catTab = el.dataset.tab; A.render(); break;
       case "new-category": prevent(); categoryModal(null); break;
@@ -1118,7 +1157,8 @@
       case "cycle-task": run(async () => { const t = task(id); await A.setTaskStatus(t, st(t) === "todo" ? "done" : t.status === "done" ? "waiting" : "in-progress"); A.render(); }); break;
       case "schedule": run(() => scheduleTask(id, nextFreeSlot())); break;
       case "open-event": {
-        if (el.dataset.kind === "task") { const t = task(id); if (t) taskModal(t); }
+        if (el.dataset.kind === "plan-project") { const p = project(id); if (p) projectModal(p); }
+        else if (el.dataset.kind === "task" || el.dataset.kind === "plan-task") { const t = task(id); if (t) taskModal(t); }
         else if (el.dataset.kind === "meeting") run(() => A.open(id));
         else run(() => window.ZMCalendar.start(id));
         break;
@@ -1142,6 +1182,16 @@
         A.render();
         toast(on ? "Tasks now show in Google Calendar" : "Tasks removed from Google Calendar");
       }); break;
+      case "plan-google": run(async () => {
+        const cal = window.ZMCalendar, on = !cal.timeline();
+        const t = today(), n = [...A.data.tasks.map((x) => [x, x.due || x.startDate]), ...projects().map((x) => [x, x.dueDate])].filter(([x, end]) => x.status !== "done" && end && end >= t).length;
+        if (!(await confirmDialog(on ? `${plural(n, "open task or project", "open tasks and projects")} with a date from today on will be added to your Google Calendar as private all-day events. They do not mark you busy. Moving one in Google moves it here too.` : "The all-day events of tasks and projects that end today or later will be deleted from Google Calendar. The tasks and projects stay here.",
+          { title: on ? "Put the Timeline on Google Calendar?" : "Take the Timeline off Google Calendar?", ok: on ? "Turn on" : "Turn off", danger: !on }))) return;
+        await cal.setTimeline(on);
+        A.render();
+        toast(on ? "The Timeline now shows in Google Calendar" : "Timeline removed from Google Calendar");
+      }); break;
+      case "tl-day": ui.calAnchor = el.dataset.day; ui.calView = "day"; goSection("calendar"); break;
       case "gcal-sync": run(() => window.ZMCalendar.sync()); break;
       case "cal-alerts": run(async () => { await window.ZMCalendar.toggleAlerts(); A.render(); }); break;
       case "ics-export": A.exports?.calendar(); break;
@@ -1180,6 +1230,7 @@
         toast(el.checked ? "Done ✓" : "Reopened");
       });
     } else if (el.dataset.change === "session") run(() => A.open(el.value));
+    else if (el.dataset.change === "tl-project") timeline.setFilter(el.value);
     else if (el.dataset.change === "tasks-project") { ui.tasksProject = el.value; A.render(); }
     else if (el.dataset.change === "ics-import") {
       const file = el.files[0];

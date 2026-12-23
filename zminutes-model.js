@@ -3,6 +3,7 @@
   const kinds = ["projects", "meetings", "tasks", "fieldNotes", "files"];
   const projectStatuses = ["active", "waiting", "survey", "done"];
   const timeRange = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
+  const dayKey = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
   const text = (v) => (typeof v === "string" ? v : "");
   const list = (v) =>
     Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
@@ -96,6 +97,9 @@
         icon: [...text(raw.icon).trim()].slice(0, 4).join(""),
         status: projectStatuses.includes(raw.status) ? raw.status : "active",
         description: text(raw.description),
+        // Planned dates for the Timeline; a start after the target date is moved to it.
+        startDate: dayKey(raw.startDate) && dayKey(raw.dueDate) && raw.startDate > raw.dueDate ? raw.dueDate : dayKey(raw.startDate),
+        dueDate: dayKey(raw.dueDate),
       };
     Object.assign(r, {
       projectId: text(raw.projectId) || "inbox",
@@ -196,6 +200,9 @@
           : "",
         status: raw.status === "done" || raw.status === "waiting" ? raw.status : "in-progress",
         waitingOn: text(raw.waitingOn),
+        startDate: dayKey(raw.startDate) && dayKey(raw.due) && raw.startDate > raw.due ? raw.due : dayKey(raw.startDate),
+        // The task that has to be finished before this one starts.
+        afterId: text(raw.afterId) === raw.id ? "" : text(raw.afterId),
         owner: text(raw.owner),
         scheduledDate: /^\d{4}-\d{2}-\d{2}$/.test(raw.scheduledDate) ? raw.scheduledDate : "",
         // "HH:MM-HH:MM" on scheduledDate; kept only when the range is valid.

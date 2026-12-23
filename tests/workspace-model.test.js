@@ -43,3 +43,14 @@ test("backups with categories restore, and records in a category-less project st
   assert.equal(out.meetings[0].projectId, "poc");
   assert.equal(out.tasks[0].status, "waiting");
 });
+
+test("timeline dates are valid, in order, and a task never follows itself", () => {
+  const t = M.normalize("tasks", { id: "a", startDate: "2026-12-20", due: "2026-12-24", afterId: "b" });
+  assert.deepEqual([t.startDate, t.due, t.afterId], ["2026-12-20", "2026-12-24", "b"]);
+  assert.equal(M.normalize("tasks", { id: "a", startDate: "2026-12-30", due: "2026-12-24", afterId: "a" }).startDate, "2026-12-24");
+  assert.equal(M.normalize("tasks", { id: "a", startDate: "soon", afterId: "a" }).startDate, "");
+  assert.equal(M.normalize("tasks", { id: "a", afterId: "a" }).afterId, "");
+  const p = M.normalize("projects", { id: "p", startDate: "2026-12-01", dueDate: "2027-02-01" });
+  assert.deepEqual([p.startDate, p.dueDate], ["2026-12-01", "2027-02-01"]);
+  assert.equal(M.normalize("projects", { id: "p", dueDate: "x" }).dueDate, "");
+});

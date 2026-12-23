@@ -790,8 +790,10 @@
       const next = new Date(task.due + "T12:00:00");
       next.setDate(next.getDate() + (task.recurrence === "biweekly" ? 14 : 7));
       const due = new Date(next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const start = task.startDate ? new Date(new Date(task.startDate + "T12:00:00") - 0 + (next - new Date(task.due + "T12:00:00"))) : null;
       // The next occurrence starts unscheduled: its time block belonged to this one.
-      await A.save("tasks", { ...task, id: crypto.randomUUID(), due, status: "in-progress", scheduledDate: "", scheduledTime: "" });
+      await A.save("tasks", { ...task, id: crypto.randomUUID(), due, afterId: "",
+        startDate: start ? new Date(start - start.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : "", status: "in-progress", scheduledDate: "", scheduledTime: "" });
     }
   };
   document.addEventListener("change", (e) => {

@@ -294,7 +294,8 @@
     try {
       const raw = JSON.parse(localStorage.getItem(CAL_CACHE_KEY) || "[]");
       const from = weekStartDay();
-      return Array.isArray(raw) ? raw.filter((ev) => String(ev?.date || "") >= from) : [];
+      return Array.isArray(raw) ? raw.filter((ev) => String(ev?.endDate || ev?.date || "") >= from)
+        .map((ev) => (ev.taskId && !ev.own ? { ...ev, own: "block:" + ev.taskId } : ev)) : [];
     } catch {
       return [];
     }
@@ -351,10 +352,9 @@
     // The same invite may arrive from Google and from the company .ics.
     const key = (ev) => String(ev.title || "").trim().toLowerCase() + "|" + ev.datetimeLocal;
     const taken = new Set(meetings.map(key));
-    // A task's busy block stands for the task, which the calendar already lists.
-    const taskIds = new Set((window.ZM?.data?.tasks || []).map((t) => t.id));
+    // Events made from a task or project stand for it; the calendar already lists those.
     const events = loadCachedEvents()
-      .filter((ev) => ev.date >= from && !taken.has(key(ev)) && !(ev.taskId && taskIds.has(ev.taskId)))
+      .filter((ev) => (ev.endDate || ev.date) >= from && !taken.has(key(ev)) && !(ev.own && record(ev.own)))
       .map((ev) => {
         const linked = linkedMeeting(ev);
         return linked ? { ...ev, meetingId: linked.id } : ev;
@@ -371,7 +371,7 @@
       // Occurrences of a repeating .ics event share one id: keep each day.
       const key = (ev) => (ev.source === "ics" ? ev.id + "|" + ev.date : ev.id);
       const sorted = [...(list || [])]
-        .filter((ev) => String(ev.date || "") >= from)
+        .filter((ev) => String(ev.endDate || ev.date || "") >= from)
         .filter((ev) => (seen.has(key(ev)) ? false : seen.add(key(ev))))
         .sort((a, b) =>
         String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
@@ -774,7 +774,10 @@
       canEdit: !["birthday", "fromGmail"].includes(item.eventType) && (!item.organizer || !!item.organizer.self || !!item.guestsCanModify),
       guests: (item.attendees || []).filter((a) => !a.self && !a.resource).length,
       recurring: !!item.recurringEventId,
-      taskId: item.extendedProperties?.private?.zminutesTask || "",
+      // The zMinutes record this event stands for ("block:", "task:" or "project:" + id).
+      own: item.extendedProperties?.private?.zminutesItem || (item.extendedProperties?.private?.zminutesTask ? "block:" + item.extendedProperties.private.zminutesTask : ""),
+      // Last day of an all-day event (Google gives the day after it).
+      endDate: !timed && item.end?.date > date ? nextDay(item.end.date, -1) : date,
       place: item.location || "",
       joinUrl: join.url,
       joinLabel: join.label,
@@ -840,97 +843,160 @@
     dropCached(id);
   }
 
-  // ---- Scheduled tasks as busy blocks in Google Calendar (off until turned on) ----
-  const TASK_BLOCKS_KEY = "zminutes-gcal-task-blocks-v1";
-  const taskBlocksOn = () => localStorage.getItem(TASK_BLOCKS_KEY) === "1" && !!findGoogleClientId();
-  // Every device derives the same event id from a task, so a block is never made twice.
-  const blockId = (taskId) => "t" + [...new TextEncoder().encode(taskId)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const findTask = (id) => (window.ZM?.data?.tasks || []).find((t) => t.id === id);
-  const taskSlot = (t) => (t?.scheduledDate && t.scheduledTime ? `${t.scheduledDate}T${t.scheduledTime}` : "");
-  // "" when there is no block; null when its times do not fit a task (all day, over midnight).
-  function blockSlot(ev) {
+  // ---- Tasks and projects in Google Calendar (each part is off until turned on) ----
+  // "block:<task>"   a scheduled task as a private busy block
+  // "task:<task>"    a task from its start to its due date, as an all-day event
+  // "project:<id>"   a project from its start to its target date, as an all-day event
+  const PARTS = {
+    blocks: { store: "zminutes-gcal-task-blocks-v1", kinds: ["block"] },
+    timeline: { store: "zminutes-gcal-timeline-v1", kinds: ["task", "project"] },
+  };
+  const partOn = (name) => localStorage.getItem(PARTS[name].store) === "1" && !!findGoogleClientId();
+  const keyKind = (key) => key.slice(0, key.indexOf(":"));
+  const keyId = (key) => key.slice(key.indexOf(":") + 1);
+  const kindOn = (kind) => partOn(kind === "block" ? "blocks" : "timeline");
+  // Every device derives the same event id from a record, so an event is never made twice.
+  const eventId = (key) => ({ block: "t", task: "s", project: "p" })[keyKind(key)] + [...new TextEncoder().encode(keyId(key))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const record = (key) => (window.ZM?.data?.[keyKind(key) === "project" ? "projects" : "tasks"] || []).find((r) => r.id === keyId(key));
+  const isDone = (r) => r.status === "done";
+  // What was last written, to know an event that is not in the synced list (far ahead, or
+  // deleted in Google) from one that was never made.
+  const SENT_KEY = "zminutes-gcal-sent-v1";
+  const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || "{}") || {}; } catch { return {}; } };
+  function setSent(key, slot) {
+    const sent = readSent();
+    if (slot) sent[key] = slot; else delete sent[key];
+    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  }
+  // The dates as one comparable text; "" when the record has none.
+  function mySlot(key, r = record(key)) {
+    if (!r) return "";
+    if (keyKind(key) === "block") return r.scheduledDate && r.scheduledTime ? `${r.scheduledDate}T${r.scheduledTime}` : "";
+    const end = keyKind(key) === "project" ? r.dueDate : r.due || r.startDate;
+    return end ? `${r.startDate || end}/${end}` : "";
+  }
+  // "" when there is no event; null when its times do not fit (all day or over midnight for a
+  // block, given a time of day for the others).
+  function eventSlot(key, ev) {
     if (!ev) return "";
+    if (keyKind(key) !== "block") return ev.allDay ? `${ev.date}/${ev.endDate || ev.date}` : null;
     if (ev.allDay || !ev.endIso) return null;
     const end = new Date(ev.endIso);
     return localDay(end) === ev.date && hhmm(end) > ev.datetimeLocal.slice(11) ? `${ev.datetimeLocal}-${hhmm(end)}` : null;
   }
-  async function writeBlock(token, t) {
+  const slotEnd = (slot) => (slot.includes("/") ? slot.slice(11) : slot.slice(0, 10));
+  function myTitle(key, r) {
+    const name = keyKind(key) === "project" ? `${r.icon || "📁"} ${r.name}` : r.title;
+    return keyKind(key) !== "block" && isDone(r) ? "✓ " + name : name;
+  }
+  const saveSlot = (key, slot) => {
+    const r = record(key);
+    if (keyKind(key) === "block") return window.ZM.save("tasks", { ...r, scheduledDate: slot.slice(0, 10), scheduledTime: slot.slice(11) });
+    const [start, end] = slot.split("/");
+    const startDate = start === end && !r.startDate ? "" : start;
+    return keyKind(key) === "project" ? window.ZM.save("projects", { ...r, startDate, dueDate: end }) : window.ZM.save("tasks", { ...r, startDate, due: end });
+  };
+  const nextDay = (day, n = 1) => { const [y, m, d] = day.split("-").map(Number); return localDay(new Date(y, m - 1, d + n)); };
+  async function writeOwn(token, key) {
+    const r = record(key), slot = mySlot(key, r), id = eventId(key);
     const min = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-    const id = blockId(t.id);
     const body = {
-      ...googleTimes({ date: t.scheduledDate, start: min(t.scheduledTime), end: min(t.scheduledTime.slice(6)) }),
-      summary: t.title, status: "confirmed", visibility: "private", reminders: { useDefault: false },
-      extendedProperties: { private: { zminutesTask: t.id } },
+      ...(keyKind(key) === "block"
+        ? { ...googleTimes({ date: slot.slice(0, 10), start: min(slot.slice(11)), end: min(slot.slice(17)) }), transparency: "opaque" }
+        // All-day events end on the day after their last day; they do not mark you busy.
+        : { start: { date: slot.slice(0, 10) }, end: { date: nextDay(slot.slice(11)) }, transparency: "transparent" }),
+      summary: myTitle(key, r), status: "confirmed", visibility: "private", reminders: { useDefault: false },
+      extendedProperties: { private: keyKind(key) === "block" ? { zminutesTask: r.id } : { zminutesItem: key } },
     };
-    const patch = () => googleApi(token, "PATCH", "/" + id, { body });
     let item;
     try {
       item = await googleApi(token, "POST", "", { body: { id, ...body } });
     } catch (error) {
-      // The id exists: the block is there, or was deleted and comes back.
+      // The id exists: the event is there, or was deleted and comes back.
       if (error.status !== 409) throw error;
-      item = await patch();
+      const change = body.start.date ? { ...body, start: { ...body.start, dateTime: null, timeZone: null }, end: { ...body.end, dateTime: null, timeZone: null } } : body;
+      item = await googleApi(token, "PATCH", "/" + id, { body: change });
     }
+    setSent(key, slot);
     keepCached(item);
   }
-  // After a task was changed or deleted here.
-  async function pushTask(taskId) {
-    if (!taskBlocksOn()) return;
-    const known = () => loadCachedEvents().some((ev) => ev.taskId === taskId);
-    const wanted = () => {
-      const t = findTask(taskId);
-      return taskSlot(t) && (known() || (t.status !== "done" && t.scheduledDate >= localDay(new Date()))) ? t : null;
+  async function removeOwn(token, key) {
+    await removeFromGoogle(token, eventId(key));
+    setSent(key, "");
+  }
+  // After a record was changed or deleted here.
+  async function pushKeys(keys) {
+    const known = (key) => !!readSent()[key] || loadCachedEvents().some((ev) => ev.own === key);
+    const wanted = (key) => {
+      const r = record(key), slot = mySlot(key, r);
+      return !!slot && (known(key) || (!isDone(r) && slotEnd(slot) >= localDay(new Date())));
     };
-    if (!wanted() && !known()) return;
+    keys = keys.filter((key) => kindOn(keyKind(key)) && (wanted(key) || known(key)));
+    if (!keys.length) return;
     const token = await requestGoogleCalendarToken(false, true);
     await inTurn(async () => {
-      const t = wanted();
-      if (t) await writeBlock(token, t);
-      else if (known()) await removeFromGoogle(token, blockId(taskId));
+      for (const key of keys) {
+        if (wanted(key)) await writeOwn(token, key);
+        else if (known(key)) await removeOwn(token, key);
+      }
     });
   }
-  // Three-way: `before` is the block at the last sync. The side that changed since then wins;
+  // Three-way: `base` is the event at the last sync. The side that changed since then wins;
   // if both did, Google does.
-  async function syncTaskBlocks(token, before, now, until) {
+  async function syncOwn(token, before, now, until) {
     const today = localDay(new Date());
-    const byTask = (list) => new Map(list.filter((ev) => ev.taskId).map((ev) => [ev.taskId, ev]));
-    const old = byTask(before), current = byTask(now);
-    const due = window.ZM.data.tasks.filter((t) => t.status !== "done" && taskSlot(t) && t.scheduledDate >= today && t.scheduledDate <= until);
-    for (const id of new Set([...old.keys(), ...current.keys(), ...due.map((t) => t.id)])) {
-      const t = findTask(id);
-      // Deleted here, or not received from the other device yet: leave its block alone.
-      if (!t) continue;
-      const base = blockSlot(old.get(id)), mine = taskSlot(t);
-      let ev = current.get(id), theirs = blockSlot(ev);
+    const byKey = (list) => new Map(list.filter((ev) => ev.own && kindOn(keyKind(ev.own))).map((ev) => [ev.own, ev]));
+    const old = byKey(before), current = byKey(now), data = window.ZM.data;
+    const all = [
+      ...(partOn("blocks") ? data.tasks.map((t) => "block:" + t.id) : []),
+      ...(partOn("timeline") ? [...data.tasks.map((t) => "task:" + t.id), ...data.projects.filter((p) => p.type !== "category").map((p) => "project:" + p.id)] : []),
+    ].filter((key) => { const r = record(key), slot = mySlot(key, r); return slot && !isDone(r) && slotEnd(slot) >= today && (keyKind(key) !== "block" || slotEnd(slot) <= until); });
+    for (const key of new Set([...old.keys(), ...current.keys(), ...all])) {
+      const r = record(key);
+      // Deleted here, or not received from the other device yet: leave its event alone.
+      if (!r) continue;
+      const mine = mySlot(key, r), ev = current.get(key), theirs = eventSlot(key, ev);
+      // An event that was too far ahead to be in the last list: compare with what was sent.
+      const base = eventSlot(key, old.get(key)) || (theirs ? readSent()[key] || "" : "");
       if (theirs === null) continue;
-      const setSlot = (slot) => window.ZM.save("tasks", { ...findTask(id), scheduledDate: slot.slice(0, 10), scheduledTime: slot.slice(11) });
       if (mine === theirs) {
-        if (ev && ev.title !== t.title && old.get(id)?.title === ev.title) await writeBlock(token, t);
-      } else if (mine === base || (theirs && theirs !== base)) {
-        if (theirs) { await setSlot(theirs); continue; }
+        if (mine) setSent(key, mine);
+        if (ev && ev.title !== myTitle(key, r) && old.get(key)?.title === ev.title) await writeOwn(token, key);
+      } else if (theirs && (mine === base || theirs !== base)) {
+        await saveSlot(key, theirs);
+        setSent(key, theirs);
+      } else if (!theirs && base && mine === base) {
         // Not in the list: deleted in Google, moved far ahead, or another Google account.
-        const item = await googleApi(token, "GET", "/" + blockId(id)).catch((error) => {
+        const item = await googleApi(token, "GET", "/" + eventId(key)).catch((error) => {
           if (error.status === 404 || error.status === 410) return null;
           throw error;
         });
-        if (item?.status === "cancelled") await setSlot("");
-        else if (item && blockSlot(mapGoogleEvent(item))) await setSlot(blockSlot(mapGoogleEvent(item)));
-      } else if (mine) await writeBlock(token, t);
-      else await removeFromGoogle(token, blockId(id));
+        const moved = item && item.status !== "cancelled" ? eventSlot(key, mapGoogleEvent(item)) : "";
+        // A deleted block frees the time. A deleted all-day event never erases a deadline;
+        // it only stays out of Google until the dates change.
+        if (item?.status === "cancelled") { if (keyKind(key) === "block") { await saveSlot(key, ""); setSent(key, ""); } }
+        else if (moved && moved !== mine) { await saveSlot(key, moved); setSent(key, moved); }
+      } else if (!theirs && !base && readSent()[key] === mine) continue; // written before, see SENT_KEY
+      else if (mine) await writeOwn(token, key);
+      else await removeOwn(token, key);
     }
   }
-  async function setTaskBlocks(on) {
+  async function setPart(name, on) {
     const token = await requestGoogleCalendarToken(false, true);
+    const mineOf = (key) => PARTS[name].kinds.includes(keyKind(key));
     if (on) {
       // Start clean: what this device saw while it was off says nothing about who changed what.
-      saveCachedEvents(loadCachedEvents().filter((ev) => !ev.taskId));
-      localStorage.setItem(TASK_BLOCKS_KEY, "1");
+      saveCachedEvents(loadCachedEvents().filter((ev) => !ev.own || !mineOf(ev.own)));
+      for (const key of Object.keys(readSent()).filter(mineOf)) setSent(key, "");
+      localStorage.setItem(PARTS[name].store, "1");
       return syncGoogleCalendar();
     }
     await inTurn(async () => {
       const today = localDay(new Date());
-      for (const ev of loadCachedEvents().filter((x) => x.taskId && x.date >= today)) await removeFromGoogle(token, ev.id);
-      localStorage.removeItem(TASK_BLOCKS_KEY);
+      const cached = loadCachedEvents().filter((ev) => ev.own && mineOf(ev.own) && (ev.endDate || ev.date) >= today).map((ev) => ev.own);
+      const sent = Object.entries(readSent()).filter(([key, slot]) => mineOf(key) && slotEnd(slot) >= today).map(([key]) => key);
+      for (const key of new Set([...cached, ...sent])) await removeOwn(token, key);
+      localStorage.removeItem(PARTS[name].store);
     });
   }
 
@@ -981,12 +1047,12 @@
           const linked = (window.ZM?.data?.meetings || []).find((x) => x.calendarEventId === ev.id && x.date === was.datetimeLocal);
           if (linked) await window.ZM.updateMeeting(linked.id, { date: ev.datetimeLocal, durationMin: eventMinutes(ev) });
         }
-        if (taskBlocksOn() && tokenCanWrite() && window.ZM?.data) await syncTaskBlocks(token, before.filter((ev) => ev.source === "gcal"), events, last);
+        if ((partOn("blocks") || partOn("timeline")) && tokenCanWrite() && window.ZM?.data) await syncOwn(token, before.filter((ev) => ev.source === "gcal"), events, last);
       } catch (error) {
         problem = error;
       }
       const today = localDay(new Date());
-      return events.filter((ev) => ev.date >= today && !ev.taskId).length;
+      return events.filter((ev) => ev.date >= today && !ev.own).length;
     });
     if (count < 0) return;
     window.ZMCalendar?.refresh?.();
@@ -1010,9 +1076,12 @@
     create: (fields) => createEvent(fields),
     update: (id, fields, notify) => updateEvent(id, fields, notify),
     remove: (id, notify) => deleteEvent(id, notify),
-    taskBlocks: () => taskBlocksOn(),
-    setTaskBlocks: (on) => setTaskBlocks(on),
-    pushTask: (id) => pushTask(id),
+    taskBlocks: () => partOn("blocks"),
+    setTaskBlocks: (on) => setPart("blocks", on),
+    timeline: () => partOn("timeline"),
+    setTimeline: (on) => setPart("timeline", on),
+    // Tasks (their blocks too) and projects, after a change on the Timeline or in a dialog.
+    pushPlan: ({ tasks = [], projects = [] }) => pushKeys([...tasks.flatMap((id) => ["block:" + id, "task:" + id]), ...projects.map((id) => "project:" + id)]),
     lastSync: () => lastCalendarSync,
     alerts: () => alertsEnabled(),
     toggleAlerts: () => toggleAlertsPermission(),
