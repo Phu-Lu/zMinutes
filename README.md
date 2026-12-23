@@ -14,7 +14,7 @@ Update zMinutes on all devices: an older build drops the new dates when it saves
 
 ## Two-way Google Calendar (build 89)
 
-On the Calendar page (day and week), drag on an empty slot to add a meeting or a task, drag an event to move it, drag its bottom edge to change its length, or press its pencil to edit it. On phones, use the pencil in the list and **Add meeting**. Escape cancels a drag; times snap to 15 minutes.
+On the Calendar page (day and week), drag on an empty slot to add a meeting or a task, drag an event to move it, drag its bottom edge to change its length, or press its pencil to edit it. On phones, use the pencil in the list and **Add to calendar**. Escape cancels a drag; times snap to 15 minutes.
 
 - Changes to Google events are written to Google first; if Google refuses, nothing changes here. Linked meeting notes move with the event, also when it was moved in Google (at the next sync). Changing the date inside the meeting editor does not change Google.
 - Meetings with guests ask first: change and email guests, change without email, or cancel. For repeating events only that occurrence changes. Events of other organizers, all-day events and imported .ics events are read-only.

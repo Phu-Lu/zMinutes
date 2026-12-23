@@ -144,6 +144,9 @@ const server = http.createServer((req, res) => {
     // Drag on an empty slot: a meeting here and in Google, linked, shown once.
     await drag(await at(D(2), "13:00"), await at(D(2), "14:45"));
     await page.fill("#modal [name='title']", "Kickoff ACME");
+    await page.click("#modal [value='save']");
+    assert.equal(await page.evaluate(() => document.getElementById("modal").open), true, "meeting or task must be chosen");
+    await page.check("#modal [name='kind'][value='meeting']");
     await page.check("#modal [name='google']");
     await page.click("#modal [value='save']");
     await page.waitForFunction(() => ZM.data.meetings.some((m) => m.title === "Kickoff ACME"));
@@ -162,6 +165,8 @@ const server = http.createServer((req, res) => {
     // A meeting only in zMinutes stays out of Google, and its length is kept.
     await page.mouse.click(...(await at(D(4), "09:10")));
     await page.fill("#modal [name='title']", "Private prep");
+    await page.check("#modal [name='kind'][value='meeting']");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/kind.png" });
     await page.uncheck("#modal [name='google']");
     writes = log.length;
     await page.press("#modal [name='title']", "Enter"); // Enter saves the form, it does not cancel it
@@ -169,6 +174,61 @@ const server = http.createServer((req, res) => {
     await drag(await at(D(4), "09:30"), await at(D(4), "13:30"));
     await page.waitForFunction((d) => ZM.data.meetings.find((m) => m.title === "Private prep").date === d, `${D(4)}T13:00`);
     assert.equal(log.length, writes);
+
+    // Work added as a meeting becomes a task in the same slot; its own Google event goes.
+    await page.mouse.click(...(await at(D(4), "15:10")));
+    await page.fill("#modal [name='title']", "Write post");
+    await page.check("#modal [name='kind'][value='meeting']");
+    await page.check("#modal [name='google']");
+    await page.click("#modal [value='save']");
+    await page.waitForFunction(() => ZM.data.meetings.some((m) => m.title === "Write post"));
+    const post = await page.evaluate(() => ZM.data.meetings.find((m) => m.title === "Write post"));
+    await evt("Write post").hover();
+    await evt("Write post").locator(".ev-edit").click();
+    failNext = 500;
+    await page.click('#modal [data-modal-action="task"]');
+    await page.click("#modal [value='ok']");
+    await until(() => !failNext, "Google refused");
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => ZM.data.tasks.some((t) => t.title === "Write post") || !ZM.data.meetings.some((m) => m.title === "Write post")), false, "a failure in Google changes nothing");
+    await page.evaluate((id) => ZM.navigate("project", ZM.data.meetings.find((m) => m.id === id).projectId), post.id);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/sessions.png" });
+    await page.locator(".session", { hasText: "Write post" }).locator(".to-task").click();
+    await page.click("#modal [value='ok']");
+    await page.waitForFunction(() => ZM.data.tasks.some((t) => t.title === "Write post") && !ZM.data.meetings.some((m) => m.title === "Write post"));
+    const made2 = await page.evaluate(() => ZM.data.tasks.find((t) => t.title === "Write post"));
+    assert.deepEqual([made2.projectId, made2.due, made2.scheduledDate, made2.scheduledTime, made2.meetingId], [post.projectId, D(4), D(4), "15:00-16:00", ""]);
+    assert.equal(store.get(post.calendarEventId).status, "cancelled");
+    // One with notes stays, and the task links to it.
+    await page.evaluate(() => ZM.save("meetings", { id: "noted", title: "Has notes", note: "Keep me", projectId: "inbox" }));
+    // A project without tasks: its card and page lead to the first one; empty meetings convert together.
+    await page.evaluate(async (d) => {
+      await ZM.save("projects", { id: "posts", name: "Notion Post" });
+      await ZM.save("meetings", { id: "a", projectId: "posts", title: "Post A", date: d + "T10:20" });
+      await ZM.save("meetings", { id: "b", projectId: "posts", title: "Post B", date: d + "T13:00", durationMin: 30 });
+      await ZM.save("meetings", { id: "c", projectId: "posts", title: "Real call", date: d + "T15:00", location: "https://meet.google.com/abc-defg-hij" });
+      ZMPro.ui.catTab = "all"; ZM.proCategory = "none";
+      await ZM.navigate("category");
+    }, D(4));
+    await page.locator(".proj-card", { hasText: "Notion Post" }).locator(".card-add").click();
+    assert.equal(await page.inputValue("#modal [name=projectId]"), "posts");
+    assert.equal(await page.evaluate(() => ZM.section), "category", "the card itself does not open");
+    await page.click("#modal [value=cancel]");
+    await page.evaluate(() => ZM.navigate("project", "posts"));
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/empty.png" });
+    await page.click('[data-action="meetings-to-tasks"]');
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/bulk.png" });
+    await page.click("#modal .btn.primary");
+    await page.waitForFunction(() => ZM.data.tasks.filter((t) => t.projectId === "posts").length === 2 && ZM.data.meetings.filter((m) => m.projectId === "posts").length === 1);
+    assert.deepEqual(await page.evaluate(() => ZM.data.tasks.filter((t) => t.projectId === "posts").map((t) => t.title + " " + t.scheduledTime).sort()), ["Post A 10:20-11:20", "Post B 13:00-13:30"]);
+    assert.equal(await page.evaluate(() => ZM.data.meetings.some((m) => m.id === "c")), true, "a meeting with a link is not ticked");
+    await page.evaluate(async () => { for (const t of ZM.data.tasks.filter((t) => t.projectId === "posts")) await ZM.save("tasks", { ...t, scheduledDate: "", scheduledTime: "", due: "" }); await ZM.save("meetings", { ...ZM.data.meetings.find((m) => m.id === "c"), date: "" }); });
+    await page.evaluate(() => ZM.navigate("project", "inbox"));
+    await page.locator(".session", { hasText: "Has notes" }).locator(".to-task").click();
+    await page.click("#modal [value='ok']");
+    await page.waitForFunction(() => ZM.data.tasks.some((t) => t.title === "Has notes" && t.meetingId === "noted"));
+    assert.equal(await page.evaluate(() => ZM.data.meetings.find((m) => m.id === "noted").note), "Keep me");
+    await show();
 
     // Edit: wrong times are refused; title and time go to Google.
     await evt("Kickoff ACME").hover();

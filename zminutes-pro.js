@@ -433,7 +433,7 @@
       <div class="badges"><span class="badge ${p.status}">${STATUS[p.status] || p.status}</span></div>
       <div><b>${s.done} / ${s.total}</b> tasks done (${s.progress}%)</div><div class="bar"><span style="width:${s.progress}%"></span></div>
       <div class="line">${icon("calendar", "sm")} ${line}</div>
-      <div class="bullets">${open.map((t) => "• " + esc(t.title)).join(" ") || '<span class="muted">No open tasks.</span>'}</div>
+      <div class="bullets">${open.map((t) => "• " + esc(t.title)).join(" ") || (s.total ? '<span class="muted">All tasks are done.</span>' : `<span class="card-add" role="button" data-action="new-task" data-project="${esc(p.id)}">${icon("plus", "sm")} Add the first task</span>`)}</div>
       <div class="foot">${icon("note", "sm")} ${plural(ms.length, "meeting note")}${people ? ` • ${icon("users", "sm")} ${plural(people, "person")}` : ""} • Updated: ${ago(last)}</div></a>`;
   }
 
@@ -446,13 +446,17 @@
     const p = project(id);
     if (!p) return notFound("This project no longer exists.");
     const ms = meetingsOf(id);
-    const card = (m) => `<button class="note-card" data-action="open-meeting" data-id="${esc(m.id)}"><b>${esc(m.title || "Untitled meeting")}</b><span class="meta">${icon("calendar", "sm")} ${mDay(m) ? ddmmyyyy(mDay(m)) : "No date"}${mTime(m) ? " – " + mTime(m) : ""}${m.summary ? ` • <span class="green-text">Recap ready</span>` : ""}</span><p>${esc(summaryText(m) || noteText(m)).slice(0, 220) || "<i>No notes yet</i>"}</p></button>`;
+    const card = (m) => `<div class="session"><button class="note-card" data-action="open-meeting" data-id="${esc(m.id)}"><b>${esc(m.title || "Untitled meeting")}</b><span class="meta">${icon("calendar", "sm")} ${mDay(m) ? ddmmyyyy(mDay(m)) : "No date"}${mTime(m) ? " – " + mTime(m) : ""}${m.summary ? ` • <span class="green-text">Recap ready</span>` : ""}</span><p>${esc(summaryText(m) || noteText(m)).slice(0, 220) || "<i>No notes yet</i>"}</p></button>${canBeTask(m) ? `<button class="btn sm to-task" data-action="meeting-to-task" data-id="${esc(m.id)}" title="Not a meeting? Make it a task of this project" aria-label="Turn “${esc(m.title || "Untitled meeting")}” into a task">${icon("check", "sm")} Turn into task</button>` : ""}</div>`;
     return `${projectHead(p)}
       <div class="ws-grid">
         <div><p class="col-label">📝 Meeting notes &amp; summary</p><section class="card note-card-main"><div class="note-top"><span class="muted">${plural(ms.length, "meeting session")}</span><button class="btn sm primary" data-action="new-meeting" data-project="${id}">${icon("plus", "sm")} New meeting session</button></div>
           <div class="doc session-list">${ms.map(card).join("") || '<div class="empty">No meetings or notes in this project yet.</div>'}</div></section></div>
         <div><p class="col-label">🎯 Action items &amp; project tasks</p>${taskPanel(id, null)}</div>
       </div>`;
+  }
+  function firstTask(pid) {
+    const n = emptyMeetings(pid).length;
+    return `<b>No tasks in this project yet</b><p>Split the work into tasks. Progress and the Timeline are counted from them.</p><div class="first-task"><button class="btn primary" data-action="new-task" data-project="${esc(pid)}">${icon("plus", "sm")} Add the first task</button>${n ? `<button class="btn" data-action="meetings-to-tasks" data-project="${esc(pid)}">${icon("check", "sm")} Turn ${plural(n, "meeting")} into tasks</button>` : ""}</div>`;
   }
   function taskPanel(pid, m) {
     const all = tasksOf(pid);
@@ -464,7 +468,7 @@
       <h2 class="card-title" style="font-size:18px;text-transform:none;letter-spacing:0">🎯 Action Items &amp; Tasks ${m ? `<span class="right"><button class="btn sm ai" data-action="ai-recap" data-meeting="${esc(m.id)}">${icon("sparkle", "sm")} ${m.summary ? "Recap &amp; action items" : "AI recap → action items"}</button></span>` : ""}</h2>
       ${pending ? `<div class="review"><h4>${icon("sparkle", "sm")} ${plural(pending, "suggested action item")} from the recap</h4><p class="muted" style="margin:0">Review them in the Recap tab, then create the ones you want as tasks.</p><div class="foot"><button class="btn sm ai" data-action="ai-review" data-meeting="${esc(m.id)}">Review in Recap</button></div></div>` : ""}
       <div class="underline-tabs" role="tablist">${m ? `<button class="${tab === "meeting" ? "active" : ""}" data-action="side-tab" data-tab="meeting">From this meeting (${fromMeeting.length})</button>` : ""}<button class="${tab === "all" ? "active" : ""}" data-action="side-tab" data-tab="all">All tasks (${all.length})</button><button class="${tab === "kanban" ? "active" : ""}" data-action="side-tab" data-tab="kanban">Kanban</button></div>
-      ${tab === "kanban" ? kanban(all, { compact: true, defaults: `data-project="${esc(pid)}"` }) : list.map(tcard).join("") || `<div class="empty">${tab === "meeting" ? "No tasks from this meeting yet. Add one below, or run the AI recap." : "No tasks yet."}</div>`}
+      ${tab === "kanban" ? kanban(all, { compact: true, defaults: `data-project="${esc(pid)}"` }) : list.map(tcard).join("") || `<div class="empty">${tab === "meeting" ? "No tasks from this meeting yet. Add one below, or run the AI recap." : firstTask(pid)}</div>`}
       <form class="add-task" data-form="project-task" data-project="${esc(pid)}" data-meeting="${tab === "meeting" && m ? esc(m.id) : ""}">${icon("plus")}<input name="title" placeholder="Add a task… (#urgent, tomorrow)" aria-label="New task in this project" autocomplete="off"></form>
     </section>`;
   }
@@ -577,7 +581,7 @@
       <section class="card cal-main"><div class="cal-bar"><span class="cal-nav"><button data-action="cal-move" data-dir="-1" aria-label="Previous">${icon("chevL", "sm")}</button><button data-action="cal-today">Today</button><button data-action="cal-move" data-dir="1" aria-label="Next">${icon("chevR", "sm")}</button></span>
           <span class="range">${range}</span>
           <span class="seg cal-view-seg">${[["day", "Day"], ["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="${ui.calView === k ? "active" : ""}" data-action="cal-view" data-view="${k}">${l}</button>`).join("")}</span>
-          <button class="btn" data-action="new-event">${icon("plus", "sm")} Add meeting</button></div>
+          <button class="btn" data-action="new-event">${icon("plus", "sm")} Add to calendar</button></div>
         <p class="cal-sub">🗓️ ${ui.calView === "month" ? "Month view" : ui.calView === "day" ? "Day view" : "Week view"}${ui.calView === "month" ? "" : ' <span class="tip">Drag on an empty slot to add, drag an event to move it, drag its bottom edge to change its length</span>'}</p>
         ${grid}${agenda}
         <div class="legend"><span style="--c:#3b82f6">Meeting / Google Calendar</span>${cats().map((c) => `<span style="--c:${esc(c.color)}">${esc(c.name)} task</span>`).join("")}</div>
@@ -666,10 +670,13 @@
     const saved = localStorage.getItem(ADD_GOOGLE_KEY);
     const checked = saved === null ? cal?.lastSync() > 0 : saved === "1";
     openModal(`<h3>New on the calendar</h3>
-      <label>Title<input class="field" name="title" required placeholder="What is it?"></label>
-      <div class="two"><label>Type<select class="field" name="kind"><option value="meeting">Meeting</option><option value="task">Task</option></select></label><label>Project<select class="field" name="projectId">${projectOptions(project(A.project) ? A.project : "inbox")}</select></label></div>
+      <label>Title<input class="field" name="title" required placeholder="Title"></label>
+      <fieldset class="kind-pick"><legend>What is it?</legend>
+        <label><input type="radio" name="kind" value="task" required><span><b>${icon("check", "sm")} Task</b><small>Work to finish; counts in progress</small></span></label>
+        <label><input type="radio" name="kind" value="meeting" required><span><b>${icon("calendar", "sm")} Meeting</b><small>With people; has notes and a recap</small></span></label></fieldset>
+      <label>Project<select class="field" name="projectId">${projectOptions(project(A.project) ? A.project : "inbox")}</select></label>
       ${slotFields(slot)}
-      <div class="meeting-only"><label>Location or link<input class="field" name="location" placeholder="Room, address, Meet or Teams link"></label>
+      <div class="meeting-only" hidden><label>Location or link<input class="field" name="location" placeholder="Room, address, Meet or Teams link"></label>
       ${connected ? `<label class="check-row"><input type="checkbox" name="google" value="1" ${checked ? "checked" : ""}> Also add to Google Calendar</label>` : ""}</div>
       <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Add</button></div>`,
     async (fd, value) => {
@@ -696,8 +703,7 @@
         toast(`Added ${slotText(s)}${ev ? " · also in Google" : ""}`);
       } finally { button.disabled = false; }
     });
-    const kind = q("#modal [name='kind']");
-    kind.onchange = () => { q("#modal .meeting-only").hidden = kind.value === "task"; };
+    q("#modal .kind-pick").onchange = (e) => { q("#modal .meeting-only").hidden = e.target.value !== "meeting"; };
   }
   function editEventModal(ev) {
     const cal = window.ZMCalendar, m = meeting(ev.id);
@@ -707,6 +713,7 @@
       <label>Title<input class="field" name="title" required value="${esc(ev.title)}"></label>
       ${slotFields(slot)}
       <label>Location or link<input class="field" name="location" value="${esc(ev.place || "")}"></label>
+      ${canBeTask(m) ? `<button class="btn" type="button" data-modal-action="task">${icon("check", "sm")} Turn into task</button>` : ""}
       <div class="foot">${ev.google ? '<button class="btn ghost" type="button" data-modal-action="remove" style="color:#f87171">Delete from Google</button>' : canAdd ? `<button class="btn ghost" type="button" data-modal-action="add">${icon("calendar", "sm")} Add to Google</button>` : ""}<span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (fd) => {
       const next = readSlot(fd), title = String(fd.get("title")).trim(), location = String(fd.get("location")).trim();
@@ -717,6 +724,7 @@
       ui.calAnchor = next.date;
       onModalClosed(() => run(() => changeMeeting(ev, next, extra)));
     }, {
+      task: () => run(() => meetingToTask(m.id)),
       add: () => run(async () => {
         const made = await cal.create({ title: m.title || "Untitled meeting", location: m.location, ...slot });
         await save("meetings", { ...meeting(m.id), calendarEventId: made.id, date: `${slot.date}T${fromMin(slot.start)}`, durationMin: slot.end - slot.start });
@@ -767,7 +775,7 @@
       const mark = (t) => (t.status === "done" ? "[x]" : st(t) === "waiting" ? "[~]" : "[ ]");
       const people = (m.stakeholders || []).map((x) => x.name + (x.role ? ` (${x.role})` : "")).join(", ");
       actions = `<button class="btn sm ai" data-action="ai-recap" data-meeting="${esc(m.id)}">${icon("sparkle", "sm")} ${m.summary ? "Recap" : "AI recap"}</button><button class="btn sm primary" data-action="open-meeting" data-id="${esc(m.id)}">${icon("open", "sm")} Open notes</button><span class="menu-wrap"><button class="btn sm" data-action="menu" aria-haspopup="menu" aria-label="More actions" title="More actions">${icon("more", "sm")}</button>
-        <span class="menu-pop" role="menu" hidden><button role="menuitem" class="menu-item" data-action="share-note" data-id="${esc(m.id)}">${icon("share", "sm")} Copy as text</button><button role="menuitem" class="menu-item danger" data-action="delete-meeting" data-id="${esc(m.id)}">${icon("x", "sm")} Delete meeting</button></span></span>`;
+        <span class="menu-pop" role="menu" hidden><button role="menuitem" class="menu-item" data-action="share-note" data-id="${esc(m.id)}">${icon("share", "sm")} Copy as text</button>${canBeTask(m) ? `<button role="menuitem" class="menu-item" data-action="meeting-to-task" data-id="${esc(m.id)}">${icon("check", "sm")} Turn into task</button>` : ""}<button role="menuitem" class="menu-item danger" data-action="delete-meeting" data-id="${esc(m.id)}">${icon("x", "sm")} Delete meeting</button></span></span>`;
       detail = `<div class="ncol-body" style="padding:0"><div class="doc"><button class="btn sm ghost back-link" data-action="notes-back">${icon("chevL", "sm")} Back to list</button>
           <h2><span class="hash">#</span> ${esc(m.title || "Untitled meeting")}</h2>
           <div class="meta-line">${icon("calendar", "sm")} ${mDay(m) ? longDate(mDay(m)) : "No date"}${mTime(m) ? " – " + mTime(m) : ""}${people ? ` &nbsp; ${icon("users", "sm")} ${esc(people)}` : ""}</div>
@@ -1144,7 +1152,7 @@
         break;
       }
       case "edit-task": prevent(); { const t = task(id); if (t) taskModal(t); } break;
-      case "new-task": taskModal(null, { status: el.dataset.status === "waiting" ? "waiting" : "in-progress", projectId: el.dataset.project || (A.meetingId ? A.current()?.projectId : PROJECT_SECTIONS.includes(A.section) ? A.project : undefined) }); break;
+      case "new-task": prevent(); taskModal(null, { status: el.dataset.status === "waiting" ? "waiting" : "in-progress", projectId: el.dataset.project || (A.meetingId ? A.current()?.projectId : PROJECT_SECTIONS.includes(A.section) ? A.project : undefined) }); break;
       case "tasks-filter": prevent(); ui.tasksFilter = el.dataset.filter; if (A.section === "tasks" && !A.meetingId) A.render(); else goSection("tasks"); break;
       case "go-timeline": timeline.show(el.dataset.project); goSection("timeline"); break;
       case "tl-zoom": case "tl-cat": case "tl-done": case "tl-today": case "tl-fold": timeline.action(a, el); break;
@@ -1196,6 +1204,8 @@
         copy(text, "Note copied as text.");
         break;
       }
+      case "meetings-to-tasks": meetingsToTasks(el.dataset.project); break;
+      case "meeting-to-task": closeMenus(); run(() => meetingToTask(id)); break;
       case "delete-meeting": closeMenus(); deleteMeeting(id); break;
       case "ai-recap": case "ai-review": run(async () => {
         const mid = el.dataset.meeting;
@@ -1255,6 +1265,61 @@
       case "open-hit": byId("capturePop").hidden = true; byId("captureInput").value = ""; openHit(el.dataset.kind, id); break;
     }
   });
+  // Work that was added as a meeting: a task with the same title, project and time slot.
+  // The meeting goes only when there is nothing in it.
+  const canBeTask = (m) => !!m && !m.externalCalendarUid && !m.trashed;
+  const hasContent = (m) => ["note", "transcript", "summary", "solutions", "transcriptSegments", "photos", "recordings", "agenda", "actionItems", "stakeholders"].some((k) => (typeof m[k] === "string" ? m[k].trim() : m[k]?.length))
+    || [...A.data.tasks, ...A.data.fieldNotes, ...A.data.files].some((r) => r.meetingId === m.id);
+  function taskPlan(m) {
+    const cal = window.ZMCalendar, keep = hasContent(m), day = mDay(m), time = mTime(m);
+    const ev = m.calendarEventId ? cal?.events().find((x) => x.id === m.calendarEventId) : null;
+    const from = time ? toMin(time) : 0, to = Math.min(DAY_MIN - 1, from + (m.durationMin || 60));
+    return { m, keep, day, title: m.title || "Untitled meeting", slot: time && to > from ? `${time}-${fromMin(to)}` : "", removeEvent: !keep && !!ev && ev.source === "gcal" && ev.canEdit && !ev.guests && cal.connected() };
+  }
+  async function convertMeetings(ids) {
+    if (A.recording || A.personal?.busy()) return toast("Stop the recording first.");
+    const made = [];
+    try {
+      for (const id of ids) {
+        await A.flush();
+        const m = meeting(id);
+        if (!canBeTask(m)) continue;
+        const x = taskPlan(m), taskId = crypto.randomUUID();
+        // Google first: if that fails, nothing has changed for this meeting.
+        if (x.removeEvent) await window.ZMCalendar.remove(m.calendarEventId, "none");
+        await A.save("tasks", { id: taskId, title: x.title, projectId: m.projectId, status: "in-progress", priority: "medium", due: x.day || "", meetingId: x.keep ? id : "", ...(x.slot ? { scheduledDate: x.day, scheduledTime: x.slot } : {}) });
+        made.push(taskId);
+        if (x.keep) continue;
+        await Store.remove("meetings", id);
+        if (A.meetingId === id) A.meetingId = null;
+        await A.reload();
+      }
+    } finally { A.render(); }
+    toast(made.length === 1 ? "Turned into a task" : `${made.length} meetings turned into tasks`);
+    await pushPlan({ tasks: made });
+  }
+  async function meetingToTask(id) {
+    const m = meeting(id);
+    if (!canBeTask(m)) return;
+    const x = taskPlan(m);
+    const parts = [`“${esc(x.title)}” becomes a task${x.day ? `, due ${ddmm(x.day)}${x.slot ? ` with the time slot ${x.slot.replace("-", "–")}` : ""}` : ""}.`,
+      x.keep ? "The meeting has notes or other content, so it stays and the task links to it." : "The empty meeting is deleted.",
+      x.removeEvent ? "Its event is deleted from Google Calendar." : m.calendarEventId && !x.keep ? "Its Google Calendar event stays there." : ""];
+    if (await confirmDialog(parts.filter(Boolean).join(" "), { title: "Turn into a task?", ok: "Turn into task", danger: false })) await convertMeetings([id]);
+  }
+  // Meetings of a project with nothing in them: maybe work that was added as a meeting.
+  const emptyMeetings = (pid) => meetingsOf(pid).filter((m) => canBeTask(m) && !hasContent(m));
+  function meetingsToTasks(pid) {
+    const list = emptyMeetings(pid).map(taskPlan).sort((x, y) => (x.day || "9999").localeCompare(y.day || "9999") || x.slot.localeCompare(y.slot));
+    openModal(`<h3>Turn meetings into tasks</h3><p class="dialog-text">Tick the ones that are really work to finish. Each becomes a task on the same day and time, and its empty meeting is deleted.${list.some((x) => x.removeEvent) ? " Events marked “Google” are deleted from Google Calendar too." : ""}</p>
+      <fieldset class="pick-projects"><legend>Meetings without notes</legend>${list.map((x) => `<label class="check-row"><input type="checkbox" name="pick" value="${esc(x.m.id)}" ${x.m.location ? "" : "checked"}> ${esc(x.title)}${x.day ? ` (${ddmm(x.day)}${x.slot ? " " + x.slot.slice(0, 5) : ""})` : ""}${x.removeEvent ? " · Google" : ""}</label>`).join("")}</fieldset>
+      <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary">Turn into tasks</button></div>`,
+    (fd) => {
+      const ids = fd.getAll("pick");
+      if (!ids.length) throw new Error("Tick at least one.");
+      onModalClosed(() => run(() => convertMeetings(ids)));
+    });
+  }
   async function deleteMeeting(id) {
     const m = meeting(id);
     if (!m) return;

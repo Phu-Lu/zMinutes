@@ -707,3 +707,23 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .title-icon:hover:where(:scope, :scope *) { background: var(--surface-hover); }
 .icon-btn:focus-visible:where(:scope, :scope *), .icon-grid button:focus-visible:where(:scope, :scope *), .title-icon:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--cyan); outline-offset: 1px; }
 }
+
+/* Meeting or task: choosing one, and turning a meeting into a task */
+@scope (.zp) {
+.kind-pick:where(:scope, :scope *) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.kind-pick legend:where(:scope, :scope *) { padding: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.kind-pick label:where(:scope, :scope *) { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-2); cursor: pointer; }
+.kind-pick label:has(:checked):where(:scope, :scope *) { border-color: var(--cyan); background: var(--surface-2); }
+.kind-pick input:where(:scope, :scope *) { flex: none; margin: 3px 0 0; accent-color: var(--cyan); }
+.kind-pick b:where(:scope, :scope *) { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--text); }
+.kind-pick small:where(:scope, :scope *) { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
+.session:where(:scope, :scope *) { position: relative; }
+.session .to-task:where(:scope, :scope *) { position: absolute; top: 10px; right: 10px; }
+.session .note-card b:where(:scope, :scope *) { padding-right: 140px; }
+.empty > b:where(:scope, :scope *) { color: var(--text); font-size: 15px; }
+.empty > p:where(:scope, :scope *) { margin: 4px 0 14px; }
+.first-task .btn:not(.primary):where(:scope, :scope *) { color: var(--text); }
+.first-task:where(:scope, :scope *) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.card-add:where(:scope, :scope *) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--cyan); font-weight: 600; cursor: pointer; }
+.card-add:hover:where(:scope, :scope *) { text-decoration: underline; }
+}

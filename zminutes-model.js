@@ -94,7 +94,7 @@
         // A category is stored as a project record so older builds keep syncing.
         type: raw.type === "category" && raw.id !== "inbox" ? "category" : "",
         categoryId: raw.type === "category" ? "" : text(raw.categoryId),
-        icon: [...text(raw.icon).trim()].slice(0, 4).join(""),
+        icon: [...text(raw.icon).trim()].slice(0, 12).join(""),
         status: projectStatuses.includes(raw.status) ? raw.status : "active",
         description: text(raw.description),
         // Planned dates for the Timeline; a start after the target date is moved to it.

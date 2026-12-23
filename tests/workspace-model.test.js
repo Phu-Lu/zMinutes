@@ -54,3 +54,7 @@ test("timeline dates are valid, in order, and a task never follows itself", () =
   assert.deepEqual([p.startDate, p.dueDate], ["2026-12-01", "2027-02-01"]);
   assert.equal(M.normalize("projects", { id: "p", dueDate: "x" }).dueDate, "");
 });
+
+test("an icon made of several joined emoji is kept whole", () => {
+  assert.equal(M.normalize("projects", { id: "p", icon: "👨‍👩‍👧" }).icon, "👨‍👩‍👧");
+});
