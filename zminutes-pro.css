@@ -611,7 +611,7 @@ button:where(:scope, :scope *) { cursor: pointer; }
 /* ---------- Timeline (Gantt) ---------- */
 @scope (.zp) {
 .tl-card:where(:scope, :scope *) { padding: 0 0 14px; overflow: hidden; }
-.tl:where(:scope, :scope *) { --left: 270px; overflow: auto; max-height: max(420px, calc(100vh - 300px)); overscroll-behavior-x: contain; }
+.tl:where(:scope, :scope *) { --left: 270px; overflow: auto; max-height: max(420px, calc(100vh - 150px)); overscroll-behavior-x: contain; }
 .tl-in:where(:scope, :scope *) { width: calc(var(--left) + var(--w)); }
 .tl-head:where(:scope, :scope *) { position: sticky; top: 0; z-index: 5; display: flex; height: 52px; background: var(--surface); border-bottom: 1px solid var(--line-strong); }
 .tl-corner:where(:scope, :scope *) { position: sticky; left: 0; z-index: 1; flex: none; width: var(--left); padding: 16px 14px; font-weight: 600; color: var(--muted); background: var(--surface); border-right: 1px solid var(--line-strong); }
@@ -726,4 +726,23 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .first-task:where(:scope, :scope *) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .card-add:where(:scope, :scope *) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--cyan); font-weight: 600; cursor: pointer; }
 .card-add:hover:where(:scope, :scope *) { text-decoration: underline; }
+}
+
+/* Timeline: one slim row above the chart */
+@scope (.zp) {
+.tl-top:where(:scope, :scope *) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -14px 0 10px; }
+.tl-top h1:where(:scope, :scope *) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 650; }
+.tl-top p:where(:scope, :scope *) { margin: 0; font-size: 12px; color: var(--muted); }
+.tl-acts:where(:scope, :scope *) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.tl-acts .seg:where(:scope, :scope *) { padding: 2px; }
+.tl-acts .seg button:where(:scope, :scope *) { height: 26px; padding: 0 10px; font-size: 12px; }
+.tl-acts .btn:where(:scope, :scope *) { font-size: 12px; }
+.tl-filter:where(:scope, :scope *) { min-width: 230px; max-height: 70vh; overflow-y: auto; }
+.tl-filter .tick:where(:scope, :scope *) { flex: none; width: 16px; color: var(--cyan); }
+.tl-filter .field:where(:scope, :scope *) { margin: 6px 4px; width: calc(100% - 8px); }
+@media (max-width: 960px) {
+  .tl-top:where(:scope, :scope *) { margin-top: 0; }
+  .tl-acts:where(:scope, :scope *) { margin-left: 0; width: 100%; }
+  .tl-filter:where(:scope, :scope *) { left: 0; right: auto; }
+}
 }

@@ -1155,7 +1155,7 @@
       case "new-task": prevent(); taskModal(null, { status: el.dataset.status === "waiting" ? "waiting" : "in-progress", projectId: el.dataset.project || (A.meetingId ? A.current()?.projectId : PROJECT_SECTIONS.includes(A.section) ? A.project : undefined) }); break;
       case "tasks-filter": prevent(); ui.tasksFilter = el.dataset.filter; if (A.section === "tasks" && !A.meetingId) A.render(); else goSection("tasks"); break;
       case "go-timeline": timeline.show(el.dataset.project); goSection("timeline"); break;
-      case "tl-zoom": case "tl-cat": case "tl-done": case "tl-today": case "tl-fold": timeline.action(a, el); break;
+      case "tl-zoom": case "tl-cat": case "tl-done": case "tl-empty": case "tl-today": case "tl-fold": timeline.action(a, el); break;
       case "tasks-view": ui.tasksView = el.dataset.view; A.render(); break;
       case "cat-tab": ui.catTab = el.dataset.tab; A.render(); break;
       case "pick-icon": prevent(); { const r = A.data.projects.find((x) => x.id === id); if (r) iconModal(r); } break;

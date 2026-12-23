@@ -62,6 +62,7 @@ const server = http.createServer((req, res) => {
       await s("projects", { id: "rfid", name: "RFID rollout", categoryId: "work", icon: "📡", startDate: d[0], dueDate: d[6] });
       await s("projects", { id: "late", name: "Old quote", categoryId: "work", startDate: d[7], dueDate: d[8] });
       await s("projects", { id: "ielts", name: "IELTS", categoryId: "home" });
+      await s("projects", { id: "bare", name: "Nothing yet", categoryId: "work" });
       await s("tasks", { id: "survey", title: "Site survey", projectId: "rfid", startDate: d[1], due: d[2] });
       await s("tasks", { id: "install", title: "Install readers", projectId: "rfid", startDate: d[3], due: d[4], afterId: "survey" });
       await s("tasks", { id: "train", title: "Train staff", projectId: "rfid", startDate: d[9], due: d[5], afterId: "install" });
@@ -121,7 +122,7 @@ const server = http.createServer((req, res) => {
     const free = page.locator('[data-draw="task:mock"]');
     await page.waitForTimeout(200);
     await free.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
-    await page.click('[data-action="tl-today"]');
+    await page.click('[data-action="tl-zoom"][data-zoom="week"]'); // back to today
     const today = await page.locator(".tl-today").boundingBox(), fb = await free.boundingBox();
     await page.mouse.move(today.x + 1 + 34, fb.y + 15); await page.mouse.down();
     await page.mouse.move(today.x + 1 + 80, fb.y + 15, { steps: 3 }); await page.mouse.move(today.x + 1 + 34 * 3, fb.y + 15, { steps: 3 }); await page.mouse.up();
@@ -205,9 +206,15 @@ const server = http.createServer((req, res) => {
     assert.equal(await span("survey"), `${T(6)}/${T(8)}`);
 
     // Filters, folding, reload, and a phone without sideways page scroll.
-    await page.click('[data-action="tl-cat"][data-id="home"]');
+    const filter = async (sel) => { await page.click('.tl-top [data-action="menu"]'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/tl-filter.png" }); await page.click(".tl-filter " + sel); };
+    assert.equal(await page.locator(".tl-row.project", { hasText: "Nothing yet" }).count(), 0, "a project without tasks or dates is left out");
+    await filter('[data-action="tl-empty"]');
+    assert.equal(await page.locator(".tl-row.project", { hasText: "Nothing yet" }).count(), 1);
+    await filter('[data-action="tl-empty"]');
+    await filter('[data-action="tl-cat"][data-id="home"]');
     assert.equal(await page.locator(".tl-row.project").count(), 1);
-    await page.click('[data-action="tl-cat"][data-id="all"]');
+    assert.match(await page.locator('.tl-top [data-action="menu"]').textContent(), /Personal/);
+    await filter('[data-action="tl-cat"][data-id="all"]');
     await page.locator(".tl-row.project", { hasText: "RFID" }).locator(".tl-fold").click();
     assert.equal(await page.locator(".tl-row.task", { hasText: "Site survey" }).count(), 0);
     await page.reload();

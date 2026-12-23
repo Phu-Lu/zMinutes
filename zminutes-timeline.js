@@ -13,7 +13,7 @@ window.ZMTimeline = (h) => {
   const min = (list) => list.filter(Boolean).sort()[0] || "";
   const max = (list) => list.filter(Boolean).sort().at(-1) || "";
   const saved = localStorage.getItem("zminutes-timeline-zoom");
-  const state = { zoom: ZOOM[saved] ? saved : "month", cat: "all", project: "", done: false, closed: new Set(), at: null, top: 0 };
+  const state = { zoom: ZOOM[saved] ? saved : "month", cat: "all", project: "", done: false, empty: false, closed: new Set(), at: null, top: 0 };
   let from = today(); // first day drawn
 
   // ---- what the bars mean ----
@@ -55,7 +55,8 @@ window.ZMTimeline = (h) => {
       const list = h.projectsIn(c.id)
         .filter((p) => (state.project ? p.id === state.project : state.done || p.status !== "done"))
         .map((p) => { const tasks = tasksOf(p.id); return { p, tasks, span: projectSpan(p, tasks) }; })
-        .filter((x) => state.project || x.p.id !== "inbox" || x.tasks.length || x.span)
+        // A project with no tasks and no dates of its own has nothing to follow here.
+        .filter((x) => state.project || state.empty || x.tasks.length || x.p.startDate || x.p.dueDate)
         .sort((a, b) => (a.span?.end || "9999").localeCompare(b.span?.end || "9999") || a.p.name.localeCompare(b.p.name));
       if (!list.length) continue;
       out.push({ kind: "cat", c });
@@ -158,16 +159,19 @@ window.ZMTimeline = (h) => {
     const count = Math.max(days(from, last) + 1, Math.ceil(1600 / px)), width = count * px;
     const health = list.filter((r) => r.kind === "project").map((r) => r.health.key);
     const n = (k) => health.filter((x) => x === k).length;
-    const chip = (id, label) => `<button class="chip${!state.project && state.cat === id ? " active" : ""}" data-action="tl-cat" data-id="${esc(id)}">${label}</button>`;
-    return `<section class="card tasks-head tl-top"><div class="top"><div><h1>${icon("gantt")} Timeline</h1><p>${plural(health.length, "project")} • <span class="green-text">${n("ok")} on track</span> • <span class="amber-text">${n("risk")} at risk</span> • <span class="red-text">${n("late")} late</span></p></div>
-        <div class="seg">${Object.keys(ZOOM).map((z) => `<button class="${state.zoom === z ? "active" : ""}" data-action="tl-zoom" data-zoom="${z}">${LABEL[z]}</button>`).join("")}</div></div>
-      <div class="controls">${chip("all", "All")}${h.categories().map((c) => chip(c.id, `${esc(c.icon || "")} ${esc(c.name)}`)).join("")}<span class="vsep"></span>
-        <select class="field" data-change="tl-project" aria-label="Filter by project"><option value="">Project: All</option>${h.projectOptions(state.project)}</select>
-        <button class="chip${state.done ? " active" : ""}" data-action="tl-done" aria-pressed="${state.done}">Show done</button><button class="chip" data-action="tl-today">Today</button>
-        <button class="btn primary" data-action="new-task" ${state.project ? `data-project="${esc(state.project)}"` : ""}>${icon("plus")} Quick task</button></div></section>
+    const item = (action, on, label, attrs = "") => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" class="menu-item" data-action="${action}" ${attrs}><span class="tick">${on ? "✓" : ""}</span>${label}</button>`;
+    const cat = (id, label) => item("tl-cat", !state.project && state.cat === id, label, `data-id="${esc(id)}"`);
+    const only = state.project ? A.data.projects.find((p) => p.id === state.project) : h.categories().find((c) => c.id === state.cat);
+    return `<section class="tl-top"><h1>${icon("gantt", "sm")} Timeline</h1><p>${plural(health.length, "project")} • <span class="green-text">${n("ok")} on track</span> • <span class="amber-text">${n("risk")} at risk</span> • <span class="red-text">${n("late")} late</span></p>
+        <span class="tl-acts"><span class="menu-wrap"><button type="button" class="btn sm${only ? " blue" : ""}" data-action="menu" aria-haspopup="menu">${only ? `${esc(only.icon || "")} ${esc(only.name)}` : "Filter"} ${icon("chevD", "sm")}</button>
+          <span class="menu-pop tl-filter" role="menu" hidden>${cat("all", "All categories")}${h.categories().map((c) => cat(c.id, `${esc(c.icon || "")} ${esc(c.name)}`)).join("")}
+            <select class="field" data-change="tl-project" aria-label="Filter by project"><option value="">Project: All</option>${h.projectOptions(state.project)}</select>
+            ${item("tl-done", state.done, "Show done")}${item("tl-empty", state.empty, "Show projects without tasks")}<button type="button" role="menuitem" class="menu-item" data-action="tl-today"><span class="tick"></span>Go to today</button></span></span>
+        <span class="seg">${Object.keys(ZOOM).map((z) => `<button class="${state.zoom === z ? "active" : ""}" data-action="tl-zoom" data-zoom="${z}">${LABEL[z]}</button>`).join("")}</span>
+        <button class="btn sm primary" data-action="new-task" ${state.project ? `data-project="${esc(state.project)}"` : ""}>${icon("plus", "sm")} Quick task</button></span></section>
       ${list.some((r) => r.kind !== "cal") ? `<section class="card tl-card"><div class="tl" data-zoom="${state.zoom}" style="--px:${px}px;--w:${width}px"><div class="tl-in">${header(count, px)}<div class="tl-body">${list.map((r) => row(r, px, count)).join("")}${links(list, px)}<div class="tl-today" style="--x:${(days(from, t) + 0.5) * px}px"></div></div></div></div>
         <div class="legend tl-legend"><span style="--c:#3b82f6">To do</span><span style="--c:#10b981">On track or done</span><span style="--c:#f59e0b">At risk or waiting</span><span style="--c:#ef4444">Late</span><span class="dia" style="--c:#60a5fa">Meeting</span><span style="--c:#22d3ee">Time slot on the Calendar</span><span style="--c:#94a3b8">Arrow: starts after</span></div>
-        <p class="tl-tip">Drag a bar to move it, or its ends to change the dates. Click a bar for details.</p><div class="cal-tools tl-tools">${h.planToggle()}${window.ZMCalendar?.connected?.() ? `<button class="btn sm" data-action="gcal-sync">${icon("sync", "sm")} Sync Google</button>` : ""}</div></section>` : '<div class="empty">Nothing here yet. Add a project or a task, or choose another category.</div>'}`;
+        <p class="tl-tip">Drag a bar to move it, or its ends to change the dates. Click a bar for details.</p><div class="cal-tools tl-tools">${h.planToggle()}${window.ZMCalendar?.connected?.() ? `<button class="btn sm" data-action="gcal-sync">${icon("sync", "sm")} Sync Google</button>` : ""}</div></section>` : '<div class="empty">Nothing here yet. Projects show up once they have a task or a date. Add a task, or change the filter.</div>'}`;
   }
 
   // Keep the same days in view when the screen is redrawn; start a little before today.
@@ -288,6 +292,7 @@ window.ZMTimeline = (h) => {
       localStorage.setItem("zminutes-timeline-zoom", state.zoom);
     } else if (name === "tl-cat") { state.cat = el.dataset.id; state.project = ""; }
     else if (name === "tl-done") state.done = !state.done;
+    else if (name === "tl-empty") state.empty = !state.empty;
     else if (name === "tl-today") state.at = null;
     else if (name === "tl-fold") state.closed.has(el.dataset.id) ? state.closed.delete(el.dataset.id) : state.closed.add(el.dataset.id);
     A.render();
