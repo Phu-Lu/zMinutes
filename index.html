@@ -7,19 +7,19 @@
   <meta name="description" content="A private, local-first meeting notebook." />
   <meta name="zm-llm-worker" content="zminutes-llm-worker.bundle.js?llm=0.2.89" />
   <meta name="zm-whisper-worker" content="zminutes-whisper-worker.bundle.js?asr=4.3.2" />
-  <link rel="manifest" href="manifest.webmanifest?v=89" />
+  <link rel="manifest" href="manifest.webmanifest?v=90" />
   <link rel="apple-touch-icon" href="zminutes-icon-192.png" />
-  <link rel="stylesheet" href="zminutes-tokens.css?v=89" />
-  <link rel="stylesheet" href="styles.css?v=89" />
-  <link rel="stylesheet" href="zminutes-v2.css?v=89" />
-  <link rel="stylesheet" href="zminutes-layout.css?v=89" />
-  <link rel="stylesheet" href="zminutes-ui.css?v=89" />
-  <link rel="stylesheet" href="zminutes-polish.css?v=89" />
-  <link rel="stylesheet" href="zminutes-format.css?v=89" />
-  <link rel="stylesheet" href="zminutes-settings.css?v=89" />
-  <link rel="stylesheet" href="zminutes-search.css?v=89" />
-  <link rel="stylesheet" href="zminutes-dark.css?v=89" />
-  <link rel="stylesheet" href="zminutes-pro.css?v=89" />
+  <link rel="stylesheet" href="zminutes-tokens.css?v=90" />
+  <link rel="stylesheet" href="styles.css?v=90" />
+  <link rel="stylesheet" href="zminutes-v2.css?v=90" />
+  <link rel="stylesheet" href="zminutes-layout.css?v=90" />
+  <link rel="stylesheet" href="zminutes-ui.css?v=90" />
+  <link rel="stylesheet" href="zminutes-polish.css?v=90" />
+  <link rel="stylesheet" href="zminutes-format.css?v=90" />
+  <link rel="stylesheet" href="zminutes-settings.css?v=90" />
+  <link rel="stylesheet" href="zminutes-search.css?v=90" />
+  <link rel="stylesheet" href="zminutes-dark.css?v=90" />
+  <link rel="stylesheet" href="zminutes-pro.css?v=90" />
   <title>zMinutes</title>
 </head>
 <body>
@@ -157,7 +157,7 @@
       <div class="settings-panels">
       <div id="settings-general" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-general" data-settings-panel="general">
         <section class="settings-card"><div class="settings-card-head"><div><h2>Reminders</h2><p>Upcoming meetings and unfinished tasks, while zMinutes is open.</p></div></div><div class="settings-actions"><button id="enableRemindersBtn" class="secondary">Enable system notifications</button><button id="checkRemindersBtn" class="secondary">Check now</button></div><p id="reminderStatus" class="settings-help" role="status">In-app reminders are active while the app is open.</p><details class="settings-more"><summary>Details</summary><p class="settings-help">A closed browser or PWA cannot guarantee local reminders. Telegram background delivery needs a separately scheduled job.</p></details></section>
-        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 89</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
+        <section class="settings-card"><div class="settings-card-head"><div><h2>About zMinutes</h2><p>Version 2.0 · build 90</p></div></div><p id="updateStatus" class="settings-help" role="status">Ready for offline use after the first complete installation.</p><div class="settings-actions"><button id="updateAppBtn" class="secondary">Check for updates</button></div></section>
       </div>
       <div id="settings-ai" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab-ai" data-settings-panel="ai" hidden>
         <section id="aiModeCard" class="settings-card ai-mode-card"><div class="settings-card-head"><div><h2>Online or offline</h2><p>Where recaps, translations and suggestions are written.</p></div><span id="localAiStatus" class="settings-status">Not downloaded</span></div>
@@ -206,33 +206,33 @@
   <div class="zp toast" id="toast" role="status" hidden></div>
   <dialog id="newMeetingDialog"><form id="newMeetingForm"><button class="dialog-close" type="button" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW MEETING</p><h2>Start in seconds</h2><label>Meeting name<input id="newTitle" required placeholder="Example: Q2 site inspection" /></label><label>Date and time<input id="newDate" type="datetime-local" /></label><label>Meeting template<select id="meetingTemplateSelect"><option value="">Blank meeting</option><option value="project">Project update</option><option value="site">Site inspection</option><option value="oneonone">1:1 meeting</option></select></label><button class="primary full" value="default" type="submit">Create meeting</button></form></dialog>
   <template id="meetingTemplate"><article class="meeting-card"><button class="card-main"><span class="meeting-date"></span><span class="meeting-info"><strong></strong><small></small></span><span class="arrow">→</span></button><button class="delete-btn" title="Xóa">×</button></article></template>
-  <script src="zminutes-model.js?v=89"></script>
-  <script src="zminutes-repository.js?v=89"></script>
-  <script src="zminutes-app.js?v=89"></script>
-  <script src="zminutes-feedback.js?v=89"></script>
-  <script src="zminutes-views.js?v=89"></script>
-  <script src="zminutes-settings.js?v=89"></script>
-  <script src="zminutes-editor.bundle.js?v=89"></script>
-  <script src="zminutes-format-toolbar.js?v=89"></script>
-  <script src="zminutes-rich-notes.js?v=89"></script>
-  <script src="zminutes-capture.js?v=89"></script>
-  <script src="zminutes-audio.js?v=89"></script>
-  <script src="zminutes-local-ai.js?v=89"></script>
-  <script src="zminutes-local-asr.js?v=89"></script>
-  <script src="zminutes-intelligence.js?v=89"></script>
-  <script src="zminutes-live.js?v=89"></script>
-  <script src="zminutes-exports.js?v=89"></script>
-  <script src="zminutes-actions.js?v=89"></script>
-  <script src="zminutes-sync.js?v=89"></script>
-  <script src="zminutes-recovery.js?v=89"></script>
-  <script src="zminutes-reminders.js?v=89"></script>
-  <script src="zminutes-personal-store.js?v=89"></script>
-  <script src="zminutes-personal.js?v=89"></script>
-  <script src="zminutes-calendar.js?v=89"></script>
-  <script src="zminutes-tasks.js?v=89"></script>
-  <script src="zminutes-personal-export.js?v=89"></script>
-  <script src="zminutes-search.js?v=89"></script>
-  <script src="zminutes-pro.js?v=89"></script>
-  <script src="zminutes-pwa.js?v=89"></script>
+  <script src="zminutes-model.js?v=90"></script>
+  <script src="zminutes-repository.js?v=90"></script>
+  <script src="zminutes-app.js?v=90"></script>
+  <script src="zminutes-feedback.js?v=90"></script>
+  <script src="zminutes-views.js?v=90"></script>
+  <script src="zminutes-settings.js?v=90"></script>
+  <script src="zminutes-editor.bundle.js?v=90"></script>
+  <script src="zminutes-format-toolbar.js?v=90"></script>
+  <script src="zminutes-rich-notes.js?v=90"></script>
+  <script src="zminutes-capture.js?v=90"></script>
+  <script src="zminutes-audio.js?v=90"></script>
+  <script src="zminutes-local-ai.js?v=90"></script>
+  <script src="zminutes-local-asr.js?v=90"></script>
+  <script src="zminutes-intelligence.js?v=90"></script>
+  <script src="zminutes-live.js?v=90"></script>
+  <script src="zminutes-exports.js?v=90"></script>
+  <script src="zminutes-actions.js?v=90"></script>
+  <script src="zminutes-sync.js?v=90"></script>
+  <script src="zminutes-recovery.js?v=90"></script>
+  <script src="zminutes-reminders.js?v=90"></script>
+  <script src="zminutes-personal-store.js?v=90"></script>
+  <script src="zminutes-personal.js?v=90"></script>
+  <script src="zminutes-calendar.js?v=90"></script>
+  <script src="zminutes-tasks.js?v=90"></script>
+  <script src="zminutes-personal-export.js?v=90"></script>
+  <script src="zminutes-search.js?v=90"></script>
+  <script src="zminutes-pro.js?v=90"></script>
+  <script src="zminutes-pwa.js?v=90"></script>
 </body>
 </html>

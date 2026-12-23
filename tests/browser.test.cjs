@@ -66,8 +66,8 @@ const server = http.createServer((req, res) => {
     });
     await page.goto(base);
     await page.waitForFunction(() => window.ZM?.ready);
-    // The app opens on Home; its "+ New meeting" button starts a meeting.
-    await page.locator("#appHomeView [data-new]").first().click();
+    // The app opens on Home; "New meeting" in the top bar starts a meeting.
+    await page.locator("#newMeetingBtn").click();
     await page.locator("#newTitle").fill("Cuộc họp kiểm thử");
     const dialogFields = await page.locator("#newMeetingDialog input, #newMeetingDialog select").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
     assert.ok(dialogFields.every((height) => Math.abs(height - 44) < 1), "new meeting dialog field heights match");
@@ -152,8 +152,9 @@ const server = http.createServer((req, res) => {
     await page.locator("#generateSummaryBtn").click();
     await page.waitForFunction(() => ZM.current().summaryType === "quick");
     await page.evaluate(() => ZM.navigate("tasks"));
-    await page.locator("#globalTaskForm [name=title]").fill("Task retained");
-    await page.locator("#globalTaskForm [name=title]").press("Enter");
+    await page.locator('.tasks-head [data-action="new-task"]').click();
+    await page.locator("#modal [name=title]").fill("Task retained");
+    await page.locator("#modal [name=title]").press("Enter");
     await page.waitForFunction(() => ZM.data.tasks.length === 1);
     await page.evaluate(() => ZM.navigate("field"));
     await page.locator("#fieldTitle").fill("Site inspection");
@@ -720,8 +721,8 @@ const server = http.createServer((req, res) => {
     );
     await page.evaluate((meetingId) => ZM.open(meetingId, "note"), id);
     const clipToDelete = await page.evaluate(() => ZM.current().recordings[0]);
-    page.once("dialog", (dialog) => dialog.accept());
     await page.locator(`[data-delete-recording="${clipToDelete.id}"]`).click();
+    await page.locator("#modal [value=ok]").click();
     await page.waitForFunction(
       (clipId) => !ZM.current().recordings.some((r) => r.id === clipId),
       clipToDelete.id,
@@ -994,67 +995,36 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(root, "test-results", "recap-saved-mixed-format-pixel6.png"), fullPage: true });
     console.log("PASS: previously saved phone recap with HTML-wrapped inline Markdown renders headings and separate fields after reload");
-    await page.evaluate(() => ZM.navigate("overview"));
-    assert.deepEqual(
-      await page.locator("#overviewView .ov-grid h2").allTextContents(),
-      ["Tasks", "Recent", "Latest field photos"],
-    );
-    await page.evaluate(() => ZM.navigate("meetings"));
-    assert.equal(
-      await page.locator("#homeView .section-head h2").textContent(),
-      "Meetings",
-    );
+    // The project page lists every session; Home counts what needs attention.
+    await page.evaluate(() => ZM.navigate("project", "inbox"));
+    assert.equal(await page.locator("#proView .session-list .note-card").count(), 2);
     await page.evaluate(() => ZM.navigate("home"));
-    await page.waitForFunction(() => document.querySelectorAll("#appHomeView .home-stat").length === 4);
-    assert.deepEqual(
-      await page.locator("#appHomeView .home-stat strong").allTextContents(),
-      await page.evaluate(async () => [
-        ZM.data.projects.length,
-        ZM.data.meetings.length,
-        ZM.data.tasks.filter((task) => task.status !== "done").length,
-        (await ZMinutesPersonalStore.all()).filter((row) => row.value && !row.value.trashed).length,
-      ].map(String)),
-    );
+    assert.deepEqual(await page.locator("#proView .kpi b").allTextContents(), await page.evaluate(() => {
+      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return [
+        ZM.data.meetings.filter((m) => m.date.startsWith(today)).length,
+        ZM.data.tasks.filter((t) => t.status === "in-progress" && (t.due === today || t.scheduledDate === today)).length,
+        ZM.data.tasks.filter((t) => t.status === "waiting").length,
+      ].map(String);
+    }));
     for (const width of [360, 412, 800, 1024, 1366]) {
       await page.setViewportSize({ width, height: 900 });
       for (const section of [
         "home",
-        "overview",
+        "categories",
+        "project",
         "tasks",
         "calendar",
+        "notes",
         "field",
+        "files",
         "settings",
       ]) {
         await page.evaluate((section) => ZM.navigate(section), section);
-        if (section === "home") await page.waitForFunction(() => document.querySelectorAll("#appHomeView .home-stat").length === 4);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth + 2,
         );
         assert.equal(overflow, false, section + " overflow at " + width);
-        if (section === "overview") {
-          const cards = await page
-            .locator("#overviewView .ov-grid .ov-card")
-            .evaluateAll((nodes) =>
-              nodes.map((node) => {
-                const box = node.getBoundingClientRect();
-                return { top: box.top, bottom: box.bottom, left: box.left };
-              }),
-            );
-          assert.ok(
-            cards[0].bottom <= cards[1].top,
-            "Tasks must precede Recent at " + width,
-          );
-          if (width < 1100)
-            assert.ok(
-              cards[1].bottom <= cards[2].top,
-              "Photos must follow Recent at " + width,
-            );
-          else
-            assert.ok(
-              cards[2].left > cards[0].left,
-              "Photos must occupy the right column",
-            );
-        }
       }
       await page.evaluate((meetingId) => ZM.open(meetingId, "summary"), id);
       assert.equal(
@@ -1159,8 +1129,8 @@ const server = http.createServer((req, res) => {
     await page.reload();
     await page.waitForFunction(() => ZM?.ready);
     await page.evaluate(() => ZM.open("legacy-rich-note", "field"));
-    page.once("dialog", (dialog) => dialog.accept());
     await page.locator(`[data-remove-photo="${inlinePhotoId}"]`).click();
+    await page.locator("#modal [value=ok]").click();
     await page.waitForFunction(() => ZM.tab === "note");
     assert.ok(await page.evaluate((photoId) => ZM.current().photos.some((p) => p.id === photoId), inlinePhotoId));
     await page.locator("#noteEditor img[data-photo-id]").waitFor();
@@ -1173,12 +1143,12 @@ const server = http.createServer((req, res) => {
         const writer = document.querySelector(".notes-writing").getBoundingClientRect();
         const context = document.querySelector(".notes-context").getBoundingClientRect();
         const toolbar = document.querySelector("#noteToolbar").getBoundingClientRect();
-        return { writer: { right: writer.right, bottom: writer.bottom }, context: { left: context.left, top: context.top }, toolbar: { width: toolbar.width, right: toolbar.right }, scrollWidth: document.documentElement.scrollWidth, viewport: innerWidth };
+        return { writer: { right: writer.right, bottom: writer.bottom }, context: { left: context.left, top: context.top }, toolbar: { width: toolbar.width, right: toolbar.right }, scrollWidth: document.documentElement.scrollWidth, viewport: innerWidth, tasksLeft: document.getElementById("wsSide").getBoundingClientRect().left };
       });
       assert.ok(layout.scrollWidth <= layout.viewport + 1, `${name}: horizontal overflow`);
       assert.ok(layout.toolbar.width > 0 && layout.toolbar.right <= layout.viewport + 1, `${name}: toolbar clipped`);
-      if (name === "desktop") assert.ok(layout.context.left >= layout.writer.right, "desktop: audio must sit beside notes");
-      else assert.ok(layout.context.top >= layout.writer.bottom, `${name}: audio must follow notes`);
+      if (name === "desktop") assert.ok(layout.tasksLeft >= layout.writer.right, "desktop: tasks must sit beside notes");
+      assert.ok(layout.context.top >= layout.writer.bottom, `${name}: audio must follow notes`);
       await page.screenshot({ path: path.join(root, "test-results", `notes-redesign-${name}.png`), fullPage: true });
       await page.screenshot({ path: path.join(root, "test-results", `notes-redesign-${name}-viewport.png`) });
     }
@@ -1190,8 +1160,8 @@ const server = http.createServer((req, res) => {
       ["agenda", () => { ZM.tab = "agenda"; ZM.renderEditor(false); }],
       ["people", () => { ZM.tab = "stakeholders"; ZM.renderEditor(false); }],
       ["field", () => { ZM.tab = "field"; ZM.renderEditor(false); }],
-      ["overview", () => { ZM.meetingId = null; ZM.section = "overview"; ZM.render(); }],
-      ["meetings", () => { ZM.section = "meetings"; ZM.render(); }],
+      ["project", () => { ZM.meetingId = null; ZM.section = "project"; ZM.render(); }],
+      ["notes-hub", () => { ZM.section = "notes"; ZM.render(); }],
       ["tasks", () => { ZM.section = "tasks"; ZM.render(); }],
       ["settings", () => { ZM.section = "settings"; ZM.render(); }],
       ["calendar", () => { ZM.section = "calendar"; ZM.render(); }],
@@ -1209,13 +1179,13 @@ const server = http.createServer((req, res) => {
         });
         assert.ok(metrics.page <= metrics.viewport + 1, `${name} ${device}: page overflows horizontally`);
         assert.ok(metrics.topRight <= metrics.viewport + 1, `${name} ${device}: app bar clipped`);
-        const fields = await page.locator('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not(.title-input), select').evaluateAll((nodes) =>
+        const fields = await page.locator('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not(.title-input):not(#captureInput):not(.add-task input), select').evaluateAll((nodes) =>
           nodes.filter((n) => n.getBoundingClientRect().width && n.getBoundingClientRect().height).map((n) => ({
             id: n.id, height:n.getBoundingClientRect().height, font:getComputedStyle(n).fontFamily, size:getComputedStyle(n).fontSize,
             right:n.getBoundingClientRect().right, viewport:innerWidth
           })));
         for (const field of fields) {
-          // v204 uses compact meta fields (date/location), so only guard against unusable sizes.
+          // Quick add fields are bare inputs inside a taller box. v204 uses compact meta fields (date/location), so only guard against unusable sizes.
           assert.ok(field.height >= 28, `${name} ${device}: ${field.id} field too short ${field.height}`);
           assert.ok(parseFloat(field.size) >= 12, `${name}: ${field.id} field text too small ${field.size}`);
           assert.ok(field.right <= field.viewport + 1, `${name}: ${field.id} clipped`);
@@ -1223,34 +1193,36 @@ const server = http.createServer((req, res) => {
         await page.screenshot({ path: path.join(root, "test-results", `ui-${name}-${device}.png`), fullPage: true });
       }
     }
+    // Phone: a meeting is deleted from the note reader's menu; Settings is in the drawer.
     await page.setViewportSize({ width: 412, height: 915 });
-    await page.evaluate(() => { ZM.section = "meetings"; ZM.render(); ZM.nav(false); });
-    await page.locator(".meeting-menu summary").first().click();
-    assert.equal(await page.locator(".meeting-menu .delete-btn").first().isVisible(), true);
-    await page.locator(".top-more summary").click();
-    assert.equal(await page.locator("#backupBtn").isVisible(), true);
-    for (const id of ["aiSettingsBtn", "installBtn", "restoreBtn", "importMeetingBtn"]) {
-      assert.equal(await page.locator(`#${id}`).isVisible(), true, `${id}: missing from mobile More menu`);
-      const box = await page.locator(`#${id}`).boundingBox();
-      assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= 413, `${id}: clipped or undersized`);
-    }
-    assert.equal(await page.locator(".proj-nav .nav-item .ui-icon").count(), 4);
-    await page.screenshot({ path: path.join(root, "test-results", "toolbar-more-pixel6.png") });
+    await page.evaluate(() => { ZM.section = "notes"; ZM.render(); ZM.nav(false); });
+    await page.locator("#proView .list-col .note-card").first().click();
+    await page.locator('#proView .note-view [data-action="menu"]').click();
+    assert.equal(await page.locator('#proView [data-action="delete-meeting"]').isVisible(), true);
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator(".top-more").evaluate((el) => el.open), false);
-    assert.equal(await page.locator(".top-more summary").evaluate((el) => el === document.activeElement), true);
-    await page.locator(".top-more summary").click();
-    await page.locator("#aiSettingsBtn").click();
-    await page.waitForFunction(() => ZM.section === "settings");
-    assert.equal(await page.locator(".top-more").evaluate((el) => el.open), false);
-    await page.locator(".top-more summary").click();
-    // Tap the page margin, outside the floating menu (which overlaps the heading).
-    await page.mouse.click(5, 450);
-    assert.equal(await page.locator(".top-more").evaluate((el) => el.open), false);
+    assert.equal(await page.locator('#proView [data-action="delete-meeting"]').isVisible(), false);
+    await page.locator("#menuBtn").click();
+    await page.locator('#sidebar [data-section="settings"]').click();
+    await page.waitForFunction(() => ZM.section === "settings" && !document.querySelector(".zp-app").classList.contains("drawer"));
+    await page.screenshot({ path: path.join(root, "test-results", "settings-pixel6.png") });
+    // Desktop: the More menu opens, closes with Escape (focus returns) or a click outside.
     await page.setViewportSize({ width: 1366, height: 900 });
-    await page.locator(".top-more summary").click();
+    const more = page.locator('.top-more [data-action="top-menu"]'), pop = page.locator(".top-more .menu-pop");
+    await more.click();
+    for (const id of ["aiSettingsBtn", "installBtn", "backupBtn", "restoreBtn", "importMeetingBtn"])
+      assert.equal(await page.locator(`#${id}`).isVisible(), true, `${id}: missing from the More menu`);
     await page.screenshot({ path: path.join(root, "test-results", "toolbar-more-desktop.png") });
     await page.keyboard.press("Escape");
+    assert.equal(await pop.isVisible(), false);
+    assert.equal(await more.evaluate((el) => el === document.activeElement), true);
+    await more.click();
+    await page.mouse.click(700, 880);
+    assert.equal(await pop.isVisible(), false);
+    await page.evaluate(() => ZM.navigate("home"));
+    await more.click();
+    await page.locator("#aiSettingsBtn").click();
+    await page.waitForFunction(() => ZM.section === "settings");
+    assert.equal(await pop.isVisible(), false);
     await page.unroute("https://generativelanguage.googleapis.com/**");
     await page.unroute("https://api.openai.com/**");
     const liveCalls = [];
@@ -1422,11 +1394,11 @@ const server = http.createServer((req, res) => {
     const taskPage = await taskContext.newPage();
     await taskPage.goto(base);
     await taskPage.waitForFunction(() => window.ZM?.ready);
-    await taskPage.locator("#appHomeView [data-new]").first().click();
+    await taskPage.locator("#newMeetingBtn").click();
     await taskPage.locator("#newTitle").fill("Action sync");
     await taskPage.locator('#newMeetingForm button[type="submit"]').click();
     await taskPage.waitForSelector('#noteEditor .ProseMirror[contenteditable="true"]');
-    await taskPage.getByRole("button", { name: "Action item" }).click();
+    await taskPage.locator('[data-insert="task"]').click();
     await taskPage.waitForFunction(() => document.activeElement?.closest?.("#noteEditor"));
     await taskPage.keyboard.type("Send the quote");
     await taskPage.evaluate(() => ZM.flush());

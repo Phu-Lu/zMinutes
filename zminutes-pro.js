@@ -851,8 +851,9 @@
     dlg.innerHTML = `<form method="dialog">${html}</form>`;
     hydrateIcons(dlg);
     const form = dlg.querySelector("form");
+    // Enter presses the form's first submit button: Cancel must not be one.
+    form.querySelectorAll("button[value='cancel']").forEach((b) => { b.type = "button"; b.addEventListener("click", () => dlg.close()); });
     form.addEventListener("submit", (e) => {
-      if (e.submitter?.value === "cancel") return;
       e.preventDefault();
       form.querySelector(".modal-error")?.remove();
       const data = new FormData(form), value = e.submitter?.value;
@@ -1368,7 +1369,11 @@
   document.addEventListener("keydown", (e) => {
     const typing = e.target.closest?.("input, textarea, select, [contenteditable='true'], .ProseMirror");
     if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) { e.preventDefault(); input.focus(); }
-    else if (e.key === "Escape") closeMenus();
+    else if (e.key === "Escape") {
+      const open = document.querySelector(".zp .menu-pop:not([hidden])");
+      if (open?.contains(document.activeElement)) open.parentElement.querySelector("button")?.focus();
+      closeMenus();
+    }
   });
 
   // ---------- notifications ----------

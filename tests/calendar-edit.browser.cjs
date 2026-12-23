@@ -164,7 +164,7 @@ const server = http.createServer((req, res) => {
     await page.fill("#modal [name='title']", "Private prep");
     await page.uncheck("#modal [name='google']");
     writes = log.length;
-    await page.click("#modal [value='save']");
+    await page.press("#modal [name='title']", "Enter"); // Enter saves the form, it does not cancel it
     await evt("Private prep").waitFor();
     await drag(await at(D(4), "09:30"), await at(D(4), "13:30"));
     await page.waitForFunction((d) => ZM.data.meetings.find((m) => m.title === "Private prep").date === d, `${D(4)}T13:00`);
