@@ -59,6 +59,7 @@ const server = http.createServer((req, res) => {
     await page.locator("#sidebar .nav-item", { hasText: "Categories" }).first().click();
     await page.getByRole("button", { name: "New category" }).click();
     await page.locator("#modal [name=name]").fill("Home");
+    await page.click("#modal .icon-btn");
     await page.locator("#modal [name=icon]").fill("🏠");
     await page.locator("#modal").getByRole("button", { name: "Create category" }).click();
     await page.locator(".page-head h1", { hasText: "Category: Home" }).waitFor();

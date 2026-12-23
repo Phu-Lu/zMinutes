@@ -691,3 +691,19 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .tl-tools:where(:scope, :scope *) { margin: 12px 16px 0; }
 .ev.plan-ev:where(:scope, :scope *) { border-left-style: dashed; }
 }
+
+/* Icon picker for projects and categories */
+@scope (.zp) {
+.icon-label:where(:scope, :scope *) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.icon-btn:where(:scope, :scope *) { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px 0 12px; font-size: 20px; cursor: pointer; }
+.icon-btn .icon-now:where(:scope, :scope *) { overflow: hidden; white-space: nowrap; }
+.icon-panel:where(:scope, :scope *) { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-2); max-height: min(340px, 45vh); overflow-y: auto; }
+.icon-panel p:where(:scope, :scope *) { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.icon-grid:where(:scope, :scope *) { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.icon-grid button:where(:scope, :scope *) { height: 40px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; font-size: 21px; line-height: 1; cursor: pointer; }
+.icon-grid button:hover:where(:scope, :scope *) { background: var(--surface-hover); }
+.icon-grid button.active:where(:scope, :scope *) { border-color: var(--cyan); background: var(--surface-2); }
+.title-icon:where(:scope, :scope *) { padding: 4px 6px; margin: -4px -6px; border: 0; border-radius: 9px; background: transparent; font: inherit; line-height: 1.1; cursor: pointer; }
+.title-icon:hover:where(:scope, :scope *) { background: var(--surface-hover); }
+.icon-btn:focus-visible:where(:scope, :scope *), .icon-grid button:focus-visible:where(:scope, :scope *), .title-icon:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--cyan); outline-offset: 1px; }
+}

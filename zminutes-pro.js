@@ -412,7 +412,7 @@
     const tabs = [["all", "All projects", ps.length], ["active", "Active", count("active")], ["waiting", "Waiting", count("waiting")], ["done", "Done", count("done")]];
     const shown = ui.catTab === "all" ? ps : ps.filter((p) => p.status === ui.catTab);
     const real = id !== "none";
-    return `<div class="page-head"><span class="head-icon">${esc(c.icon || "🗂️")}</span><div class="head-text"><h1>${real ? "Category: " : ""}${esc(c.description || c.name)}</h1>
+    return `<div class="page-head"><span class="head-icon">${real ? titleIcon(c, "🗂️") : esc(c.icon || "🗂️")}</span><div class="head-text"><h1>${real ? "Category: " : ""}${esc(c.description || c.name)}</h1>
         <p>${plural(s.active, "active project")} • ${plural(s.open, "open task")} • ${plural(s.meetingsThisWeek, "meeting")} this week • ${s.progress}% done</p></div>
         <div class="actions"><button class="btn primary" data-action="new-project" data-cat="${id}">${icon("plus")} New project</button>${real ? `<button class="btn" data-action="cat-stats" data-cat="${id}">${icon("chart")} Stats</button><button class="btn" data-action="edit-category" data-cat="${id}">${icon("settings")} Category settings</button>` : ""}</div></div>
       ${real ? "" : '<p class="muted" style="margin-top:-8px">Projects that are not in a category yet. Open a project’s settings to move it into one.</p>'}
@@ -440,7 +440,7 @@
   // ---------- Screen: Project (no meeting open) and the workspace column ----------
   function projectHead(p) {
     const fieldCount = A.data.fieldNotes.filter((f) => f.projectId === p.id).length;
-    return `<div class="ws-title">${esc(p.icon || "📁")} ${esc(p.name)} <span class="actions"><button class="btn" data-action="go-timeline" data-project="${p.id}">${icon("gantt")} Timeline</button><button class="btn" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button class="btn" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder")} Files</button><button class="btn" data-action="join" data-project="${p.id}">${icon("video")} Join Meet</button><button class="btn" data-action="share-project" data-project="${p.id}">${icon("share")} Share</button><button class="btn" data-action="edit-project" data-project="${p.id}">${icon("settings")} Project settings</button></span></div>`;
+    return `<div class="ws-title">${titleIcon(p, "📁")} ${esc(p.name)} <span class="actions"><button class="btn" data-action="go-timeline" data-project="${p.id}">${icon("gantt")} Timeline</button><button class="btn" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button class="btn" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder")} Files</button><button class="btn" data-action="join" data-project="${p.id}">${icon("video")} Join Meet</button><button class="btn" data-action="share-project" data-project="${p.id}">${icon("share")} Share</button><button class="btn" data-action="edit-project" data-project="${p.id}">${icon("settings")} Project settings</button></span></div>`;
   }
   function viewProject(id) {
     const p = project(id);
@@ -892,7 +892,7 @@
     });
     dlg.querySelectorAll("[data-modal-action]").forEach((b) => b.addEventListener("click", () => { dlg.close(); extra[b.dataset.modalAction]?.(); }));
     dlg.showModal();
-    dlg.querySelector("input:not([type=hidden]), select, textarea")?.focus();
+    [...dlg.querySelectorAll("input:not([type=hidden]), select, textarea")].find((el) => el.offsetParent)?.focus();
   }
   // Run once the dialog is closed. The close event arrives late, so one that belongs to the
   // dialog before this one is ignored (this one is open by then).
@@ -999,7 +999,8 @@
   function projectModal(p, categoryId) {
     const x = p || { icon: "📁", status: "active", categoryId: categoryId === "none" ? "" : categoryId || "" };
     openModal(`<h3>${p ? "Project settings" : "New project"}</h3>
-      <div class="two" style="grid-template-columns:90px 1fr"><label>Icon<input class="field" name="icon" value="${esc(x.icon || "📁")}" maxlength="4"></label><label>Name<input class="field" name="name" required value="${esc(x.name || "")}"></label></div>
+      <div class="two" style="grid-template-columns:90px 1fr">${iconButton(x.icon || "📁")}<label>Name<input class="field" name="name" required value="${esc(x.name || "")}"></label></div>
+      ${iconPanel(x.icon || "📁")}
       <label>Category<select class="field" name="categoryId"><option value="">Uncategorized</option>${cats().map((c) => opt(c.id, `${esc(c.icon || "")} ${esc(c.name)}`, x.categoryId)).join("")}</select></label>
       <label>Status<select class="field" name="status">${Object.entries(STATUS).map(([k, l]) => opt(k, l, x.status)).join("")}</select></label>
       <div class="two"><label>Start date<input class="field" type="date" name="startDate" value="${esc(x.startDate || "")}"></label><label>Target date<input class="field" type="date" name="dueDate" value="${esc(x.dueDate || "")}"></label></div>
@@ -1035,7 +1036,8 @@
     const x = c || { icon: "🗂️", color: "#38bdf8" };
     const unfiled = projects().filter((p) => !catOfProject(p));
     openModal(`<h3>${c ? "Category settings" : "New category"}</h3>
-      <div class="two" style="grid-template-columns:90px 1fr"><label>Icon<input class="field" name="icon" value="${esc(x.icon || "🗂️")}" maxlength="4"></label><label>Short name<input class="field" name="name" required value="${esc(x.name || "")}" placeholder="e.g. Zebra (used with @ in Quick add)"></label></div>
+      <div class="two" style="grid-template-columns:90px 1fr">${iconButton(x.icon || "🗂️")}<label>Short name<input class="field" name="name" required value="${esc(x.name || "")}" placeholder="e.g. Zebra (used with @ in Quick add)"></label></div>
+      ${iconPanel(x.icon || "🗂️")}
       <label>Full name<input class="field" name="description" value="${esc(x.description || "")}" placeholder="e.g. Zebra Work"></label>
       <label>Colour<input class="field" type="color" name="color" value="${esc(x.color)}" style="padding:4px;width:80px"></label>
       ${!c && unfiled.length ? `<fieldset class="pick-projects"><legend>Move these projects into it</legend>${unfiled.map((p) => `<label class="check-row"><input type="checkbox" name="move" value="${esc(p.id)}"> ${esc(p.icon || "📁")} ${esc(p.name)}</label>`).join("")}</fieldset>` : ""}
@@ -1078,6 +1080,35 @@
   const timeline = window.ZMTimeline({ A, ui, esc, icon, today, dateOf, addDays, weekStart, ddmm, plural, projectsIn, projectOptions, toast, calendarEvents, planToggle, push: pushPlan, categories: catsWithUncat, confirm: confirmDialog });
 
   // ---------- events ----------
+  // ---------- icons of projects and categories ----------
+  const EMOJI = {
+    Work: "📁 🗂️ 💼 🏢 🏭 🏪 📈 📊 💰 🧾 🤝 📞 📧 🎯 🚀 🏆 ⭐ 🔥 ⚡ ⏰",
+    "Writing & study": "📝 ✍️ 📰 📚 📖 🎓 🧠 💡 🔬 🌐 🗣️ 📌 🔖 📅 ✅ 🧩",
+    "Tech & making": "💻 🖥️ 📱 🖨️ 📡 🏷️ 📦 🚚 🔧 🛠️ ⚙️ 🔌 🤖 🔒 🎨 📷 🎬 🎙️ 🎮 🎵",
+    Life: "🏠 👨‍👩‍👧 👶 ❤️ 💪 🏃 ⚽ 🚴 🧘 🍜 ☕ 🛒 ✈️ 🏖️ 🚗 🌱 🐶 🐱 🎁 🎉",
+  };
+  const iconButton = (value) => `<div class="icon-label">Icon<button type="button" class="field icon-btn" data-action="icon-toggle" aria-expanded="false" aria-label="Choose an icon"><span class="icon-now">${esc(value)}</span>${icon("chevD", "sm")}</button></div>`;
+  const iconPanel = (value, open = false) => `<div class="icon-panel" ${open ? "" : "hidden"}>${Object.entries(EMOJI).map(([group, list]) => `<p>${esc(group)}</p><div class="icon-grid">${list.split(" ").map((e) => `<button type="button" class="${e === value ? "active" : ""}" data-action="icon-set" data-icon-value="${e}" aria-label="Use ${e}">${e}</button>`).join("")}</div>`).join("")}
+      <label>Or type your own (Windows key + . opens all emoji)<input class="field" name="icon" value="${esc(value)}" maxlength="16" autocomplete="off"></label></div>`;
+  // The icon in a page title: one click on a new icon saves it.
+  const titleIcon = (r, fallback) => `<button type="button" class="title-icon" data-action="pick-icon" data-id="${esc(r.id)}" title="Change icon" aria-label="Change the icon of ${esc(r.name)}">${esc(r.icon || fallback)}</button>`;
+  function iconModal(r) {
+    openModal(`<h3>Icon for “${esc(r.name)}”</h3>${iconPanel(r.icon || "", true)}
+      <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary">Save</button></div>`,
+    async (fd) => {
+      const value = String(fd.get("icon")).trim(), now = A.data.projects.find((x) => x.id === r.id);
+      if (!now || !value) return;
+      await save("projects", { ...now, icon: value });
+      if (now.type !== "category") await pushPlan({ projects: [r.id] });
+    });
+    q("#modal .icon-grid button.active, #modal .icon-grid button")?.focus();
+  }
+  document.addEventListener("input", (e) => {
+    if (!e.target.matches?.("#modal .icon-panel [name=icon]")) return;
+    const now = q("#modal .icon-now");
+    if (now) now.textContent = e.target.value;
+  });
+
   function closeMenus() { document.querySelectorAll(".zp .menu-pop").forEach((p) => { p.hidden = true; }); }
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".capture")) byId("capturePop").hidden = true;
@@ -1119,6 +1150,24 @@
       case "tl-zoom": case "tl-cat": case "tl-done": case "tl-today": case "tl-fold": timeline.action(a, el); break;
       case "tasks-view": ui.tasksView = el.dataset.view; A.render(); break;
       case "cat-tab": ui.catTab = el.dataset.tab; A.render(); break;
+      case "pick-icon": prevent(); { const r = A.data.projects.find((x) => x.id === id); if (r) iconModal(r); } break;
+      case "icon-toggle": {
+        const panel = q("#modal .icon-panel");
+        panel.hidden = !panel.hidden;
+        el.setAttribute("aria-expanded", String(!panel.hidden));
+        break;
+      }
+      case "icon-set": {
+        const form = el.closest("form"), toggle = form.querySelector(".icon-btn");
+        form.elements.icon.value = el.dataset.iconValue;
+        if (!toggle) { form.requestSubmit(); break; }
+        form.querySelector(".icon-now").textContent = el.dataset.iconValue;
+        form.querySelectorAll(".icon-grid button").forEach((b) => b.classList.toggle("active", b === el));
+        form.querySelector(".icon-panel").hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.focus();
+        break;
+      }
       case "new-category": prevent(); categoryModal(null); break;
       case "edit-category": categoryModal(category(el.dataset.cat)); break;
       case "cat-stats": statsModal(el.dataset.cat); break;

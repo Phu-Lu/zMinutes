@@ -46,6 +46,39 @@ const server = http.createServer((req, res) => {
       await page.evaluate(() => ZM.navigate("project", "inbox"));
       await rename("inbox", "My workspace");
 
+      // Icons: from the title one click saves; in the form it is chosen, then saved with it.
+      const iconOf = (id) => page.evaluate((id) => ZM.data.projects.find((p) => p.id === id)?.icon, id);
+      const closed = () => page.waitForFunction(() => !document.getElementById("modal").open);
+      await page.evaluate(() => ZM.navigate("project", "p1"));
+      await page.locator(".ws-title .title-icon").locator("visible=true").click();
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/icon-${viewport.width}.png` });
+      await page.click('#modal [data-icon-value="🚀"]');
+      await closed();
+      assert.equal(await iconOf("p1"), "🚀");
+      assert.match(await page.locator(".ws-title").locator("visible=true").textContent(), /🚀/);
+      await button("edit-project").click();
+      assert.equal(await page.evaluate(() => document.activeElement.name), "name");
+      await page.click("#modal .icon-btn");
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/icon-form-${viewport.width}.png` });
+      await page.click('#modal [data-icon-value="📝"]');
+      assert.equal(await page.locator("#modal .icon-now").textContent(), "📝");
+      assert.equal(await iconOf("p1"), "🚀", "not saved before Save");
+      await page.click("#modal .btn.primary");
+      await closed();
+      assert.equal(await iconOf("p1"), "📝");
+      await page.evaluate(() => ZM.navigate("categories"));
+      await page.locator('#proView [data-action="new-category"]').first().click();
+      await page.click("#modal .icon-btn");
+      await page.fill("#modal [name=icon]", "👨‍👩‍👧");
+      assert.equal(await page.locator("#modal .icon-now").textContent(), "👨‍👩‍👧");
+      await page.fill("#modal [name=name]", "Family");
+      await page.press("#modal [name=name]", "Enter");
+      await closed();
+      await page.locator(".head-icon .title-icon").click();
+      await page.click('#modal [data-icon-value="🏠"]');
+      await closed();
+      assert.equal(await page.evaluate(() => ZM.data.projects.find((p) => p.name === "Family").icon), "🏠");
+
       // The neighbours carry data-project too.
       for (const section of ["field", "files"]) {
         await page.evaluate(() => ZM.navigate("project", "p1"));
