@@ -120,7 +120,18 @@
     }).run();
     return true;
   }
-  async function insertImage(file) {
+  // One picture at a time: overlapping inserts saved over each other and lost a photo.
+  let imageTail = Promise.resolve();
+  function insertImage(file) {
+    const target = A.meetingId;
+    const result = imageTail.then(() => {
+      if (A.meetingId !== target) throw new Error("The picture was not added because another meeting was opened. Add it again.");
+      return insertOneImage(file);
+    });
+    imageTail = result.catch(() => {});
+    return result;
+  }
+  async function insertOneImage(file) {
     if (!editor?.isEditable) throw new Error("Open Notes before adding an image.");
     const m = A.current();
     if (!m) return;

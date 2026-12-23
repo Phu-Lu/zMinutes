@@ -123,13 +123,18 @@
     await A.personal?.flush();
     A.richNotes?.flushPending();
     clearTimeout(A.saveTimer);
-    for (const [key, p] of [...A.pending]) {
-      if (A.pending.get(key) !== p) continue;
-      A.pending.delete(key);
-      await A.save(p.kind, p.value);
+    // An edit can arrive while this is saving: save it too instead of reporting
+    // a failure. A save that really fails throws from A.save.
+    for (let round = 0; round < 5; round++) {
+      for (const [key, p] of [...A.pending]) {
+        if (A.pending.get(key) !== p) continue;
+        A.pending.delete(key);
+        await A.save(p.kind, p.value);
+      }
+      await A.saveTail;
+      await S.flush();
+      if (!A.pending.size) break;
     }
-    await A.saveTail;
-    await S.flush();
     if (A.pending.size)
       throw new Error(
         "Some changes could not be saved. Retry before continuing.",
@@ -447,7 +452,9 @@
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!b) return;
+    // data-action buttons belong to zminutes-pro.js. Handling them here too
+    // (many carry data-project) redrew the page before their own click ran.
+    if (!b || b.dataset.action) return;
     A.run(async () => {
       if (b.dataset.go) return A.navigate(b.dataset.go);
       if (b.dataset.homeNote) {
