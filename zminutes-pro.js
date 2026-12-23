@@ -265,6 +265,7 @@
   }
 
   // ---------- calendar items (Google / .ics events, meetings, time-blocked tasks) ----------
+  const DAY_MIN = 24 * 60;
   function calendarEvents() {
     const sched = window.ZMCalendar?.items?.() || [];
     const listed = new Set(sched.map((e) => e.meetingId).filter(Boolean));
@@ -275,15 +276,22 @@
     for (const ev of sched) {
       const time = String(ev.datetimeLocal || "").slice(11, 16);
       if (!ev.date) continue;
-      const start = time ? toMin(time) : 9 * 60;
-      const end = ev.endIso ? Math.max(start + 15, toMin(new Date(ev.endIso).toTimeString().slice(0, 5))) : start + 60;
-      out.push({ kind: "meeting", id: ev.meetingId || "", eventId: ev.source === "meeting" ? "" : ev.id, title: ev.title, date: ev.date, start, end, allDay: !time, joinUrl: ev.joinUrl || "", c: catOf(meeting(ev.meetingId)), google: ev.source !== "meeting" });
+      const allDay = ev.allDay || ev.time === "All day" || !time;
+      const start = allDay ? 0 : toMin(time);
+      const until = ev.endIso ? new Date(ev.endIso) : null;
+      const end = allDay ? DAY_MIN - 1 : !until ? Math.min(DAY_MIN, start + (meeting(ev.meetingId)?.durationMin || 60)) : dayKey(until) > ev.date ? DAY_MIN : Math.max(start + 15, until.getHours() * 60 + until.getMinutes());
+      const google = ev.source === "gcal";
+      const locked = !google ? "This meeting comes from an imported calendar file. Change it in that calendar."
+        : allDay ? "Change all-day events in Google Calendar."
+        : ev.canEdit === undefined ? "Press Sync Google first, then you can change this event."
+        : !ev.canEdit ? "Only the organizer can change this event." : "";
+      out.push({ kind: "meeting", id: ev.meetingId || "", eventId: ev.source === "meeting" ? "" : ev.id, title: ev.title, date: ev.date, start, end, allDay, joinUrl: ev.joinUrl || "", c: catOf(meeting(ev.meetingId)), google, locked, place: ev.place || "" });
     }
     for (const m of A.data.meetings) {
       if (listed.has(m.id) || !mDay(m) || m.trashed || eventKeys.has(evKey(m.title, m.date))) continue;
       const time = mTime(m);
-      const start = time ? toMin(time) : 9 * 60;
-      out.push({ kind: "meeting", id: m.id, eventId: "", title: m.title || "Untitled meeting", date: mDay(m), start, end: start + 60, allDay: !time, joinUrl: joinUrlOf(m.location), c: catOf(m) });
+      const start = time ? toMin(time) : 0;
+      out.push({ kind: "meeting", id: m.id, eventId: "", title: m.title || "Untitled meeting", date: mDay(m), start, end: time ? Math.min(DAY_MIN, start + (m.durationMin || 60)) : DAY_MIN - 1, allDay: !time, joinUrl: joinUrlOf(m.location), c: catOf(m), place: m.location || "", locked: m.externalCalendarUid ? "This meeting comes from an imported calendar file. Change it in that calendar." : "" });
     }
     return out;
   }
@@ -296,19 +304,20 @@
     const list = [...meetings, ...tasks].sort((x, y) => x.start - y.start || y.end - x.end);
     const lanes = [];
     for (const ev of list) {
+      if (ev.allDay) { ev.lane = 0; ev.lanes = 1; continue; } // shown in its own row
       let lane = lanes.findIndex((end) => end <= ev.start);
       if (lane < 0) { lane = lanes.length; lanes.push(0); }
       lanes[lane] = ev.end;
       ev.lane = lane;
     }
-    for (const ev of list) ev.lanes = Math.max(1, ...list.filter((o) => o.start < ev.end && o.end > ev.start).map((o) => o.lane + 1));
+    for (const ev of list) if (!ev.allDay) ev.lanes = Math.max(1, ...list.filter((o) => !o.allDay && o.start < ev.end && o.end > ev.start).map((o) => o.lane + 1));
     return list;
   }
 
   // ---------- Screen: Home ----------
   function meetRow(ev) {
     const now = nowKey(), at = `${ev.date}T${fromMin(ev.start)}`, endAt = `${ev.date}T${fromMin(ev.end)}`;
-    const past = endAt < now, live = !past && at <= now;
+    const past = endAt < now, live = !past && !ev.allDay && at <= now;
     const notes = ev.id ? `data-action="open-meeting" data-id="${esc(ev.id)}"` : `data-action="start-event" data-id="${esc(ev.eventId)}"`;
     return `<div class="meet-row${past ? " past" : ""}${live ? " now" : ""}" style="--c:${esc(ev.c?.color || "var(--blue)")}">
       <div class="time">${ev.allDay ? "All day" : `${fromMin(ev.start)} – ${fromMin(ev.end)}`}${live ? ' · <span class="green-text">In progress</span>' : ""}</div>
@@ -486,19 +495,26 @@
 
   // ---------- Screen: Calendar ----------
   const DAY_START = 8 * 60, DAY_END = 18 * 60, HOUR_PX = 64;
+  // Hours shown: the working day, longer when a day on screen has earlier or later events.
+  let gridStart = DAY_START, gridEnd = DAY_END;
+  const evMap = new Map();
   function evBlock(ev, positioned = true) {
-    const top = ((Math.max(ev.start, DAY_START) - DAY_START) / 60) * HOUR_PX;
-    const height = Math.max(26, ((Math.min(ev.end, DAY_END) - Math.max(ev.start, DAY_START)) / 60) * HOUR_PX - 3);
+    const top = ((ev.start - gridStart) / 60) * HOUR_PX;
+    const height = Math.max(26, ((ev.end - ev.start) / 60) * HOUR_PX - 3);
+    const key = `${ev.kind}:${ev.id || ev.eventId}:${ev.date || ""}`;
+    evMap.set(key, ev);
+    const editable = ev.kind === "meeting" && !ev.locked;
     const w = 100 / ev.lanes;
     const style = positioned ? `top:${top}px;height:${height}px;left:calc(${w * ev.lane}% + 3px);width:calc(${w}% - 6px);right:auto;` : "";
     const target = ev.kind === "task" ? `data-kind="task" data-id="${esc(ev.id)}"` : ev.id ? `data-kind="meeting" data-id="${esc(ev.id)}"` : `data-kind="event" data-id="${esc(ev.eventId)}"`;
-    return `<button class="ev ${ev.kind}-ev${ev.done ? " done-ev" : ""}" style="--c:${ev.color};${style}" data-action="open-event" ${target}>
-      <span class="t"><span class="sq${ev.kind === "meeting" ? " round" : ""}"></span>${ev.allDay ? "All day" : `${fromMin(ev.start)} – ${fromMin(ev.end)}`}</span>${esc(ev.title)}${ev.google ? " <span class='faint'>(Google)</span>" : ""}
-      ${height > 60 || !positioned ? `<br>${catTag(ev.c)}` : ""}</button>`;
+    return `<div role="button" tabindex="0" class="ev ${ev.kind}-ev${ev.done ? " done-ev" : ""}${ev.locked ? " locked" : ""}" style="--c:${ev.color};${style}" data-ev="${esc(key)}" data-action="open-event" ${target}>
+      <span class="t"><span class="sq${ev.kind === "meeting" ? " round" : ""}"></span>${ev.allDay ? "All day" : `${fromMin(ev.start)}${positioned ? "–" : " – "}${fromMin(ev.end)}`}</span>${esc(ev.title)}${ev.google ? " <span class='faint'>(Google)</span>" : ""}
+      ${height > 60 || !positioned ? `<br>${catTag(ev.c)}` : ""}${editable ? `<button class="ev-edit" type="button" data-action="edit-event" data-id="${esc(key)}" aria-label="Edit “${esc(ev.title)}”" title="Edit time and details">${icon("edit", "sm")}</button>` : ""}${positioned && !ev.locked ? '<span class="rs"></span>' : ""}</div>`;
   }
   function viewCalendar() {
     const anchor = ui.calAnchor || (ui.calAnchor = today()), t = today();
     const all = calendarEvents();
+    evMap.clear();
     const days = ui.calView === "day" ? [anchor] : Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor), i));
     const range = ui.calView === "month"
       ? dateOf(anchor).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
@@ -507,14 +523,20 @@
     let grid;
     if (ui.calView === "month") grid = monthGrid(anchor, all);
     else {
-      const hours = Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => `<div class="hour">${fromMin(DAY_START + i * 60)}</div>`).join("");
-      const lunchTop = ((12 * 60 - DAY_START) / 60) * HOUR_PX;
+      const byDay = days.map((k) => eventsOn(k, all));
+      const timed = byDay.flat().filter((ev) => !ev.allDay);
+      gridStart = Math.min(DAY_START, ...timed.map((ev) => Math.floor(ev.start / 60) * 60));
+      gridEnd = Math.max(DAY_END, ...timed.map((ev) => Math.ceil(ev.end / 60) * 60));
+      const hours = Array.from({ length: (gridEnd - gridStart) / 60 }, (_, i) => `<div class="hour">${fromMin(gridStart + i * 60)}</div>`).join("");
+      const lunchTop = ((12 * 60 - gridStart) / 60) * HOUR_PX;
+      const wholeDay = byDay.map((evs) => evs.filter((ev) => ev.allDay));
       const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
       grid = `<div class="week" style="--days:${days.length}"><div class="corner"></div>${days.map((k) => `<div class="dh${k === t ? " today" : ""}">${DOW[dateOf(k).getDay()]} (${ddmm(k)})</div>`).join("")}
-        <div class="hours">${hours}</div>${days.map((k) => `<div class="col${k === t ? " today" : ""}" data-day="${k}" style="height:${((DAY_END - DAY_START) / 60) * HOUR_PX}px">
+        ${wholeDay.some((x) => x.length) ? `<div class="ad-label">All day</div>${wholeDay.map((evs) => `<div class="ad">${evs.map((ev) => evBlock(ev, false)).join("")}</div>`).join("")}` : ""}
+        <div class="hours">${hours}</div>${days.map((k, i) => `<div class="col${k === t ? " today" : ""}" data-day="${k}" style="height:${((gridEnd - gridStart) / 60) * HOUR_PX}px">
           <div class="lunch" style="top:${lunchTop}px;height:${HOUR_PX}px">— Lunch break —</div>
-          ${k === t && nowMin >= DAY_START && nowMin < DAY_END ? `<div class="now-line" style="top:${((nowMin - DAY_START) / 60) * HOUR_PX}px"></div>` : ""}
-          ${eventsOn(k, all).map((ev) => evBlock(ev)).join("")}</div>`).join("")}</div>`;
+          ${k === t && nowMin >= gridStart && nowMin < gridEnd ? `<div class="now-line" style="top:${((nowMin - gridStart) / 60) * HOUR_PX}px"></div>` : ""}
+          ${byDay[i].filter((ev) => !ev.allDay).map((ev) => evBlock(ev)).join("")}</div>`).join("")}</div>`;
     }
     const agendaDays = ui.calView === "month" ? Array.from({ length: 7 }, (_, i) => addDays(t, i)) : days;
     const agenda = `<div class="agenda">${agendaDays.map((k) => {
@@ -533,10 +555,10 @@
           <span class="range">${range}</span>
           <span class="seg cal-view-seg">${[["day", "Day"], ["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="${ui.calView === k ? "active" : ""}" data-action="cal-view" data-view="${k}">${l}</button>`).join("")}</span>
           <button class="btn" data-action="new-event">${icon("plus", "sm")} Add meeting</button></div>
-        <p class="cal-sub">🗓️ ${ui.calView === "month" ? "Month view" : ui.calView === "day" ? "Day view" : "Week view"}</p>
+        <p class="cal-sub">🗓️ ${ui.calView === "month" ? "Month view" : ui.calView === "day" ? "Day view" : "Week view"}${ui.calView === "month" ? "" : ' <span class="tip">Drag on an empty slot to add, drag an event to move it, drag its bottom edge to change its length</span>'}</p>
         ${grid}${agenda}
         <div class="legend"><span style="--c:#3b82f6">Meeting / Google Calendar</span>${cats().map((c) => `<span style="--c:${esc(c.color)}">${esc(c.name)} task</span>`).join("")}</div>
-        <div class="cal-tools">${calendarControls()}<label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
+        <div class="cal-tools">${calendarControls()}${window.ZMCalendar?.connected?.() ? `<button class="btn sm${window.ZMCalendar.taskBlocks() ? " blue" : ""}" data-action="task-blocks" aria-pressed="${window.ZMCalendar.taskBlocks()}" title="Show scheduled tasks as private busy blocks in Google Calendar">${icon("check", "sm")} ${window.ZMCalendar.taskBlocks() ? "Tasks on Google: on" : "Tasks on Google: off"}</button>` : ""}<label class="btn sm">${icon("import", "sm")} Import .ics<input type="file" accept=".ics,text/calendar" data-change="ics-import" hidden></label><button class="btn sm ghost" data-action="ics-export">${icon("install", "sm")} Export .ics</button></div></section></div>`;
   }
   function monthGrid(anchor, all) {
     const first = anchor.slice(0, 8) + "01", start = weekStart(first), t = today();
@@ -568,8 +590,126 @@
     if (!t) return;
     if (!slot) return toast("No free slot in the next two weeks.");
     ui.calAnchor = slot.date;
-    await save("tasks", { ...t, scheduledDate: slot.date, scheduledTime: `${fromMin(slot.start)}-${fromMin(slot.end)}`, due: t.due || slot.date });
+    await save("tasks", { ...t, scheduledDate: slot.date, scheduledTime: `${fromMin(slot.start)}-${fromMin(Math.min(slot.end, DAY_MIN - 1))}`, due: t.due || slot.date });
     toast(`Scheduled ${DOW[dateOf(slot.date).getDay()]} ${ddmm(slot.date)}, ${fromMin(slot.start)}–${fromMin(slot.end)}`);
+    await pushTask(id);
+  }
+  // Update the task's busy block in Google (does nothing while that is off).
+  async function pushTask(id) {
+    try { await window.ZMCalendar?.pushTask?.(id); }
+    catch (err) { A.notice(`Saved here, but Google Calendar was not updated: ${err.message}`, true); }
+  }
+
+  // ---------- Changing meetings from the Calendar (and in Google, for Google events) ----------
+  // null = cancelled, "all" = email the guests, "none" = change it quietly.
+  function askGuests(title, n, verb) {
+    return new Promise((resolve) => {
+      let answer = null;
+      openModal(`<h3>${verb} a meeting with guests?</h3><p class="dialog-text">“${esc(title)}” has ${plural(n, "guest")}. The change shows in their calendars too.</p>
+        <div class="foot"><button class="btn" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn" value="none">${verb}, no email</button><button class="btn primary" value="all">${verb} and email guests</button></div>`,
+      (fd, value) => { answer = value === "all" ? "all" : "none"; });
+      onModalClosed(() => resolve(answer));
+    });
+  }
+  const slotText = (s) => `${DOW[dateOf(s.date).getDay()]} ${ddmm(s.date)}, ${fromMin(s.start)}–${fromMin(s.end)}`;
+  // Google first: if it refuses, nothing changes here either.
+  async function changeMeeting(ev, slot, extra = {}) {
+    const cal = window.ZMCalendar;
+    const googleId = ev.google ? ev.eventId : cal?.connected() ? meeting(ev.id)?.calendarEventId : "";
+    const remote = googleId ? await cal.event(googleId) : null;
+    if (ev.google && !remote) throw new Error("This event is no longer in Google Calendar. Press Sync Google.");
+    if (remote && !remote.canEdit) throw new Error("Only the organizer can change this event.");
+    if (remote?.allDay) throw new Error("Change all-day events in Google Calendar.");
+    if (remote) {
+      const notify = remote.guests ? await askGuests(ev.title, remote.guests, "Change") : "none";
+      if (!notify) return;
+      await cal.update(googleId, { ...slot, ...extra }, notify);
+    }
+    const m = meeting(ev.id);
+    if (m) await A.save("meetings", { ...m, ...extra, date: `${slot.date}T${fromMin(slot.start)}`, durationMin: slot.end - slot.start });
+    A.render();
+    toast(`${slotText(slot)}${remote ? " · Google updated" : ""}${remote?.recurring ? " · only this occurrence" : ""}`);
+  }
+  function readSlot(fd) {
+    const slot = { date: String(fd.get("date")), start: toMin(fd.get("from")), end: toMin(fd.get("to")) };
+    if (slot.end - slot.start < 5) throw new Error("The end time must be after the start time.");
+    return slot;
+  }
+  const slotFields = (s) => `<div class="two"><label>Day<input class="field" type="date" name="date" required value="${esc(s.date)}"></label><label>Time<span style="display:flex;gap:6px"><input class="field" type="time" name="from" required value="${fromMin(s.start)}" style="flex:1" aria-label="From"><input class="field" type="time" name="to" required value="${fromMin(Math.min(s.end, DAY_MIN - 1))}" style="flex:1" aria-label="To"></span></label></div>`;
+  const ADD_GOOGLE_KEY = "zminutes-gcal-add-v1";
+  function newEventModal(slot) {
+    const cal = window.ZMCalendar, connected = !!cal?.connected();
+    const saved = localStorage.getItem(ADD_GOOGLE_KEY);
+    const checked = saved === null ? cal?.lastSync() > 0 : saved === "1";
+    openModal(`<h3>New on the calendar</h3>
+      <label>Title<input class="field" name="title" required placeholder="What is it?"></label>
+      <div class="two"><label>Type<select class="field" name="kind"><option value="meeting">Meeting</option><option value="task">Task</option></select></label><label>Project<select class="field" name="projectId">${projectOptions(project(A.project) ? A.project : "inbox")}</select></label></div>
+      ${slotFields(slot)}
+      <div class="meeting-only"><label>Location or link<input class="field" name="location" placeholder="Room, address, Meet or Teams link"></label>
+      ${connected ? `<label class="check-row"><input type="checkbox" name="google" value="1" ${checked ? "checked" : ""}> Also add to Google Calendar</label>` : ""}</div>
+      <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Add</button></div>`,
+    async (fd, value) => {
+      const title = String(fd.get("title")).trim(), s = readSlot(fd), projectId = fd.get("projectId"), id = crypto.randomUUID();
+      if (!title) throw new Error("Give it a title.");
+      ui.calAnchor = s.date;
+      if (fd.get("kind") === "task") {
+        await A.save("tasks", { id, title, projectId, status: "in-progress", priority: "medium" });
+        await scheduleTask(id, s);
+        return;
+      }
+      const button = q("#modal [value='save']");
+      if (button.disabled) return false;
+      button.disabled = true;
+      try {
+        const location = String(fd.get("location")).trim(), google = !!fd.get("google");
+        if (connected) localStorage.setItem(ADD_GOOGLE_KEY, google ? "1" : "0");
+        // Google first: if it fails, the form stays open with what was typed.
+        const ev = google ? await cal.create({ title, location, ...s }) : null;
+        await save("meetings", {
+          id, projectId, title, location, calendarEventId: ev?.id || "", durationMin: s.end - s.start,
+          date: `${s.date}T${fromMin(s.start)}`, cloudAudioAllowed: !!A.safeRead("zminutes-ai-settings-v1").cloudAudio,
+        });
+        toast(`Added ${slotText(s)}${ev ? " · also in Google" : ""}`);
+      } finally { button.disabled = false; }
+    });
+    const kind = q("#modal [name='kind']");
+    kind.onchange = () => { q("#modal .meeting-only").hidden = kind.value === "task"; };
+  }
+  function editEventModal(ev) {
+    const cal = window.ZMCalendar, m = meeting(ev.id);
+    const slot = ev.allDay ? { date: ev.date, start: 9 * 60, end: 10 * 60 } : { date: ev.date, start: ev.start, end: ev.end };
+    const canAdd = !ev.google && m && !m.calendarEventId && cal?.connected();
+    openModal(`<h3>Edit ${ev.google ? "Google event" : "meeting"}</h3>
+      <label>Title<input class="field" name="title" required value="${esc(ev.title)}"></label>
+      ${slotFields(slot)}
+      <label>Location or link<input class="field" name="location" value="${esc(ev.place || "")}"></label>
+      <div class="foot">${ev.google ? '<button class="btn ghost" type="button" data-modal-action="remove" style="color:#f87171">Delete from Google</button>' : canAdd ? `<button class="btn ghost" type="button" data-modal-action="add">${icon("calendar", "sm")} Add to Google</button>` : ""}<span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
+    (fd) => {
+      const next = readSlot(fd), title = String(fd.get("title")).trim(), location = String(fd.get("location")).trim();
+      const extra = { ...(title && title !== ev.title ? { title } : {}), ...(location !== (ev.place || "") ? { location } : {}) };
+      if (!Object.keys(extra).length && next.date === slot.date && next.start === slot.start && next.end === slot.end && !ev.allDay) return;
+      // An event running to midnight shows 23:59 here; keep its real end unless it was changed.
+      if (slot.end === DAY_MIN && next.end === DAY_MIN - 1) next.end = DAY_MIN;
+      ui.calAnchor = next.date;
+      onModalClosed(() => run(() => changeMeeting(ev, next, extra)));
+    }, {
+      add: () => run(async () => {
+        const made = await cal.create({ title: m.title || "Untitled meeting", location: m.location, ...slot });
+        await save("meetings", { ...meeting(m.id), calendarEventId: made.id, date: `${slot.date}T${fromMin(slot.start)}`, durationMin: slot.end - slot.start });
+        toast("Added to Google Calendar");
+      }),
+      remove: () => run(async () => {
+        const remote = await cal.event(ev.eventId);
+        const notify = remote?.guests ? await askGuests(ev.title, remote.guests, "Delete")
+          : (await confirmDialog(`“${esc(ev.title)}” will be deleted from Google Calendar${remote?.recurring ? " (only this occurrence)" : ""}.${m ? " Its meeting notes stay here." : ""}`, { title: "Delete this event?", ok: "Delete event" })) ? "none" : null;
+        if (!notify) return;
+        await cal.remove(ev.eventId, notify);
+        const linked = meeting(ev.id);
+        if (linked) await A.save("meetings", { ...linked, calendarEventId: "" });
+        A.render();
+        toast("Deleted from Google Calendar");
+      }),
+    });
   }
 
   // ---------- Screen: Notes hub (meeting notes + personal notes) ----------
@@ -714,11 +854,30 @@
     form.addEventListener("submit", (e) => {
       if (e.submitter?.value === "cancel") return;
       e.preventDefault();
-      Promise.resolve(onSubmit(new FormData(form), e.submitter?.value)).then((r) => { if (r !== false) dlg.close(); }, (err) => A.notice(err.message, true));
+      form.querySelector(".modal-error")?.remove();
+      const data = new FormData(form), value = e.submitter?.value;
+      Promise.resolve().then(() => onSubmit(data, value)).then((r) => { if (r !== false) dlg.close(); }, (err) => {
+        // Inside the dialog: a notice on the page would be hidden behind it.
+        const p = Object.assign(document.createElement("p"), { className: "modal-error", textContent: err.message });
+        p.setAttribute("role", "alert");
+        form.querySelector(".modal-error")?.remove();
+        form.querySelector(".foot").before(p);
+      });
     });
     dlg.querySelectorAll("[data-modal-action]").forEach((b) => b.addEventListener("click", () => { dlg.close(); extra[b.dataset.modalAction]?.(); }));
     dlg.showModal();
     dlg.querySelector("input:not([type=hidden]), select, textarea")?.focus();
+  }
+  // Run once the dialog is closed. The close event arrives late, so one that belongs to the
+  // dialog before this one is ignored (this one is open by then).
+  function onModalClosed(fn) {
+    const dlg = byId("modal");
+    const handler = () => {
+      if (dlg.open) return;
+      dlg.removeEventListener("close", handler);
+      fn();
+    };
+    dlg.addEventListener("close", handler);
   }
   function confirmDialog(message, { title = "Are you sure?", ok = "Delete", danger = true } = {}) {
     return new Promise((resolve) => {
@@ -726,7 +885,7 @@
       openModal(`<h3>${title}</h3><p class="dialog-text">${message}</p>
         <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${ok}</button></div>`,
       () => { answered = true; resolve(true); });
-      byId("modal").addEventListener("close", () => { if (!answered) resolve(false); }, { once: true });
+      onModalClosed(() => { if (!answered) resolve(false); });
       q("#modal [value='ok']").focus();
     });
   }
@@ -736,7 +895,7 @@
       openModal(`<h3>${title}</h3><label>${label}<input class="field" name="value" type="${type}" required value="${esc(value)}" placeholder="${esc(placeholder)}"></label>
         <div class="foot"><span class="spacer"></span><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">${ok}</button></div>`,
       (fd) => { answered = true; resolve(String(fd.get("value")).trim()); });
-      byId("modal").addEventListener("close", () => { if (!answered) resolve(null); }, { once: true });
+      onModalClosed(() => { if (!answered) resolve(null); });
     });
   }
   function copyDialog(text) {
@@ -787,9 +946,11 @@
         if (status !== t.status) await A.setTaskStatus(task(t.id), status);
         A.render();
         toast("Task saved");
+        await pushTask(t.id);
       } else {
         await save("tasks", { ...value, status });
         toast("Task added");
+        await pushTask(value.id);
       }
     }, {
       delete: () => run(async () => {
@@ -798,6 +959,7 @@
         await Store.remove("tasks", t.id);
         await A.reload();
         toast("Task deleted");
+        await pushTask(t.id);
       }),
       meeting: () => run(() => A.open(t.meetingId)),
     });
@@ -886,6 +1048,12 @@
     if (e.target.closest(".top-more .menu-item")) closeMenus();
     if (e.target === byId("scrim")) return A.nav(false);
     const el = e.target.closest("[data-action]");
+    // Click (or tap) on an empty slot: one hour from there.
+    const col = !el && e.target.closest(".zp .week .col");
+    if (col) {
+      const start = Math.min(gridEnd - 60, Math.floor(minuteAt(col, e.clientY) / 30) * 30);
+      return newEventModal({ date: col.dataset.day, start, end: start + 60 });
+    }
     if (!el || !el.closest(".zp")) return;
     const a = el.dataset.action, id = el.dataset.id;
     const prevent = () => { e.preventDefault(); e.stopPropagation(); };
@@ -963,7 +1131,16 @@
       case "cal-today": ui.calAnchor = today(); A.render(); break;
       case "cal-view": ui.calView = el.dataset.view; A.render(); break;
       case "cal-day": ui.calAnchor = el.dataset.day; ui.calView = "day"; A.render(); break;
-      case "new-event": { const slot = nextFreeSlot(); newMeeting(null, slot ? `${slot.date}T${fromMin(slot.start)}` : undefined); break; }
+      case "new-event": newEventModal(nextFreeSlot() || { date: today(), start: 9 * 60, end: 10 * 60 }); break;
+      case "edit-event": prevent(); { const ev = evMap.get(id); if (ev) editEventModal(ev); } break;
+      case "task-blocks": run(async () => {
+        const cal = window.ZMCalendar, on = !cal.taskBlocks();
+        if (!(await confirmDialog(on ? "Scheduled tasks from today on will be added to your Google Calendar as private busy blocks. Moving one in Google moves the task here too." : "The task blocks from today on will be deleted from Google Calendar. The tasks stay here.",
+          { title: on ? "Put tasks on Google Calendar?" : "Take tasks off Google Calendar?", ok: on ? "Turn on" : "Turn off", danger: !on }))) return;
+        await cal.setTaskBlocks(on);
+        A.render();
+        toast(on ? "Tasks now show in Google Calendar" : "Tasks removed from Google Calendar");
+      }); break;
       case "gcal-sync": run(() => window.ZMCalendar.sync()); break;
       case "cal-alerts": run(async () => { await window.ZMCalendar.toggleAlerts(); A.render(); }); break;
       case "ics-export": A.exports?.calendar(); break;
@@ -1063,10 +1240,82 @@
       const status = zone.dataset.drop === "todo" ? "in-progress" : zone.dataset.drop;
       run(async () => { await A.setTaskStatus(task(id), status); A.render(); });
     } else {
-      const y = e.clientY - zone.getBoundingClientRect().top;
-      const start = Math.min(DAY_END - 60, DAY_START + Math.max(0, Math.round((y / HOUR_PX) * 2) / 2) * 60);
+      const start = Math.min(gridEnd - 60, Math.max(gridStart, Math.round(minuteAt(zone, e.clientY) / 30) * 30));
       run(() => scheduleTask(id, { date: zone.dataset.day, start, end: start + 60 }));
     }
+  });
+
+  // ---------- calendar grid: drag to add, move or resize (mouse and pen; touch uses tap and Edit) ----------
+  const minuteAt = (col, y) => gridStart + ((y - col.getBoundingClientRect().top) / HOUR_PX) * 60;
+  const SNAP = 15, snap = (min) => Math.round(min / SNAP) * SNAP;
+  let grid = null, eatClick = false;
+  function gridSlot(e) {
+    const cols = [...document.querySelectorAll(".zp .week .col")];
+    const own = cols.find((c) => c.dataset.day === grid.date);
+    if (!own) return null;
+    const { ev, mode } = grid;
+    if (mode === "create") {
+      const at = Math.max(gridStart, Math.min(gridEnd, snap(minuteAt(own, e.clientY))));
+      return { col: own, date: grid.date, start: Math.min(grid.from, at), end: Math.max(grid.from + SNAP, at) };
+    }
+    if (mode === "resize") return { col: own, date: grid.date, start: ev.start, end: Math.max(ev.start + SNAP, Math.min(gridEnd, snap(minuteAt(own, e.clientY)))) };
+    const col = cols.reduce((best, c) => {
+      const r = c.getBoundingClientRect(), d = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      return !best || d < best.d ? { c, d } : best;
+    }, null).c;
+    const len = ev.end - ev.start;
+    const start = Math.max(gridStart, Math.min(gridEnd - len, snap(minuteAt(col, e.clientY) - grid.grab)));
+    return { col, date: col.dataset.day, start, end: start + len };
+  }
+  function drawGhost(slot) {
+    const g = grid.ghost || (grid.ghost = Object.assign(document.createElement("div"), { className: "ev-ghost" }));
+    if (g.parentElement !== slot.col) slot.col.append(g);
+    g.style.top = `${((slot.start - gridStart) / 60) * HOUR_PX}px`;
+    g.style.height = `${((slot.end - slot.start) / 60) * HOUR_PX - 3}px`;
+    g.textContent = `${fromMin(slot.start)} – ${fromMin(slot.end)}${grid.ev ? " " + grid.ev.title : ""}`;
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button || !e.isPrimary || e.pointerType === "touch" || e.target.closest(".ev-edit")) return;
+    const col = e.target.closest(".zp .week .col");
+    if (!col) return;
+    const ev = evMap.get(e.target.closest(".ev")?.dataset.ev), at = minuteAt(col, e.clientY);
+    grid = { ev, mode: !ev ? "create" : e.target.closest(".rs") ? "resize" : "move", date: col.dataset.day, x: e.clientX, y: e.clientY, grab: ev ? at - ev.start : 0, from: Math.floor(at / SNAP) * SNAP, slot: null };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!grid || grid.cancelled || (!grid.slot && Math.hypot(e.clientX - grid.x, e.clientY - grid.y) < 5)) return;
+    if (grid.ev?.locked) { toast(grid.ev.locked); grid.cancelled = true; return; }
+    const slot = gridSlot(e);
+    if (slot) { grid.slot = slot; drawGhost(slot); }
+  });
+  const stopGrid = () => { grid.cancelled = true; grid.ghost?.remove(); };
+  document.addEventListener("pointercancel", () => { if (grid) { stopGrid(); grid = null; } });
+  document.addEventListener("pointerup", () => {
+    if (!grid) return;
+    const { ev, slot, ghost, cancelled } = grid;
+    grid = null;
+    if (!slot && !cancelled) return; // a plain click
+    eatClick = true;
+    setTimeout(() => { eatClick = false; }, 50);
+    if (cancelled) return;
+    const next = { date: slot.date, start: slot.start, end: slot.end };
+    if (!ev) { ghost.remove(); return newEventModal(next); }
+    const from = ev.kind === "task" ? task(ev.id)?.scheduledDate : ev.date;
+    if (next.date === from && next.start === ev.start && next.end === ev.end) return ghost.remove();
+    ghost.classList.add("saving");
+    run(async () => {
+      try { await (ev.kind === "task" ? scheduleTask(ev.id, next) : changeMeeting(ev, next)); }
+      finally { ghost.remove(); }
+    });
+  });
+  window.addEventListener("click", (e) => {
+    if (!eatClick) return;
+    eatClick = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && grid?.slot) stopGrid();
+    else if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".zp .ev[role='button']")) { e.preventDefault(); e.target.click(); }
   });
 
   // ---------- Quick Capture (top bar) ----------

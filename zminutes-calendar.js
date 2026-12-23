@@ -284,11 +284,17 @@
      ------------------------------------------------------------------------ */
   const localDay = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Monday of this week: the Calendar page shows the whole week, not only what is left of it.
+  function weekStartDay() {
+    const d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return localDay(d);
+  }
   function loadCachedEvents() {
     try {
       const raw = JSON.parse(localStorage.getItem(CAL_CACHE_KEY) || "[]");
-      const today = localDay(new Date());
-      return Array.isArray(raw) ? raw.filter((ev) => String(ev?.date || "") >= today) : [];
+      const from = weekStartDay();
+      return Array.isArray(raw) ? raw.filter((ev) => String(ev?.date || "") >= from) : [];
     } catch {
       return [];
     }
@@ -301,8 +307,9 @@
     const meetings = (window.ZM?.data?.meetings || []).filter((m) => !m.trashed);
     return (
       // Same id and same day: occurrences of a repeating .ics event share one UID.
+      // Google gives every occurrence its own id, which stays when it moves to another day.
       meetings.find((m) => m.calendarEventId && m.calendarEventId === ev.id &&
-        (!ev.date || String(m.date || "").slice(0, 10) === ev.date)) ||
+        (ev.source === "gcal" || !ev.date || String(m.date || "").slice(0, 10) === ev.date)) ||
       // Of several such copies (each old click made one), the fullest.
       meetings
         .filter((m) => !m.calendarEventId && m.title === (ev.title || "Calendar Meeting") &&
@@ -315,10 +322,9 @@
   // instead of filling up with past invites (and dropping new ones at 50).
   // The Home schedule: Google / Home-imported events plus meetings imported
   // from a company calendar (.ics in the Calendar view), soonest first.
-  function scheduleItems() {
-    const today = localDay(new Date());
+  function scheduleItems(from = localDay(new Date())) {
     const meetings = (window.ZM?.data?.meetings || [])
-      .filter((m) => m.externalCalendarUid && !m.trashed && String(m.date || "").slice(0, 10) >= today)
+      .filter((m) => m.externalCalendarUid && !m.trashed && String(m.date || "").slice(0, 10) >= from)
       .map((m) => {
         const day = m.date.slice(0, 10),
           timed = /T\d{2}:\d{2}/.test(m.date),
@@ -345,8 +351,10 @@
     // The same invite may arrive from Google and from the company .ics.
     const key = (ev) => String(ev.title || "").trim().toLowerCase() + "|" + ev.datetimeLocal;
     const taken = new Set(meetings.map(key));
+    // A task's busy block stands for the task, which the calendar already lists.
+    const taskIds = new Set((window.ZM?.data?.tasks || []).map((t) => t.id));
     const events = loadCachedEvents()
-      .filter((ev) => !taken.has(key(ev)))
+      .filter((ev) => ev.date >= from && !taken.has(key(ev)) && !(ev.taskId && taskIds.has(ev.taskId)))
       .map((ev) => {
         const linked = linkedMeeting(ev);
         return linked ? { ...ev, meetingId: linked.id } : ev;
@@ -358,15 +366,17 @@
 
   function saveCachedEvents(list) {
     try {
-      const today = localDay(new Date());
+      const from = weekStartDay();
       const seen = new Set();
+      // Occurrences of a repeating .ics event share one id: keep each day.
+      const key = (ev) => (ev.source === "ics" ? ev.id + "|" + ev.date : ev.id);
       const sorted = [...(list || [])]
-        .filter((ev) => String(ev.date || "") >= today)
-        .filter((ev) => (seen.has(ev.id) ? false : seen.add(ev.id)))
+        .filter((ev) => String(ev.date || "") >= from)
+        .filter((ev) => (seen.has(key(ev)) ? false : seen.add(key(ev))))
         .sort((a, b) =>
         String(a.datetimeLocal || a.date || "").localeCompare(String(b.datetimeLocal || b.date || "")),
       );
-      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(sorted.slice(0, 150)));
+      localStorage.setItem(CAL_CACHE_KEY, JSON.stringify(sorted.slice(0, 500)));
     } catch {}
   }
 
@@ -628,8 +638,17 @@
     return "";
   }
 
+  // Read and change events (not calendars or their sharing settings).
+  const CAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+  const CAL_SCOPE_KEY = "zminutes-gcal-scope-v1";
+  // A sign-in made by an older build could only read.
+  function tokenCanWrite() {
+    try { return (sessionStorage.getItem(CAL_SCOPE_KEY) || "").split(" ").includes(CAL_SCOPE); } catch { return false; }
+  }
+
   function clearCachedGoogleToken() {
     try {
+      sessionStorage.removeItem(CAL_SCOPE_KEY);
       sessionStorage.removeItem(CAL_TOKEN_KEY);
       sessionStorage.removeItem(CAL_TOKEN_EXP_KEY);
     } catch {}
@@ -644,9 +663,9 @@
     document.head.append(s);
   }
 
-  async function requestGoogleCalendarToken(forceConsent = false) {
+  async function requestGoogleCalendarToken(forceConsent = false, write = false) {
     if (!forceConsent) {
-      const cached = getCachedGoogleToken();
+      const cached = !write || tokenCanWrite() ? getCachedGoogleToken() : "";
       if (cached) return cached;
     }
 
@@ -665,13 +684,16 @@
     return new Promise((resolve, reject) => {
       const client = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        scope: "https://www.googleapis.com/auth/calendar.readonly",
+        scope: CAL_SCOPE,
         callback: (resp) => {
           if (resp?.error) {
             return reject(new Error("Google Calendar auth failed: " + resp.error));
           }
           if (resp?.access_token) {
+            if (resp.scope && !resp.scope.split(" ").includes(CAL_SCOPE))
+              return reject(new Error("Google Calendar access was not allowed. Try again and tick the calendar permission."));
             try {
+              sessionStorage.setItem(CAL_SCOPE_KEY, resp.scope || CAL_SCOPE);
               const expiresInSec = Number(resp.expires_in || 3500);
               sessionStorage.setItem(CAL_TOKEN_KEY, resp.access_token);
               sessionStorage.setItem(CAL_TOKEN_EXP_KEY, String(Date.now() + expiresInSec * 1000));
@@ -685,121 +707,312 @@
           reject(
             new Error(
               err?.type === "popup_closed"
-                ? "Bạn đã đóng cửa sổ đăng nhập Google."
-                : "Trình duyệt chặn popup Google Sign-In. Hãy cho phép popup và thử lại.",
+                ? "The Google sign-in window was closed."
+                : "The browser blocked the Google sign-in popup. Allow popups for this site, then try again.",
             ),
           );
         },
       });
-      client.requestAccessToken({ prompt: forceConsent ? "consent" : "select_account" });
+      client.requestAccessToken({ prompt: forceConsent ? "consent" : "" });
     });
   }
 
-  async function fetchCalendarEventsWithToken(token) {
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const nextWeek = new Date(now.getTime() + 31 * 86400000).toISOString();
-    const url =
-      "https://www.googleapis.com/calendar/v3/calendars/primary/events?" +
-      new URLSearchParams({
-        timeMin: startOfDay,
-        timeMax: nextWeek,
-        singleEvents: "true",
-        orderBy: "startTime",
-        maxResults: "150",
+  const CAL_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+  const SYNC_DAYS = 60;
+  async function googleApi(token, method, path = "", { params, body } = {}) {
+    let res;
+    try {
+      res = await fetch(CAL_API + path + (params ? "?" + new URLSearchParams(params) : ""), {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
-    return fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    } catch {
+      throw new Error("Could not reach Google Calendar. Check the connection and try again.");
+    }
+    if (res.ok) return res.status === 204 ? null : res.json();
+    if (res.status === 401) clearCachedGoogleToken();
+    const error = new Error(
+      res.status === 401 ? "The Google sign-in expired. Press Sync Google, then try again."
+        : res.status === 403 && method === "GET" ? "Google Calendar API (403): turn on 'Google Calendar API' in Google Cloud Console and add your email to Test Users."
+        : res.status === 403 ? "Google did not allow this change (403). You may not have permission to edit this event."
+        : res.status === 404 || res.status === 410 ? "This event is no longer in Google Calendar. Press Sync Google."
+        : `Google Calendar API (${res.status}): the request failed.`,
+    );
+    error.status = res.status;
+    throw error;
+  }
+  // One Google job at a time, so a sync never works from a list older than a change just made.
+  let googleTail = Promise.resolve();
+  const inTurn = (job) => {
+    const result = googleTail.then(job);
+    googleTail = result.catch(() => {});
+    return result;
+  };
+
+  const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const eventMinutes = (ev) => {
+    const n = ev.iso && ev.endIso ? Math.round((new Date(ev.endIso) - new Date(ev.iso)) / 60000) : 0;
+    return n >= 5 && n <= 1440 ? n : 0;
+  };
+  function mapGoogleEvent(item) {
+    const timed = !!item.start?.dateTime;
+    const dt = timed ? new Date(item.start.dateTime) : null;
+    const date = timed ? localDay(dt) : item.start?.date || localDay(new Date());
+    const desc = (item.description || "").replace(/<[^>]+>/g, " ").trim();
+    const join = detectJoinInfo(desc, item.location || "", item.hangoutLink || "");
+    return {
+      id: item.id || crypto.randomUUID(),
+      source: "gcal",
+      title: item.summary || "Untitled Calendar Event",
+      date,
+      datetimeLocal: timed ? `${date}T${hhmm(dt)}` : `${date}T09:00`,
+      time: timed ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "All day",
+      iso: timed ? dt.toISOString() : "",
+      endIso: timed && item.end?.dateTime ? new Date(item.end.dateTime).toISOString() : "",
+      allDay: !timed,
+      canEdit: !["birthday", "fromGmail"].includes(item.eventType) && (!item.organizer || !!item.organizer.self || !!item.guestsCanModify),
+      guests: (item.attendees || []).filter((a) => !a.self && !a.resource).length,
+      recurring: !!item.recurringEventId,
+      taskId: item.extendedProperties?.private?.zminutesTask || "",
+      place: item.location || "",
+      joinUrl: join.url,
+      joinLabel: join.label,
+      location: join.url || item.location || "",
+      context: [
+        join.url ? `Meeting Link: ${join.url}` : item.location ? `Location: ${item.location}` : "",
+        desc.slice(0, 400),
+      ].filter(Boolean).join("\n"),
+      attendees: (item.attendees || []).slice(0, 20).map((a) => ({
+        name: a.displayName || (a.email || "").split("@")[0] || "Guest",
+        role: a.organizer ? "Organizer" : a.email || "Participant",
+      })),
+      agenda: extractAgendaLines(desc),
+    };
+  }
+  const dropCached = (id) => saveCachedEvents(loadCachedEvents().filter((ev) => ev.source !== "gcal" || ev.id !== id));
+  function keepCached(item) {
+    const ev = mapGoogleEvent(item);
+    saveCachedEvents([ev, ...loadCachedEvents().filter((x) => x.source !== "gcal" || x.id !== ev.id)]);
+    return ev;
+  }
+
+  // ---- Changes made in zMinutes ----
+  // slot: { date: "YYYY-MM-DD", start, end } in minutes from midnight, local time.
+  function googleTimes({ date, start, end }) {
+    const [y, m, d] = date.split("-").map(Number);
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const at = (min) => ({ dateTime: new Date(y, m - 1, d, 0, min).toISOString(), timeZone });
+    return { start: at(start), end: at(end) };
+  }
+  // The event as last synced, or from Google; null when it is not there any more.
+  async function findEvent(id) {
+    const cached = loadCachedEvents().find((ev) => ev.source === "gcal" && ev.id === id);
+    if (cached) return cached;
+    const token = await requestGoogleCalendarToken(false, true);
+    try {
+      const item = await googleApi(token, "GET", "/" + encodeURIComponent(id));
+      return item.status === "cancelled" ? null : mapGoogleEvent(item);
+    } catch (error) {
+      if (error.status === 404 || error.status === 410 || error.status === 400) return null;
+      throw error;
+    }
+  }
+  async function createEvent({ title, location, ...slot }) {
+    const token = await requestGoogleCalendarToken(false, true);
+    return inTurn(async () => keepCached(await googleApi(token, "POST", "", { body: { summary: title, location: location || "", ...googleTimes(slot) } })));
+  }
+  async function updateEvent(id, { title, location, ...slot }, notify = "none") {
+    const token = await requestGoogleCalendarToken(false, true);
+    const body = { ...googleTimes(slot), ...(title !== undefined ? { summary: title } : {}), ...(location !== undefined ? { location } : {}) };
+    return inTurn(async () => keepCached(await googleApi(token, "PATCH", "/" + encodeURIComponent(id), { params: { sendUpdates: notify }, body })));
+  }
+  async function deleteEvent(id, notify = "none") {
+    const token = await requestGoogleCalendarToken(false, true);
+    return inTurn(() => removeFromGoogle(token, id, notify));
+  }
+  async function removeFromGoogle(token, id, notify = "none") {
+    try {
+      await googleApi(token, "DELETE", "/" + encodeURIComponent(id), { params: { sendUpdates: notify } });
+    } catch (error) {
+      if (error.status !== 404 && error.status !== 410) throw error; // already gone
+    }
+    dropCached(id);
+  }
+
+  // ---- Scheduled tasks as busy blocks in Google Calendar (off until turned on) ----
+  const TASK_BLOCKS_KEY = "zminutes-gcal-task-blocks-v1";
+  const taskBlocksOn = () => localStorage.getItem(TASK_BLOCKS_KEY) === "1" && !!findGoogleClientId();
+  // Every device derives the same event id from a task, so a block is never made twice.
+  const blockId = (taskId) => "t" + [...new TextEncoder().encode(taskId)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const findTask = (id) => (window.ZM?.data?.tasks || []).find((t) => t.id === id);
+  const taskSlot = (t) => (t?.scheduledDate && t.scheduledTime ? `${t.scheduledDate}T${t.scheduledTime}` : "");
+  // "" when there is no block; null when its times do not fit a task (all day, over midnight).
+  function blockSlot(ev) {
+    if (!ev) return "";
+    if (ev.allDay || !ev.endIso) return null;
+    const end = new Date(ev.endIso);
+    return localDay(end) === ev.date && hhmm(end) > ev.datetimeLocal.slice(11) ? `${ev.datetimeLocal}-${hhmm(end)}` : null;
+  }
+  async function writeBlock(token, t) {
+    const min = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+    const id = blockId(t.id);
+    const body = {
+      ...googleTimes({ date: t.scheduledDate, start: min(t.scheduledTime), end: min(t.scheduledTime.slice(6)) }),
+      summary: t.title, status: "confirmed", visibility: "private", reminders: { useDefault: false },
+      extendedProperties: { private: { zminutesTask: t.id } },
+    };
+    const patch = () => googleApi(token, "PATCH", "/" + id, { body });
+    let item;
+    try {
+      item = await googleApi(token, "POST", "", { body: { id, ...body } });
+    } catch (error) {
+      // The id exists: the block is there, or was deleted and comes back.
+      if (error.status !== 409) throw error;
+      item = await patch();
+    }
+    keepCached(item);
+  }
+  // After a task was changed or deleted here.
+  async function pushTask(taskId) {
+    if (!taskBlocksOn()) return;
+    const known = () => loadCachedEvents().some((ev) => ev.taskId === taskId);
+    const wanted = () => {
+      const t = findTask(taskId);
+      return taskSlot(t) && (known() || (t.status !== "done" && t.scheduledDate >= localDay(new Date()))) ? t : null;
+    };
+    if (!wanted() && !known()) return;
+    const token = await requestGoogleCalendarToken(false, true);
+    await inTurn(async () => {
+      const t = wanted();
+      if (t) await writeBlock(token, t);
+      else if (known()) await removeFromGoogle(token, blockId(taskId));
+    });
+  }
+  // Three-way: `before` is the block at the last sync. The side that changed since then wins;
+  // if both did, Google does.
+  async function syncTaskBlocks(token, before, now, until) {
+    const today = localDay(new Date());
+    const byTask = (list) => new Map(list.filter((ev) => ev.taskId).map((ev) => [ev.taskId, ev]));
+    const old = byTask(before), current = byTask(now);
+    const due = window.ZM.data.tasks.filter((t) => t.status !== "done" && taskSlot(t) && t.scheduledDate >= today && t.scheduledDate <= until);
+    for (const id of new Set([...old.keys(), ...current.keys(), ...due.map((t) => t.id)])) {
+      const t = findTask(id);
+      // Deleted here, or not received from the other device yet: leave its block alone.
+      if (!t) continue;
+      const base = blockSlot(old.get(id)), mine = taskSlot(t);
+      let ev = current.get(id), theirs = blockSlot(ev);
+      if (theirs === null) continue;
+      const setSlot = (slot) => window.ZM.save("tasks", { ...findTask(id), scheduledDate: slot.slice(0, 10), scheduledTime: slot.slice(11) });
+      if (mine === theirs) {
+        if (ev && ev.title !== t.title && old.get(id)?.title === ev.title) await writeBlock(token, t);
+      } else if (mine === base || (theirs && theirs !== base)) {
+        if (theirs) { await setSlot(theirs); continue; }
+        // Not in the list: deleted in Google, moved far ahead, or another Google account.
+        const item = await googleApi(token, "GET", "/" + blockId(id)).catch((error) => {
+          if (error.status === 404 || error.status === 410) return null;
+          throw error;
+        });
+        if (item?.status === "cancelled") await setSlot("");
+        else if (item && blockSlot(mapGoogleEvent(item))) await setSlot(blockSlot(mapGoogleEvent(item)));
+      } else if (mine) await writeBlock(token, t);
+      else await removeFromGoogle(token, blockId(id));
+    }
+  }
+  async function setTaskBlocks(on) {
+    const token = await requestGoogleCalendarToken(false, true);
+    if (on) {
+      // Start clean: what this device saw while it was off says nothing about who changed what.
+      saveCachedEvents(loadCachedEvents().filter((ev) => !ev.taskId));
+      localStorage.setItem(TASK_BLOCKS_KEY, "1");
+      return syncGoogleCalendar();
+    }
+    await inTurn(async () => {
+      const today = localDay(new Date());
+      for (const ev of loadCachedEvents().filter((x) => x.taskId && x.date >= today)) await removeFromGoogle(token, ev.id);
+      localStorage.removeItem(TASK_BLOCKS_KEY);
+    });
+  }
+
+  async function fetchCalendarEvents(token) {
+    const [y, m, d] = weekStartDay().split("-").map(Number);
+    const params = {
+      timeMin: new Date(y, m - 1, d).toISOString(),
+      timeMax: new Date(Date.now() + SYNC_DAYS * 86400000).toISOString(),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "250",
+    };
+    const items = [];
+    for (let page = 0; page < 4; page++) {
+      const data = await googleApi(token, "GET", "", { params });
+      items.push(...(data.items || []));
+      if (!data.nextPageToken) break;
+      params.pageToken = data.nextPageToken;
+    }
+    return items.filter((item) => item.status !== "cancelled").map(mapGoogleEvent);
   }
 
   let lastCalendarSync = Number(localStorage.getItem("zminutes-gcal-synced") || 0);
   async function syncGoogleCalendar(quiet = false) {
     let token = await requestGoogleCalendarToken(false);
-    let res = await fetchCalendarEventsWithToken(token);
-
-    if (res.status === 401) {
-      clearCachedGoogleToken();
-      if (quiet) return; // never open a sign-in popup by itself
-      token = await requestGoogleCalendarToken(true);
-      res = await fetchCalendarEventsWithToken(token);
-    }
-
-    if (!res.ok) {
-      if (res.status === 403) {
-        throw new Error(
-          "Google Calendar API (403): turn on 'Google Calendar API' in Google Cloud Console and add your email to Test Users.",
-        );
+    let problem = null;
+    const count = await inTurn(async () => {
+      let events;
+      try {
+        events = await fetchCalendarEvents(token);
+      } catch (error) {
+        if (error.status !== 401) throw error;
+        if (quiet) return -1; // never open a sign-in popup by itself
+        token = await requestGoogleCalendarToken(true);
+        events = await fetchCalendarEvents(token);
       }
-      throw new Error(`Google Calendar API (${res.status}): could not load your events.`);
-    }
-
-    const data = await res.json();
-    const mapped = (data.items || [])
-      .filter((item) => item.status !== "cancelled")
-      .map((item) => {
-        const rawStart = item.start?.dateTime || item.start?.date || "";
-        const dt = rawStart ? new Date(rawStart) : new Date();
-        const yyyy = dt.getFullYear();
-        const mm2 = String(dt.getMonth() + 1).padStart(2, "0");
-        const dd2 = String(dt.getDate()).padStart(2, "0");
-        const hh2 = String(dt.getHours()).padStart(2, "0");
-        const min2 = String(dt.getMinutes()).padStart(2, "0");
-        const dateStr = item.start?.date || `${yyyy}-${mm2}-${dd2}`;
-        const datetimeLocal = item.start?.dateTime
-          ? `${yyyy}-${mm2}-${dd2}T${hh2}:${min2}`
-          : `${dateStr}T09:00`;
-        const timeStr = item.start?.dateTime
-          ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          : "All day";
-        const desc = (item.description || "").replace(/<[^>]+>/g, " ").trim();
-        const join = detectJoinInfo(desc, item.location || "", item.hangoutLink || "");
-        const attendees = (item.attendees || []).slice(0, 20).map((a) => ({
-          name: a.displayName || (a.email || "").split("@")[0] || "Guest",
-          role: a.organizer ? "Organizer" : a.email || "Participant",
-        }));
-        return {
-          id: item.id || crypto.randomUUID(),
-          source: "gcal",
-          title: item.summary || "Untitled Calendar Event",
-          date: dateStr,
-          datetimeLocal,
-          time: timeStr,
-          iso: item.start?.dateTime ? dt.toISOString() : "",
-          joinUrl: join.url,
-          joinLabel: join.label,
-          location: join.url || item.location || "",
-          context: [
-            join.url
-              ? `Meeting Link: ${join.url}`
-              : item.location
-                ? `Location: ${item.location}`
-                : "",
-            desc.slice(0, 400),
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          attendees,
-          agenda: extractAgendaLines(desc),
-        };
-      });
-
-    const existingIcs = loadCachedEvents().filter((x) => x.source === "ics");
-    const merged = [...mapped, ...existingIcs];
-    saveCachedEvents(merged);
+      const before = loadCachedEvents();
+      saveCachedEvents([...events, ...before.filter((x) => x.source === "ics")]);
+      lastCalendarSync = Date.now();
+      try { localStorage.setItem("zminutes-gcal-synced", String(lastCalendarSync)); } catch {}
+      const last = localDay(new Date(Date.now() + (SYNC_DAYS - 1) * 86400000));
+      try {
+        // An event moved in Google moves the meeting notes linked to it.
+        const old = new Map(before.filter((ev) => ev.source === "gcal").map((ev) => [ev.id, ev]));
+        for (const ev of events) {
+          const was = old.get(ev.id);
+          if (!was || ev.allDay || was.datetimeLocal === ev.datetimeLocal) continue;
+          const linked = (window.ZM?.data?.meetings || []).find((x) => x.calendarEventId === ev.id && x.date === was.datetimeLocal);
+          if (linked) await window.ZM.updateMeeting(linked.id, { date: ev.datetimeLocal, durationMin: eventMinutes(ev) });
+        }
+        if (taskBlocksOn() && tokenCanWrite() && window.ZM?.data) await syncTaskBlocks(token, before.filter((ev) => ev.source === "gcal"), events, last);
+      } catch (error) {
+        problem = error;
+      }
+      const today = localDay(new Date());
+      return events.filter((ev) => ev.date >= today && !ev.taskId).length;
+    });
+    if (count < 0) return;
     window.ZMCalendar?.refresh?.();
     renderCalendarWidget();
     checkUpcomingReminders();
-    lastCalendarSync = Date.now();
-    try { localStorage.setItem("zminutes-gcal-synced", String(lastCalendarSync)); } catch {}
-    if (!quiet) A.notice(`Synced ${mapped.length} upcoming event(s) from Google Calendar.`);
+    if (problem) throw new Error("Events were loaded, but not every change was synced: " + problem.message);
+    if (!quiet) A.notice(`Synced ${count} upcoming event(s) from Google Calendar.`);
   }
+
 
   window.ZMCalendar = {
     events: loadCachedEvents,
-    // Google / .ics events and imported company meetings, today onward.
-    items: () => scheduleItems(),
+    // Google / .ics events and imported company meetings, this week onward.
+    items: () => scheduleItems(weekStartDay()),
     // Meetings the Home schedule already lists (so Upcoming meetings can skip them).
     scheduledMeetingIds: () => new Set(scheduleItems().map((ev) => ev.meetingId).filter(Boolean)),
     sync: () => syncGoogleCalendar(),
+    connected: () => !!findGoogleClientId(),
+    authorize: () => requestGoogleCalendarToken(false, true),
+    event: (id) => findEvent(id),
+    create: (fields) => createEvent(fields),
+    update: (id, fields, notify) => updateEvent(id, fields, notify),
+    remove: (id, notify) => deleteEvent(id, notify),
+    taskBlocks: () => taskBlocksOn(),
+    setTaskBlocks: (on) => setTaskBlocks(on),
+    pushTask: (id) => pushTask(id),
     lastSync: () => lastCalendarSync,
     alerts: () => alertsEnabled(),
     toggleAlerts: () => toggleAlertsPermission(),
@@ -825,7 +1038,7 @@
     const zm = window.ZM;
     const model = window.ZMinutesModel;
     if (!zm || !model) {
-      throw new Error("Workspace chưa sẵn sàng, thử lại sau giây lát.");
+      throw new Error("The workspace is still loading. Try again in a second.");
     }
     // Imported company-calendar meetings already exist, and so does a
     // meeting started from this event before: open it, don't duplicate.
@@ -878,6 +1091,7 @@
       title: ev.title || "Calendar Meeting",
       calendarEventId: ev.id,
       date: ev.datetimeLocal || (ev.date ? `${ev.date}T09:00` : ""),
+      durationMin: ev.allDay ? 0 : eventMinutes(ev),
       location: ev.joinUrl || ev.location || "",
       cloudAudioAllowed: !!cfg.cloudAudio,
       stakeholders,
@@ -1235,7 +1449,7 @@
       start = new Date(Date.now() + 86400000);
       start.setHours(10, 0, 0, 0);
     }
-    const end = new Date(start.getTime() + 3600000);
+    const end = new Date(start.getTime() + ((!isFollowUp && window.ZM?.current?.()?.durationMin) || 60) * 60000);
 
     const dateLabel = start.toISOString().slice(0, 10);
     const body = [
@@ -1430,7 +1644,7 @@
   // without asking: on start, then every 15 minutes. Never opens a popup.
   let quietSyncing = false;
   function quietCalendarSync() {
-    if (quietSyncing || !getCachedGoogleToken() || Date.now() - lastCalendarSync < 14 * 60000) return;
+    if (!window.ZM?.ready || quietSyncing || !getCachedGoogleToken() || Date.now() - lastCalendarSync < 14 * 60000) return;
     quietSyncing = true;
     syncGoogleCalendar(true).then(() => window.ZMCalendar?.refresh?.(), () => {}).finally(() => { quietSyncing = false; });
   }

@@ -105,6 +105,8 @@
     if (kind === "meetings")
       Object.assign(r, {
         date: text(raw.date),
+        // Planned length in minutes; 0 means not set (shown as one hour).
+        durationMin: Number.isInteger(raw.durationMin) && raw.durationMin >= 5 && raw.durationMin <= 1440 ? raw.durationMin : 0,
         externalCalendarUid: text(raw.externalCalendarUid),
         // Google Calendar / Home-imported event this meeting was started from.
         calendarEventId: text(raw.calendarEventId),

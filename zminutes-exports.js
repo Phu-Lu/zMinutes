@@ -349,6 +349,7 @@
         "UID:" + m.id + "@zminutes",
         "DTSTAMP:" + stamp(Date.now()),
         "DTSTART:" + stamp(m.date),
+        "DTEND:" + stamp(new Date(m.date).getTime() + (m.durationMin || 60) * 60000),
         "SUMMARY:" + escape(m.title),
         "END:VEVENT",
       );

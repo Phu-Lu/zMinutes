@@ -362,6 +362,23 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .ev .t .sq.round:where(:scope, :scope *) { border-radius: 50%; }
 .ev .tag:where(:scope, :scope *) { margin-top: 4px; height: 20px; }
 .ev.done-ev:where(:scope, :scope *) { opacity: 0.5; }
+.week:where(:scope, :scope *) { user-select: none; }
+.week .col .ev .t:where(:scope, :scope *) { gap: 3px; font-size: 11px; white-space: nowrap; letter-spacing: -0.02em; }
+.week .col .ev .t .sq:where(:scope, :scope *) { width: 6px; height: 6px; }
+.week .col:where(:scope, :scope *) { cursor: cell; }
+.week .col .ev:not(.locked):where(:scope, :scope *) { cursor: grab; }
+.ev:focus-visible:where(:scope, :scope *) { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.ev .rs:where(:scope, :scope *) { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.ev .ev-edit:where(:scope, :scope *) { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: var(--bg-2); color: var(--text); opacity: 0; cursor: pointer; }
+.ev:hover .ev-edit:where(:scope, :scope *), .ev:focus-within .ev-edit:where(:scope, :scope *), .ev .ev-edit:focus-visible:where(:scope, :scope *) { opacity: 1; }
+.ev-ghost:where(:scope, :scope *) { position: absolute; left: 3px; right: 3px; z-index: 3; padding: 4px 7px; border: 1.5px dashed var(--cyan); border-radius: 7px; background: color-mix(in srgb, var(--cyan) 22%, var(--bg-2)); font-size: 12px; font-weight: 600; overflow: hidden; pointer-events: none; }
+.ev-ghost.saving:where(:scope, :scope *) { opacity: 0.6; }
+.week .ad-label:where(:scope, :scope *) { padding: 6px 8px 6px 0; text-align: right; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.week .ad:where(:scope, :scope *) { min-width: 0; padding: 3px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.week .ad .ev:where(:scope, :scope *) { position: relative; left: auto; right: auto; }
+.week .ad .ev + .ev:where(:scope, :scope *) { margin-top: 3px; }
+.cal-sub .tip:where(:scope, :scope *) { font-weight: 400; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+@media (hover: none) { .ev .ev-edit:where(:scope, :scope *) { opacity: 1; } }
 .now-line:where(:scope, :scope *) { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); z-index: 2; pointer-events: none; }
 .now-line:where(:scope, :scope *)::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .month:where(:scope, :scope *) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -424,6 +441,8 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .modal form:where(:scope, :scope *) { padding: 22px; display: grid; gap: 14px; }
 .modal h3:where(:scope, :scope *) { margin: 0; font-size: 18px; }
 .modal label:where(:scope, :scope *) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.modal .modal-error:where(:scope, :scope *) { margin: 0; color: #f87171; font-weight: 600; }
+.modal label.check-row:where(:scope, :scope *) { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .modal .field:where(:scope, :scope *), .modal textarea:where(:scope, :scope *) { width: 100%; }
 .modal textarea:where(:scope, :scope *) { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--bg-2); min-height: 80px; resize: vertical; }
 .modal .two:where(:scope, :scope *) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -466,7 +485,9 @@ button:where(:scope, :scope *) { cursor: pointer; }
   .agenda:where(:scope, :scope *) { display: flex; flex-direction: column; gap: 16px; }
   .agenda h4:where(:scope, :scope *) { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
   .agenda h4.today:where(:scope, :scope *) { color: var(--cyan); }
-  .agenda .ev:where(:scope, :scope *) { position: static; display: block; padding: 10px 12px; font-size: 14px; }
+  .agenda .ev:where(:scope, :scope *) { position: relative; left: auto; right: auto; display: block; padding: 10px 44px 10px 12px; font-size: 14px; }
+  .agenda .ev .ev-edit:where(:scope, :scope *) { opacity: 1; width: 36px; height: 36px; }
+  .cal-sub .tip:where(:scope, :scope *) { display: none; }
   .agenda .ev + .ev:where(:scope, :scope *) { margin-top: 8px; }
   .ws-title:where(:scope, :scope *) { font-size: 20px; }
 }

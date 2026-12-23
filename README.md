@@ -1,5 +1,16 @@
 # zMinutes
 
+## Two-way Google Calendar (build 89)
+
+On the Calendar page (day and week), drag on an empty slot to add a meeting or a task, drag an event to move it, drag its bottom edge to change its length, or press its pencil to edit it. On phones, use the pencil in the list and **Add meeting**. Escape cancels a drag; times snap to 15 minutes.
+
+- Changes to Google events are written to Google first; if Google refuses, nothing changes here. Linked meeting notes move with the event, also when it was moved in Google (at the next sync). Changing the date inside the meeting editor does not change Google.
+- Meetings with guests ask first: change and email guests, change without email, or cancel. For repeating events only that occurrence changes. Events of other organizers, all-day events and imported .ics events are read-only.
+- **Tasks on Google** (off by default, per device) shows scheduled tasks from today on as private busy blocks. Moving a block in Google moves the task; deleting it unschedules the task. If both sides changed, Google wins. Turning it off deletes the blocks from today on.
+- Only the primary calendar is used: this week and the next 60 days. The OAuth scope is now `calendar.events` (it was read-only), so Google asks for permission once more.
+
+Meetings have a new `durationMin` field. Tested by `tests/calendar-edit.browser.cjs` against a simulated Google Calendar.
+
 ## Google Calendar on Home (build 87)
 
 Home → Today's meetings has **Sync Google**, the last sync time and a **Reminders** on/off button (a chime and notification 10 min and 1 min before a meeting); the Calendar page has the same buttons. After a sync, Home and Calendar redraw at once. Below today's meetings, **Coming up** lists the next 7 days. While the Google sign-in from this browser session is still valid, events refresh by themselves on start and every 15 minutes; this never opens a sign-in popup. Tested by `tests/calendar-sync.browser.cjs`.
@@ -145,7 +156,7 @@ Notes uses a Tiptap rich-text editor with structured JSON, bold, italic, underli
 
 Tasks can have an explicit reminder date/time. If no reminder is set, an unfinished task is highlighted as due or overdue from 9:00 on its due day. Meetings are highlighted when they are within 30 minutes of starting. zMinutes shows reminders when the app is open; Settings can also request browser notifications. A closed PWA cannot guarantee scheduled delivery. Telegram bot delivery while the app is closed requires a separate scheduled cloud job with a protected bot token and a readable copy of reminder data; this is not implemented in the local-only app.
 
-Calendar accepts an `.ics` file exported from Google Calendar, Outlook, or another company calendar. It imports events into the selected project, preserves existing imported meetings on re-import, and does not overwrite notes. Time zones and all-day events are handled; recurring series are not expanded automatically, so export individual occurrences if needed. Direct account-to-account calendar sync is not implemented yet.
+Calendar accepts an `.ics` file exported from Google Calendar, Outlook, or another company calendar. It imports events into the selected project, preserves existing imported meetings on re-import, and does not overwrite notes. Time zones and all-day events are handled; recurring series are not expanded automatically, so export individual occurrences if needed. For two-way Google Calendar sync, see the top of this file.
 
 ## Updates and development checks
 
