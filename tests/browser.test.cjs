@@ -107,6 +107,7 @@ const server = http.createServer((req, res) => {
     const fmt = (cmd) => page.locator(`#noteToolbar [data-fmt="${cmd}"]`).click();
     await fmt("bold");
     assert.match(await note.innerHTML(), /<strong>text<\/strong>/);
+    await page.locator("#noteToolbar [data-more]").click();
     await fmt("underline");
     assert.match(await note.innerHTML(), /<u>/);
     await fmt("strike");
@@ -721,6 +722,7 @@ const server = http.createServer((req, res) => {
     );
     await page.evaluate((meetingId) => ZM.open(meetingId, "note"), id);
     const clipToDelete = await page.evaluate(() => ZM.current().recordings[0]);
+    await page.locator("#recordingsLabel").click();
     await page.locator(`[data-delete-recording="${clipToDelete.id}"]`).click();
     await page.locator("#modal [value=ok]").click();
     await page.waitForFunction(
@@ -770,6 +772,7 @@ const server = http.createServer((req, res) => {
     console.log(
       "PASS: audio deletion persists while transcripts remain ordered",
     );
+    await page.locator("#translateLabel").click();
     await page.locator("#translationLanguage").selectOption("");
     await page.locator("#translateTranscriptBtn").click();
     await page.waitForFunction(() => document.getElementById("appNotice").textContent.includes("target language"));
@@ -875,6 +878,7 @@ const server = http.createServer((req, res) => {
     await page.route("https://generativelanguage.googleapis.com/**", (route) =>
       route.fulfill({ json: { candidates: [{ content: { parts: [{ text: "NEW TRANSLATED WAREHOUSE FINDING. The receiving area has limited space for the next delivery and the current storage layout blocks a loading path. The site team needs to check capacity, mark blocked zones, and confirm a revised layout. Operations should receive the updated plan before the delivery date." }] } }] } }),
     );
+    await page.locator("#translateLabel").click();
     await page.locator("#translateTranscriptBtn").click();
     await page.waitForFunction(() => document.getElementById("translationOutput").textContent.includes("NEW TRANSLATED"));
     await page.locator("#addTranslationToNotesBtn").click();
@@ -1148,7 +1152,8 @@ const server = http.createServer((req, res) => {
       assert.ok(layout.scrollWidth <= layout.viewport + 1, `${name}: horizontal overflow`);
       assert.ok(layout.toolbar.width > 0 && layout.toolbar.right <= layout.viewport + 1, `${name}: toolbar clipped`);
       if (name === "desktop") assert.ok(layout.tasksLeft >= layout.writer.right, "desktop: tasks must sit beside notes");
-      assert.ok(layout.context.top >= layout.writer.bottom, `${name}: audio must follow notes`);
+      if (name === "desktop") assert.ok(layout.context.left >= layout.writer.right, "desktop: audio must sit beside notes");
+      else assert.ok(layout.context.top >= layout.writer.bottom, `${name}: audio must follow notes`);
       await page.screenshot({ path: path.join(root, "test-results", `notes-redesign-${name}.png`), fullPage: true });
       await page.screenshot({ path: path.join(root, "test-results", `notes-redesign-${name}-viewport.png`) });
     }

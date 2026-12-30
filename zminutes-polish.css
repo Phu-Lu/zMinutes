@@ -1154,15 +1154,15 @@ body:where(:scope, :scope *) {
 
 /* Sticky Right Context Column + Collapsible Audio & Transcript Cards */
 @media (min-width: 960px) {
-  #notePanel .notes-context:where(:scope, :scope *) {
+  #recordPanel .notes-context:where(:scope, :scope *) {
     position: sticky;
     top: 14px;
     align-self: start;
   }
 }
 
-#notePanel .notes-audio:where(:scope, :scope *),
-#notePanel .transcript-card:where(:scope, :scope *) {
+#recordPanel .notes-audio:where(:scope, :scope *),
+#recordPanel .transcript-card:where(:scope, :scope *) {
   background: var(--zm-surface);
   border: 1px solid var(--zm-border);
   border-radius: 14px;
@@ -1170,44 +1170,44 @@ body:where(:scope, :scope *) {
   box-shadow: var(--zm-shadow-xs);
 }
 
-#notePanel .notes-side-head:where(:scope, :scope *) {
+#recordPanel .notes-side-head:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-#notePanel .notes-side-head h2:where(:scope, :scope *) {
+#recordPanel .notes-side-head h2:where(:scope, :scope *) {
   margin: 0;
   font-size: 14px;
 }
 
-#notePanel .notes-side-head span:where(:scope, :scope *) {
+#recordPanel .notes-side-head span:where(:scope, :scope *) {
   margin-left: auto;
   font-size: 12px;
   color: var(--zm-text-muted);
 }
 
-#notePanel .notes-audio.is-collapsed > :not(.notes-side-head):not(.record-strip):where(:scope, :scope *) {
+#recordPanel .notes-audio.is-collapsed > :not(.notes-side-head):not(.record-strip):where(:scope, :scope *) {
   display: none !important;
 }
 
-#notePanel .notes-audio.is-collapsed .record-strip:where(:scope, :scope *) {
+#recordPanel .notes-audio.is-collapsed .record-strip:where(:scope, :scope *) {
   margin-top: 8px;
   margin-bottom: 0;
 }
 
-#notePanel .transcript-card .card-title:where(:scope, :scope *) {
+#recordPanel .transcript-card .card-title:where(:scope, :scope *) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-#notePanel .transcript-card .card-title small:where(:scope, :scope *) {
+#recordPanel .transcript-card .card-title small:where(:scope, :scope *) {
   margin-left: auto;
 }
 
-#notePanel .transcript-card.is-collapsed > :not(.card-title):where(:scope, :scope *) {
+#recordPanel .transcript-card.is-collapsed > :not(.card-title):where(:scope, :scope *) {
   display: none !important;
 }
 

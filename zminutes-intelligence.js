@@ -974,6 +974,7 @@
     const text = currentTranslation();
     $("translationPanel").hidden = !text;
     $("translationOutput").textContent = text;
+    if (text) $("translateBox").open = true;
     const draft = A.translation;
     const sameSource = draft?.meetingId === A.meetingId && draft.source === transcriptText();
     const languages = sameSource ? draft.detectedLanguages || [] : [];

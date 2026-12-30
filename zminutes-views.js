@@ -353,11 +353,16 @@
     $("meetingCloudAudioEnabled").checked = m.cloudAudioAllowed;
     $("liveCloudHelpBtn").hidden = m.cloudAudioAllowed;
     $("liveCloudHint").textContent = m.cloudAudioAllowed
-      ? "Optional: sends audio every 20 seconds using your transcription model and key. May increase API costs. Off for each new recording. Tick “Translate live” in the live panel to translate each chunk into the language chosen under Meeting transcript → To."
-      : "Live draft needs cloud transcription permission for this meeting. Use the button above to review and enable it.";
+      ? "Optional: sends audio every 20 seconds using your transcription model and key. May increase API costs. Off for each new recording. Tick “Translate live” in the live panel to translate each chunk into the language chosen under Transcript → Translate → To."
+      : "Live draft needs cloud transcription permission for this meeting. Use “Cloud transcription permission” to review and enable it.";
     $("solutionGroundingInput").checked = m.solutionGrounding;
-    $("transcriptCombined").textContent =
-      ZMinutesModel.fullTranscript(m) || "No transcript yet.";
+    if ($("recordPanel").dataset.meeting !== m.id) {
+      $("recordPanel").dataset.meeting = m.id;
+      $("transcriptCombined").classList.remove("is-open");
+      $("translateBox").open = false;
+      $("recordingsBox").open = m.recordings.filter((r) => r.audioId).length < 2;
+    }
+    A.showTranscript(m);
     $("manualTranscriptLabel").textContent = m.transcript.trim() ? "Additional text · saved" : "Add text";
     if ($("manualTranscript").dataset.meeting !== m.id) {
       $("manualTranscript").open = false;
@@ -378,6 +383,8 @@
     const recordings = m.recordings.filter((r) => r.audioId);
     if (!recordings.some((r) => r.id === A.selectedRecordingId))
       A.selectedRecordingId = recordings.at(-1)?.id || null;
+    $("recordingsBox").hidden = !recordings.length;
+    $("recordingsLabel").textContent = `Recordings (${recordings.length})`;
     $("recordingList").innerHTML = recordings
       .map((r, i) => {
         const transcribed = m.transcriptSegments.some(
@@ -406,6 +413,13 @@
     }
     A.resizePrompts();
     A.loadImages();
+  };
+  A.showTranscript = (m) => {
+    const box = $("transcriptCombined"), more = $("transcriptExpandBtn"), open = box.classList.contains("is-open");
+    box.textContent = ZMinutesModel.fullTranscript(m, { compact: true }) || "No transcript yet.";
+    more.hidden = !open && box.scrollHeight <= box.clientHeight + 4;
+    more.textContent = open ? "Show less" : "Show all";
+    more.setAttribute("aria-expanded", String(open));
   };
   A.renderSection = () => {
     const box = $("placeholderView");

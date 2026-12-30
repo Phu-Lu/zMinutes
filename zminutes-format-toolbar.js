@@ -45,25 +45,15 @@
       btn("bold", "Bold (Ctrl+B)", "<strong>B</strong>") +
       btn("italic", "Italic (Ctrl+I)", "<em>I</em>") +
       btn("underline", "Underline (Ctrl+U)", "<u>U</u>") +
-      btn("strike", "Strikethrough (Ctrl+Shift+S)", "<s>S</s>") +
       sep +
       `<span class="zm-fmt-split">${btn("color", "Text color", '<span class="zm-fmt-a">A</span><span class="zm-fmt-swatch" data-swatch="color"></span>')}${btn("colorMenu", "Choose text color", I.caret, 'aria-haspopup="true"')}</span>` +
       `<span class="zm-fmt-split">${btn("highlight", "Highlight", '<span class="zm-fmt-ab">ab</span><span class="zm-fmt-swatch" data-swatch="highlight"></span>')}${btn("highlightMenu", "Choose highlight color", I.caret, 'aria-haspopup="true"')}</span>` +
-      btn("clear", "Clear formatting", I.clear) +
       sep +
       btn("bullet", "Bulleted list (Ctrl+Shift+8)", I.bullet) +
       btn("ordered", "Numbered list (Ctrl+Shift+7)", I.ordered) +
       btn("task", "Checklist (Ctrl+Shift+9)", I.task) +
-      btn("outdent", "Decrease indent (Shift+Tab)", I.outdent) +
-      btn("indent", "Increase indent (Tab)", I.indent) +
-      sep +
-      btn("alignLeft", "Align left", I.left) +
-      btn("alignCenter", "Center", I.center) +
-      btn("alignRight", "Align right", I.right) +
       sep +
       btn("linkMenu", "Link (Ctrl+K)", I.link, 'aria-haspopup="true"') +
-      btn("tableMenu", "Insert table", I.table, 'aria-haspopup="true"') +
-      btn("hr", "Divider line", I.hr) +
       (options.onImage ? btn("image", "Insert picture", I.image) : "") +
       `<span class="zm-fmt-table" hidden>${sep}` +
       btn("addRow", "Add row below", "+ Row") +
@@ -74,7 +64,22 @@
       `</span>` +
       '<span class="zm-fmt-spacer"></span>' +
       btn("undo", "Undo (Ctrl+Z)", I.undo) +
-      btn("redo", "Redo (Ctrl+Y)", I.redo)
+      btn("redo", "Redo (Ctrl+Y)", I.redo) +
+      '<button type="button" class="zm-fmt-btn" data-more title="More formatting" aria-label="More formatting" aria-expanded="false">⋯</button>' +
+      '<span class="zm-fmt-more" hidden>' +
+      btn("strike", "Strikethrough (Ctrl+Shift+S)", "<s>S</s>") +
+      btn("clear", "Clear formatting", I.clear) +
+      sep +
+      btn("outdent", "Decrease indent (Shift+Tab)", I.outdent) +
+      btn("indent", "Increase indent (Tab)", I.indent) +
+      sep +
+      btn("alignLeft", "Align left", I.left) +
+      btn("alignCenter", "Center", I.center) +
+      btn("alignRight", "Align right", I.right) +
+      sep +
+      btn("tableMenu", "Insert table", I.table, 'aria-haspopup="true"') +
+      btn("hr", "Divider line", I.hr) +
+      "</span>"
     );
   }
 
@@ -287,6 +292,15 @@
       if (event.target.closest("button")) event.preventDefault();
     });
     bar.addEventListener("click", (event) => {
+      const more = event.target.closest("[data-more]");
+      if (more) {
+        const extra = bar.querySelector(".zm-fmt-more");
+        extra.hidden = !extra.hidden;
+        more.classList.toggle("is-active", !extra.hidden);
+        more.setAttribute("aria-expanded", String(!extra.hidden));
+        if (!extra.hidden) extra.scrollIntoView({ block: "nearest", inline: "end" });
+        return;
+      }
       const b = event.target.closest("[data-fmt]");
       if (!b || !editor?.isEditable || b.disabled) return;
       const cmd = b.dataset.fmt;

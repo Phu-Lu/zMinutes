@@ -112,15 +112,80 @@ button.primary:hover:where(:scope, :scope *), .primary:hover:where(:scope, :scop
 dialog:where(:scope, :scope *)::backdrop { background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(3px); }
 }
 
-/* The meeting editor as the left column of the Project workspace. */
+/* The meeting editor as the left column of the Project workspace, with the
+   recording and transcript cards on the right. Every card: 12px corners, 14px padding. */
 @scope (:root) to (.zp) {
   #wsShell #editorView:where(:scope, :scope *) { min-width: 0; padding: 0; }
-  #wsShell .notes-workspace:where(:scope, :scope *) { display: flex; flex-direction: column; gap: 16px; }
-  #wsShell .notes-writing:where(:scope, :scope *), #wsShell .notes-context:where(:scope, :scope *) { width: 100%; min-width: 0; max-width: none; }
-  #wsShell .meeting-header:where(:scope, :scope *) { display: block; padding: 18px 20px; border-radius: 14px; background: #162032; border: 1px solid #263248; margin-bottom: 14px; }
-  #wsShell .meeting-header .title-input:where(:scope, :scope *) { font-size: 22px; width: 100%; }
-  #wsShell .meta-row:where(:scope, :scope *) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  #wsShell .meta-row > *:where(:scope, :scope *) { flex: 0 1 auto; min-width: 0; }
-  #wsShell .meta-row #locationInput:where(:scope, :scope *) { flex: 1 1 220px; }
-  #wsShell .tabs:where(:scope, :scope *) { width: 100%; overflow-x: auto; }
+  #wsShell .notes-workspace:where(:scope, :scope *) { display: block; margin: 0; }
+  #wsShell #notePanel:where(:scope, :scope *) { background: none !important; border: 0; }
+  #wsShell .notes-writing:where(:scope, :scope *) { width: 100%; min-width: 0; max-width: none; background: none !important; box-shadow: none; }
+
+  #wsShell .meeting-header:where(:scope, :scope *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 10px 14px; border-radius: 12px; background: #162032; border: 1px solid #263248; margin-bottom: 10px; }
+  #wsShell .meeting-header > div:first-child:where(:scope, :scope *) { display: contents; }
+  #wsShell .meeting-header .title-input:where(:scope, :scope *) { grid-area: 1 / 1; width: 100%; font-size: 19px; }
+  #wsShell .meeting-header .status:where(:scope, :scope *) { grid-area: 1 / 2; width: auto; display: flex; align-items: center; gap: 6px; }
+  #wsShell .meeting-header .status > #moreBtn:where(:scope, :scope *) { display: none; }
+  #wsShell #zmFollowUpMenu > summary:where(:scope, :scope *) { min-width: 36px; height: 32px; min-height: 32px; padding: 0 8px; justify-content: center; border: 0; font-size: 18px; }
+  #wsShell #zmFollowUpMenu #moreBtn:where(:scope, :scope *) { color: #f87171; }
+  #wsShell .meta-row:where(:scope, :scope *) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 0; }
+  #wsShell .meta-row > *:where(:scope, :scope *) { flex: 0 1 auto; min-width: 0; height: 32px; min-height: 32px; padding-block: 0; }
+  #wsShell .meta-row #locationInput:where(:scope, :scope *) { flex: 1 1 140px; }
+  #wsShell .meta-row .project-picker:where(:scope, :scope *) { max-width: 200px; background: transparent !important; border-color: transparent !important; }
+
+  #wsShell .tabs:where(:scope, :scope *) { width: 100%; overflow-x: auto; margin: 0 0 10px; padding: 3px; }
+  #wsShell .tabs .tab:where(:scope, :scope *) { height: 34px; min-height: 34px; padding-block: 0; }
+
+  #wsShell .notes-compose:where(:scope, :scope *) { border-color: #263248 !important; border-radius: 12px; }
+  #wsShell .note-editor-shell:where(:scope, :scope *) { padding: 0 !important; min-height: 0; border: 0; background: #0b1220 !important; }
+  #wsShell .note-wysiwyg:where(:scope, :scope *) { min-height: max(320px, calc(100vh - 420px)); padding: 16px 18px; font-size: 15px; line-height: 1.6; }
+  #wsShell .quick-actions:where(:scope, :scope *) { margin: 0; padding: 10px 0 0; }
+  #wsShell .quick-actions .quick:where(:scope, :scope *) { height: 30px; min-height: 30px; padding: 0 12px; }
+  /* Stay below the app bar while a long note scrolls. */
+  :is(#_, html) :is(#__, body) #wsShell .zm-fmt:where(:scope, :scope *) { top: var(--topbar-h); z-index: 5; }
+  @media (min-width: 560px) {
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt:where(:scope, :scope *) { flex-wrap: wrap; overflow: visible; padding-bottom: 5px; }
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt .zm-fmt-more:where(:scope, :scope *) { flex: 1 0 100%; }
+  }
+  @media (min-width: 560px) {
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt .zm-fmt-btn:where(:scope, :scope *) { min-width: 26px; padding: 0 3px; }
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt .zm-fmt-style:where(:scope, :scope *) { min-width: 84px; padding: 0 5px; }
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt .zm-fmt-split > .zm-fmt-btn:last-child:where(:scope, :scope *) { min-width: 16px; padding: 0; }
+    :is(#_, html) :is(#__, body) #wsShell .zm-fmt .zm-fmt-sep:where(:scope, :scope *) { margin: 6px 2px; }
+  }
+  #wsShell #noteMigrationStatus:where(:scope, :scope *) { margin: 6px 0 0; }
+  #wsShell #noteMigrationStatus:empty:where(:scope, :scope *) { display: none; }
+
+  #recordPanel.notes-context:where(:scope, :scope *) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; position: static; }
+  #recordPanel :is(.notes-audio, .transcript-card):where(:scope, :scope *) { padding: 10px 14px; border-radius: 12px; background: #162032 !important; border: 1px solid #263248; box-shadow: none; }
+  #recordPanel .notes-side-head:where(:scope, :scope *) { margin: 0; padding: 0; border: 0; background: none; gap: 8px; flex-wrap: nowrap; }
+  #recordPanel .notes-side-head span:where(:scope, :scope *) { margin-left: 0; }
+  #recordPanel .record-actions:where(:scope, :scope *) { display: flex; gap: 4px; }
+  #recordPanel .record-btn:where(:scope, :scope *) { min-height: 36px; padding-block: 0; }
+  #recordPanel .live-option-row:where(:scope, :scope *) { margin: 6px 0 0; justify-content: flex-start; gap: 2px 14px; }
+  #recordPanel .live-option-row > .link-btn:where(:scope, :scope *) { flex: 0 1 auto; min-height: 28px; padding: 0; font-size: 12.5px; }
+  #recordPanel .hint-box .hint-body:where(:scope, :scope *) { left: auto; right: 0; }
+  #recordPanel .record-status:where(:scope, :scope *) { margin: 6px 0 0; }
+  #recordPanel .notes-audio audio:where(:scope, :scope *) { width: 100%; height: 36px; margin-top: 8px; }
+
+  #recordPanel summary:where(:scope, :scope *) { list-style: none; }
+  #recordPanel :is(.recordings-box, .manual-transcript) > summary:where(:scope, :scope *) { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--dk-cyan); cursor: pointer; }
+  #recordPanel :is(.recordings-box, .manual-transcript) > summary:where(:scope, :scope *)::after { content: "▾"; font-size: 11px; }
+  #recordPanel :is(.recordings-box, .manual-transcript)[open] > summary:where(:scope, :scope *)::after { content: "▴"; }
+  #recordPanel .recording-list:where(:scope, :scope *) { margin: 4px 0 0; gap: 4px; max-height: 230px; overflow-y: auto; scrollbar-width: thin; }
+  #recordPanel .recording-list .file-row:where(:scope, :scope *) { padding: 0 0 0 10px; align-items: center; border-radius: 8px; }
+
+  #recordPanel .card-title:where(:scope, :scope *) { flex-wrap: nowrap; margin: 0; }
+  #recordPanel .card-title strong:where(:scope, :scope *) { flex: 1; min-width: 0; color: var(--dk-text); font-size: 14px; }
+  #recordPanel .card-title .transcript-actions:where(:scope, :scope *) { display: flex; flex: 0 0 auto; margin: 0; gap: 4px; align-items: center; }
+  #recordPanel .card-title .transcript-actions > .secondary:where(:scope, :scope *) { flex: none; min-height: 32px; height: 32px; padding: 0 10px; font-size: 12.5px; }
+  #recordPanel .transcript-combined:where(:scope, :scope *) { margin: 8px 0 0; max-height: 200px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; scrollbar-width: thin; }
+  #recordPanel .transcript-combined.is-open:where(:scope, :scope *) { max-height: none; }
+  #recordPanel .transcript-tools:where(:scope, :scope *) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 4px; }
+  #recordPanel .transcript-tools > .link-btn:where(:scope, :scope *) { order: 1; margin-left: auto; padding: 0; min-height: 32px; font-size: 13px; }
+  #recordPanel .manual-transcript:where(:scope, :scope *) { margin: 0; border: 0; }
+  #recordPanel .manual-transcript[open]:where(:scope, :scope *) { flex: 1 0 100%; }
+  #recordPanel .transcript-translate:where(:scope, :scope *) { margin: 4px 0 0; }
+  #recordPanel .transcript-action-status:where(:scope, :scope *) { margin: 4px 0 0 !important; min-height: 0; }
+  #recordPanel .transcript-action-status:empty:where(:scope, :scope *) { display: none; }
+  @media (max-width: 960px) { #wsShell .note-wysiwyg:where(:scope, :scope *) { min-height: 240px; } }
 }

@@ -32,7 +32,9 @@ const server = http.createServer((req, res) => {
         await ZM.save("meetings", { id: "m1", projectId: "p1", title: "Kickoff" });
       });
       const button = (action, extra = "") => page.locator(`.ws-title [data-action="${action}"][data-project]${extra}`).locator("visible=true");
+      const menu = () => page.locator('.ws-title [data-action="menu"]').locator("visible=true").click();
       const rename = async (id, name) => {
+        await menu();
         await button("edit-project").click();
         await page.locator("#modal[open] [name=name]").fill(name);
         await page.locator("#modal .btn.primary").click();
@@ -56,6 +58,7 @@ const server = http.createServer((req, res) => {
       await closed();
       assert.equal(await iconOf("p1"), "🚀");
       assert.match(await page.locator(".ws-title").locator("visible=true").textContent(), /🚀/);
+      await menu();
       await button("edit-project").click();
       assert.equal(await page.evaluate(() => document.activeElement.name), "name");
       await page.click("#modal .icon-btn");
@@ -82,6 +85,7 @@ const server = http.createServer((req, res) => {
       // The neighbours carry data-project too.
       for (const section of ["field", "files"]) {
         await page.evaluate(() => ZM.navigate("project", "p1"));
+        await menu();
         await button("go-legacy", `[data-section="${section}"]`).click();
         await page.waitForFunction((s) => ZM.section === s && ZM.project === "p1", section);
       }

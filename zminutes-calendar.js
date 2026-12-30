@@ -133,7 +133,7 @@
     return btn;
   }
 
-  function bindCollapsibleCard({ key, label, container, headerEl, insertTarget, collapsedClass = "is-collapsed" }) {
+  function bindCollapsibleCard({ key, label, container, headerEl, insertTarget, collapsedClass = "is-collapsed", headerClick = true }) {
     if (!container || !headerEl) return;
 
     const applyState = () => {
@@ -161,7 +161,7 @@
         headerEl.append(btn);
       }
 
-      if (!headerEl.dataset.zmFoldHeaderBound) {
+      if (headerClick && !headerEl.dataset.zmFoldHeaderBound) {
         headerEl.dataset.zmFoldHeaderBound = "1";
         headerEl.classList.add("zm-fold-header-clickable");
         headerEl.addEventListener("click", (ev) => {
@@ -176,20 +176,7 @@
   }
 
   function applyWorkspaceCollapsibles() {
-    const meetingHeader = document.querySelector("#editorView .meeting-header");
-    const statusArea = meetingHeader?.querySelector(".status");
-    const moreBtn = $("moreBtn");
-    if (meetingHeader && statusArea) {
-      bindCollapsibleCard({
-        key: "meetingMeta",
-        label: "meeting details",
-        container: meetingHeader,
-        headerEl: statusArea,
-        insertTarget: moreBtn,
-      });
-    }
-
-    const audioSection = document.querySelector("#notePanel .notes-audio");
+    const audioSection = document.querySelector("#recordPanel .notes-audio");
     const audioHead = audioSection?.querySelector(".notes-side-head");
     if (audioSection && audioHead) {
       bindCollapsibleCard({
@@ -197,10 +184,11 @@
         label: "Audio panel",
         container: audioSection,
         headerEl: audioHead,
+        headerClick: false, // the row holds Record: a near miss must not fold the card
       });
     }
 
-    const transcriptCard = document.querySelector("#notePanel .transcript-card");
+    const transcriptCard = document.querySelector("#recordPanel .transcript-card");
     const transcriptHead = transcriptCard?.querySelector(".card-title");
     if (transcriptCard && transcriptHead) {
       bindCollapsibleCard({
@@ -1607,9 +1595,9 @@
     const menu = document.createElement("details");
     menu.id = "zmFollowUpMenu";
     menu.innerHTML =
-      `<summary class="secondary" title="Add this meeting or schedule follow-up in Calendar">Calendar ▾</summary>` +
+      `<summary class="ghost" title="Meeting menu" aria-label="Meeting menu">⋯</summary>` +
       `<div class="zm-cal-drop" role="menu">` +
-      `<span class="zm-cal-drop-label">This meeting</span>` +
+      `<span class="zm-cal-drop-label">Add to calendar</span>` +
       `<button type="button" class="ghost" id="zmCalCurGoogle">Add to Google Calendar</button>` +
       `<button type="button" class="ghost" id="zmCalCurOutlook">Add to Outlook / Teams</button>` +
       `<button type="button" class="ghost" id="zmCalCurIcs">Download .ics invite</button>` +
@@ -1618,13 +1606,14 @@
       `<button type="button" class="ghost" id="zmCalOutGoogle">Google Calendar Follow-up</button>` +
       `<button type="button" class="ghost" id="zmCalOutOutlook">Outlook / Teams Follow-up</button>` +
       `<button type="button" class="ghost" id="zmCalOutIcs">Download Follow-up .ics</button>` +
+      `<hr>` +
       `</div>`;
 
+    headerStatus.append(menu);
     const moreBtn = $("moreBtn");
-    if (moreBtn && moreBtn.parentElement === headerStatus) {
-      headerStatus.insertBefore(menu, moreBtn);
-    } else {
-      headerStatus.append(menu);
+    if (moreBtn) {
+      menu.querySelector(".zm-cal-drop").append(moreBtn);
+      moreBtn.addEventListener("click", () => { menu.open = false; });
     }
 
     $("zmCalCurGoogle").onclick = () => {

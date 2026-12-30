@@ -264,18 +264,21 @@
           (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)
         );
       });
-  const fullTranscript = (meeting) =>
-    [
-      text(meeting.transcript),
+  // compact: for the on-screen window, without the blank lines inside a recording.
+  const fullTranscript = (meeting, { compact = false } = {}) => {
+    const tidy = (value) => (compact ? text(value).trim().replace(/\n\s*\n/g, "\n") : text(value));
+    return [
+      tidy(meeting.transcript),
       ...orderedSegments(meeting).map((segment, i) => {
         const recording = list(meeting.recordings).find(
           (item) => item.id === segment.recordingId,
         );
-        return `${recording?.label || "Recording " + (i + 1)}:\n${text(segment.text)}`;
+        return `${recording?.label || "Recording " + (i + 1)}:\n${tidy(segment.text)}`;
       }),
     ]
       .filter(Boolean)
       .join("\n\n");
+  };
   function reduce(operations) {
     const byId = new Map();
     for (const op of operations) {

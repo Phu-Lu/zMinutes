@@ -189,3 +189,10 @@
   :is(#_, html) :is(#__, body) .zm-fmt > [data-fmt="image"]:where(:scope, :scope *) { order: -1; }
 }
 }
+
+@scope (:root) to (.zp) {
+  /* Less used formatting: its own row on wide screens, inline on phones. */
+  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-more:where(:scope, :scope *) { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+  :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-more[hidden]:where(:scope, :scope *) { display: none; }
+  @media (min-width: 700px) { :is(#_, html) :is(#__, body) .zm-fmt .zm-fmt-more:where(:scope, :scope *) { flex: 1 0 100%; } }
+}

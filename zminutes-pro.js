@@ -438,9 +438,9 @@
   }
 
   // ---------- Screen: Project (no meeting open) and the workspace column ----------
-  function projectHead(p) {
+  function projectHead(p, extra = "", all = "") {
     const fieldCount = A.data.fieldNotes.filter((f) => f.projectId === p.id).length;
-    return `<div class="ws-title">${titleIcon(p, "📁")} ${esc(p.name)} <span class="actions"><button class="btn" data-action="go-timeline" data-project="${p.id}">${icon("gantt")} Timeline</button><button class="btn" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button class="btn" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder")} Files</button><button class="btn" data-action="join" data-project="${p.id}">${icon("video")} Join Meet</button><button class="btn" data-action="share-project" data-project="${p.id}">${icon("share")} Share</button><button class="btn" data-action="edit-project" data-project="${p.id}">${icon("settings")} Project settings</button></span></div>`;
+    return `<div class="ws-title">${titleIcon(p, "📁")} <span class="ws-name">${esc(p.name)}</span> ${extra}<span class="actions"><button class="btn sm" data-action="join" data-project="${p.id}">${icon("video", "sm")} Join Meet</button><span class="menu-wrap"><button class="btn sm" data-action="menu" aria-haspopup="menu" aria-label="Project menu" title="Project menu">Project ▾</button><span class="menu-pop" role="menu" hidden>${all}<button role="menuitem" class="menu-item" data-action="go-timeline" data-project="${p.id}">${icon("gantt", "sm")} Timeline</button><button role="menuitem" class="menu-item" data-action="go-legacy" data-section="field" data-project="${p.id}">${icon("pin", "sm")} Field notes${fieldCount ? ` (${fieldCount})` : ""}</button><button role="menuitem" class="menu-item" data-action="go-legacy" data-section="files" data-project="${p.id}">${icon("folder", "sm")} Files</button><button role="menuitem" class="menu-item" data-action="share-project" data-project="${p.id}">${icon("share", "sm")} Share</button><button role="menuitem" class="menu-item" data-action="edit-project" data-project="${p.id}">${icon("settings", "sm")} Project settings</button></span></span></span></div>`;
   }
   function viewProject(id) {
     const p = project(id);
@@ -468,7 +468,7 @@
       <h2 class="card-title" style="font-size:18px;text-transform:none;letter-spacing:0">🎯 Action Items &amp; Tasks ${m ? `<span class="right"><button class="btn sm ai" data-action="ai-recap" data-meeting="${esc(m.id)}">${icon("sparkle", "sm")} ${m.summary ? "Recap &amp; action items" : "AI recap → action items"}</button></span>` : ""}</h2>
       ${pending ? `<div class="review"><h4>${icon("sparkle", "sm")} ${plural(pending, "suggested action item")} from the recap</h4><p class="muted" style="margin:0">Review them in the Recap tab, then create the ones you want as tasks.</p><div class="foot"><button class="btn sm ai" data-action="ai-review" data-meeting="${esc(m.id)}">Review in Recap</button></div></div>` : ""}
       <div class="underline-tabs" role="tablist">${m ? `<button class="${tab === "meeting" ? "active" : ""}" data-action="side-tab" data-tab="meeting">From this meeting (${fromMeeting.length})</button>` : ""}<button class="${tab === "all" ? "active" : ""}" data-action="side-tab" data-tab="all">All tasks (${all.length})</button><button class="${tab === "kanban" ? "active" : ""}" data-action="side-tab" data-tab="kanban">Kanban</button></div>
-      ${tab === "kanban" ? kanban(all, { compact: true, defaults: `data-project="${esc(pid)}"` }) : list.map(tcard).join("") || `<div class="empty">${tab === "meeting" ? "No tasks from this meeting yet. Add one below, or run the AI recap." : firstTask(pid)}</div>`}
+      ${tab === "kanban" ? kanban(all, { compact: true, defaults: `data-project="${esc(pid)}"` }) : (list.length ? `<div class="task-list">${list.map(tcard).join("")}</div>` : "") || `<div class="empty">${tab === "meeting" ? "No tasks from this meeting yet. Add one below, or run the AI recap." : firstTask(pid)}</div>`}
       <form class="add-task" data-form="project-task" data-project="${esc(pid)}" data-meeting="${tab === "meeting" && m ? esc(m.id) : ""}">${icon("plus")}<input name="title" placeholder="Add a task… (#urgent, tomorrow)" aria-label="New task in this project" autocomplete="off"></form>
     </section>`;
   }
@@ -477,9 +477,9 @@
     if (!m) return;
     const p = project(m.projectId) || project("inbox");
     const ms = meetingsOf(m.projectId);
-    byId("wsHead").innerHTML = `${projectHead(p)}<div class="note-top ws-sessions"><select class="field" data-change="session" aria-label="Meeting session">${ms.map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? "selected" : ""}>${mDay(x) ? ddmm(mDay(x)) : "–"}: ${esc(x.title || "Untitled meeting")}</option>`).join("")}</select>
-      <button class="btn sm" data-action="new-meeting" data-project="${esc(m.projectId)}">${icon("plus", "sm")} New session</button><button class="btn sm ghost" data-action="go-project" data-id="${esc(m.projectId)}">${icon("list", "sm")} All sessions</button></div>`;
-    byId("wsSide").innerHTML = `<p class="col-label">🎯 Action items &amp; project tasks</p>${taskPanel(m.projectId, m)}`;
+    const sessions = `<span class="ws-sessions"><select class="field" data-change="session" aria-label="Meeting session">${ms.map((x) => `<option value="${esc(x.id)}" ${x.id === m.id ? "selected" : ""}>${mDay(x) ? ddmm(mDay(x)) : "–"}: ${esc(x.title || "Untitled meeting")}</option>`).join("")}</select><button class="btn sm" data-action="new-meeting" data-project="${esc(m.projectId)}" title="New session">${icon("plus", "sm")} New</button></span>`;
+    byId("wsHead").innerHTML = projectHead(p, sessions, `<button role="menuitem" class="menu-item" data-action="go-project" data-id="${esc(m.projectId)}">${icon("list", "sm")} All sessions</button>`);
+    byId("wsSide").innerHTML = taskPanel(m.projectId, m);
     hydrateIcons(byId("wsHead"));
     hydrateIcons(byId("wsSide"));
   }

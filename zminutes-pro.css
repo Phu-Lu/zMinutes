@@ -7,12 +7,14 @@
 .zp-app { --sidebar-w: 280px; --topbar-h: 72px; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); grid-template-rows: var(--topbar-h) 1fr; min-height: 100vh; }
 .zp-main { grid-column: 2; min-width: 0; padding: 28px 32px 40px; }
 .zp-main > section.view, .zp-main > .ws-shell { max-width: none; margin: 0; }
-.ws-shell { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 28px; align-items: start; }
+.ws-shell { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); gap: 14px; align-items: start; }
 .ws-shell > #editorView { min-width: 0; }
-.ws-shell > .ws-side { position: sticky; top: calc(var(--topbar-h) + 16px); }
+.ws-right { display: grid; gap: 14px; min-width: 0; position: sticky; top: calc(var(--topbar-h) + 14px); max-height: calc(100vh - var(--topbar-h) - 28px); overflow-y: auto; scrollbar-width: thin; }
 @media (max-width: 1180px) {
   .ws-shell { grid-template-columns: minmax(0, 1fr); }
-  .ws-shell > .ws-side { position: static; }
+  /* One column: writing, then recording, then tasks. */
+  .ws-right { position: static; max-height: none; overflow: visible; }
+  .ws-right > .ws-side { order: 1; }
 }
 @media (max-width: 960px) {
   .zp-app { --topbar-h: 60px; grid-template-columns: minmax(0, 1fr); }
@@ -556,9 +558,6 @@ button:where(:scope, :scope *) { cursor: pointer; }
 .ws-shell > .ws-head { grid-column: 1 / -1; }
 .zp-main > #aiJobPanel, .zp-main > #liveDraftPanel, .zp-main > .install-notice, .zp-main > #notificationIssues { margin-bottom: 14px; }
 @scope (.zp) {
-  .ws-head .ws-title:where(:scope, :scope *) { margin-bottom: 12px; }
-  .ws-head .ws-sessions:where(:scope, :scope *) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 4px; }
-  .ws-head .ws-sessions select:where(:scope, :scope *) { flex: 0 1 420px; min-width: 0; }
   .session-list:where(:scope, :scope *) { display: flex; flex-direction: column; gap: 10px; }
   .session-list .note-card:where(:scope, :scope *) { width: 100%; }
   .cal-tools:where(:scope, :scope *) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -745,4 +744,29 @@ button:where(:scope, :scope *) { cursor: pointer; }
   .tl-acts:where(:scope, :scope *) { margin-left: 0; width: 100%; }
   .tl-filter:where(:scope, :scope *) { left: 0; right: auto; }
 }
+}
+
+/* Meeting workspace: one slim header row and compact cards. */
+@scope (.zp) {
+  .ws-title .ws-name:where(:scope, :scope *) { min-width: 0; overflow-wrap: anywhere; }
+  .ws-title .menu-pop .menu-item:where(:scope, :scope *) { text-transform: none; font-weight: 500; letter-spacing: 0; }
+}
+@scope (.ws-shell) to (#editorView, #recordPanel) {
+  .ws-head .ws-title { margin: 0; font-size: 19px; gap: 10px; }
+  .ws-head .ws-sessions { display: flex; flex-wrap: nowrap; font-size: 14px; letter-spacing: 0; font-weight: 500; flex: 0 1 460px; gap: 8px; min-width: 0; margin: 0; text-transform: none; }
+  .ws-head .ws-sessions select { flex: 1; min-width: 0; height: 36px; font-size: 14px; }
+  .ws-head .ws-sessions .btn { flex: none; }
+  .ws-side .task-panel { padding: 14px; border-radius: 12px; }
+  .ws-side .task-panel > .card-title { font-size: 15px !important; margin-bottom: 8px; }
+  .ws-side .underline-tabs { margin-bottom: 10px; }
+  .ws-side .underline-tabs button { padding: 7px 10px; font-size: 13px; }
+  .ws-side .task-list { max-height: 270px; overflow-y: auto; scrollbar-width: thin; }
+  .ws-side .add-task { height: 38px; margin-top: 10px; }
+}
+@media (max-width: 700px) {
+  @scope (.ws-shell) to (#editorView, #recordPanel) {
+    .ws-head .ws-sessions { order: 1; flex: 1 0 100%; }
+    .ws-head .ws-title .actions { width: auto; margin-left: auto; }
+    .ws-head .ws-name { flex: 1; font-size: 16px; line-height: 1.2; }
+  }
 }

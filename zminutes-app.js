@@ -754,8 +754,7 @@
       A.queue("meetings", m);
       if (t.classList.contains("prompt-input")) A.resizePrompts();
       if (t.id === "transcriptInput") {
-        $("transcriptCombined").textContent =
-          M.fullTranscript(m) || "No transcript yet.";
+        A.showTranscript(m);
         A.showTranslation?.();
       }
     }
@@ -938,6 +937,10 @@
       await A.save("projects", { id, name: name.trim(), color: "#0078d4" });
       await A.navigate("project", id);
     });
+  $("transcriptExpandBtn").onclick = () => {
+    $("transcriptCombined").classList.toggle("is-open");
+    A.showTranscript(A.current());
+  };
   $("moreBtn").onclick = () =>
     A.run(async () => {
       const m = A.current();
